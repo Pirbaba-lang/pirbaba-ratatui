@@ -1,0 +1,87 @@
+# Parity vs ratatui 0.30.2
+
+Honest matrix for Step 1 (core only), measured against
+upstream ratatui 0.30.2. "Have" means implemented and
+covered by the counted cases (tests/cases) and/or the
+12 differential scenes (tools/scenes vs tools/oracle,
+real ratatui 0.30.2, byte-for-byte in CI). "Partial"
+means present but narrower than upstream. "Missing"
+means not implemented; later steps may add it.
+
+Counts: **16 have, 11 partial, 18 missing** (45 rows).
+
+| Area | Status | Notes |
+| --- | --- | --- |
+| Rect / Position / Size / Margin | have | area, right/bottom, contains, inner, intersection, union |
+| Direction / Alignment | have | constants RAT_DIR_*, RAT_ALIGN_* |
+| Color (named / RGB / indexed) | have | encoded in one songkhya; unset is -1, distinct from Reset |
+| Modifier bits | have | bold, dim, italic, underlined, blink, reversed, hidden, crossed out |
+| Style patch / add / sub | have | fg/bg/add_modifier/sub_modifier/patch |
+| Span / Line / Text | have | styled spans, line alignment/style, multi-line text |
+| Unicode cell width | have | combining marks width 0, wide CJK width 2, control width 0 |
+| Buffer set_string/span/line/style, reset, diff, snapshot | have | wide-char skip cells; snapshot rows joined by newline |
+| Cell | have | symbol, fg, bg, modifier, reset, snapshot copy via cell_at |
+| Block borders + border types | have | plain, rounded, double, thick; corners only where both sides meet |
+| Block title / alignment / padding / inner | have | single top title, truncated to the titles area |
+| Paragraph wrap (trim) / alignment / scroll / block | have | word wrap, left/center/right, vertical scroll |
+| Clear | have | resets cells in the area |
+| Terminal (test backend) + Frame | have | frame render_block/render_paragraph/render_clear/set_string, flush diff |
+| ANSI diff emitter | have | cursor moves + SGR for named/RGB/indexed colors and modifiers |
+| Border symbols | have | rat_border_symbol for the four border types |
+| Layout solver | partial | deterministic documented solver, NOT upstream cassowary; see below |
+| Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + spacing present, semantics diverge outside unambiguous sets |
+| Style extras | partial | no underline color, no Stylize shorthand helpers |
+| Text extras | partial | no Masked; grapheme handling simplified vs unicode-segmentation |
+| Buffer extras | partial | no with_lines/filled/resize/merge; diff is a count, not an iterator |
+| Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
+| Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
+| Terminal / backends | partial | test backend + ANSI emitter only; no viewport, cursor, or autoresize |
+| Symbols sets | partial | border subset only; no full line/block/shade/scrollbar symbol sets |
+| Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
+| Frame extras | partial | no cursor positioning, no stateful-widget rendering |
+| List | missing | later step |
+| Table | missing | later step |
+| Tabs | missing | later step |
+| Chart | missing | later step |
+| Canvas | missing | later step |
+| Scrollbar | missing | later step |
+| Sparkline | missing | later step |
+| BarChart | missing | later step |
+| Gauge / LineGauge | missing | later step |
+| calendar (Monthly) | missing | later step |
+| macros | missing | later step |
+| crossterm backend + events | missing | later step; no event reading at all yet |
+| termion / termwiz / termina backends | missing | later step |
+| Fill widget | missing | later step |
+| RatatuiLogo / RatatuiMascot | missing | later step |
+| StatefulWidget + widget states | missing | ListState, TableState, ScrollbarState, etc. |
+| Flex layout modes | missing | upstream Flex (Start/Center/End/SpaceBetween/...) not implemented |
+| serde support | missing | no serialization of style/color/buffer types |
+
+## Layout solver divergence
+
+Upstream solves layouts with a cassowary constraint
+solver, so mixed constraint sets (for example
+`[Min(20), Percentage(50), Percentage(50)]`) can land
+anywhere in a range of valid solutions. This package
+uses a documented deterministic solver instead (see
+docs/API.md): base sizes per constraint, extra space
+to weighted Fill entries (or the last entry), shrink
+from last to first respecting Min floors. It matches
+upstream on unambiguous sets — Length+Fill,
+Percentage splits that sum to 100, exact ratios — and
+the differential scenes only use those. Exotic mixes
+will differ from upstream; that is a known, accepted
+divergence for Step 1, not a bug to chase scene by
+scene.
+
+## Snapshot format
+
+Buffer snapshots concatenate cell symbols per row,
+joined by newline, no trailing newline, trailing
+spaces kept. A cell hidden behind a wide character
+contributes nothing. Upstream does not store an empty
+symbol there (the cell is reset, so `symbol()` returns
+a space), so the oracle applies the same width-based
+skipping upstream's own buffer view uses; the compared
+bytes are the visual rows on both sides.

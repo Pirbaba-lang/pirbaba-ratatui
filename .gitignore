@@ -1,0 +1,9 @@
+vendor/
+pirbaba.lock
+.pirbaba-cache/
+.pirbaba-prebuilt-objs/
+examples/demo/demo
+examples/consumer/consumer
+tests/cases/ratatui-cases
+tools/scenes/scenes
+tools/oracle/target/

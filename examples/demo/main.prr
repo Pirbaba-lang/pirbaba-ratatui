@@ -1,0 +1,108 @@
+byabohar alloc;
+byabohar io;
+byabohar string;
+byabohar ratatui;
+// Demo: a small dashboard scene rendered through
+// Terminal/Frame (layout split + bordered blocks +
+// styled paragraph), printed as a text snapshot.
+// Layout: header (3 rows) over a body split 30/70;
+// the right body column splits into status + log.
+kaj print_num(n: songkhya) -> songkhya {
+  jodi n == 0 { ferot chhapao("0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano x: songkhya = n;
+  jotokkhon x > 0 { rev = rev * 10 + (x % 10); digits = digits + 1; x = x / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro bodlano one: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano one);
+    dhoro ok: bul = bait_jog(&bodlano one, 48 + (rev % 10));
+    dhoro p: songkhya = nijlekha_chhapao(&one);
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano term: Terminal = rat_terminal_new_test(40, 12);
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano area: Rect = frame.area();
+
+  // Header / body rows.
+  dhoro bodlano rows: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro c1: songkhya = rows.add_length(3);
+  dhoro c2: songkhya = rows.add_fill(1);
+  dhoro nrows: songkhya = rows.split(&area);
+  dhoro bodlano header_area: Rect = rows.rect_at(0);
+  dhoro bodlano body_area: Rect = rows.rect_at(1);
+
+  // Body columns: menu 30%, main 70%.
+  dhoro bodlano cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro c3: songkhya = cols.add_percentage(30);
+  dhoro c4: songkhya = cols.add_percentage(70);
+  dhoro ncols: songkhya = cols.split(&body_area);
+  dhoro bodlano menu_area: Rect = cols.rect_at(0);
+  dhoro bodlano main_area: Rect = cols.rect_at(1);
+
+  // Main column: status (4 rows) over log (fill).
+  dhoro bodlano main_rows: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro c5: songkhya = main_rows.add_length(4);
+  dhoro c6: songkhya = main_rows.add_fill(1);
+  dhoro nmain: songkhya = main_rows.split(&main_area);
+  dhoro bodlano status_area: Rect = main_rows.rect_at(0);
+  dhoro bodlano log_area: Rect = main_rows.rect_at(1);
+
+  // Header block with a styled line inside.
+  dhoro bodlano header: Block = rat_block_new();
+  dhoro h1: songkhya = header.borders(RAT_BORDER_ALL);
+  dhoro h2: songkhya = header.title("pirbaba-ratatui");
+  dhoro hr: songkhya = frame.render_block(&header, &header_area);
+  dhoro bodlano header_inner: Rect = header.inner(&header_area);
+  dhoro bodlano title_style: Style = rat_style_new();
+  dhoro ts1: songkhya = title_style.fg(rat_color_named(RAT_COLOR_CYAN));
+  dhoro ts2: songkhya = title_style.add_modifier(RAT_MOD_BOLD);
+  dhoro hx: songkhya = frame.set_string(header_inner.x(), header_inner.y(), "dashboard demo", &title_style);
+
+  // Menu block + paragraph.
+  dhoro bodlano menu: Block = rat_block_new();
+  dhoro m1: songkhya = menu.borders(RAT_BORDER_ALL);
+  dhoro m2: songkhya = menu.title("Menu");
+  dhoro bodlano menu_text: Paragraph = rat_paragraph_new("Home\nStats\nSettings\nAbout");
+  dhoro m3: songkhya = menu_text.block(&menu);
+  dhoro mr: songkhya = frame.render_paragraph(&menu_text, &menu_area);
+
+  // Status block + styled paragraph.
+  dhoro bodlano status: Block = rat_block_new();
+  dhoro s1: songkhya = status.borders(RAT_BORDER_ALL);
+  dhoro s2: songkhya = status.border_type(RAT_BORDER_TYPE_ROUNDED);
+  dhoro s3: songkhya = status.title("Status");
+  dhoro bodlano ok_style: Style = rat_style_new();
+  dhoro os1: songkhya = ok_style.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro os2: songkhya = ok_style.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano status_text: Paragraph = rat_paragraph_new("all systems nominal");
+  dhoro s4: songkhya = status_text.block(&status);
+  dhoro s5: songkhya = status_text.style(&ok_style);
+  dhoro sr: songkhya = frame.render_paragraph(&status_text, &status_area);
+
+  // Log block + wrapped paragraph.
+  dhoro bodlano log: Block = rat_block_new();
+  dhoro l1: songkhya = log.borders(RAT_BORDER_ALL);
+  dhoro l2: songkhya = log.title("Log");
+  dhoro bodlano log_text: Paragraph = rat_paragraph_new("the quick brown fox jumps over the lazy dog and keeps running through the terminal");
+  dhoro l3: songkhya = log_text.block(&log);
+  dhoro l4: songkhya = log_text.wrap(sotto);
+  dhoro lr: songkhya = frame.render_paragraph(&log_text, &log_area);
+
+  // Print the snapshot, then the flush diff size.
+  dhoro bodlano snap: nijlekha = nijlekha_notun();
+  dhoro a1: songkhya = nijlekha_shuru(&bodlano snap);
+  dhoro ok1: bul = term.snapshot(&bodlano snap);
+  dhoro p1: songkhya = nijlekha_chhapao(&snap);
+  dhoro p2: songkhya = chhapao_line("");
+  dhoro changed: songkhya = term.flush();
+  dhoro p3: songkhya = chhapao("flush changed cells: ");
+  dhoro p4: songkhya = print_num(changed);
+  dhoro p5: songkhya = chhapao_line("");
+  ferot 0;
+}

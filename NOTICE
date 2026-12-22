@@ -1,0 +1,13 @@
+pirbaba-ratatui is an independent reimplementation of
+the behaviour and API shape of ratatui (the Rust
+terminal UI library), written in Pirbaba for dogfooding.
+No Rust source was copied into the Pirbaba library; the
+differential oracle under tools/oracle links the real
+ratatui crate in CI only. It is not affiliated with or
+endorsed by the ratatui project or its developers.
+
+Upstream reference: ratatui 0.30.2 by Florian Dehau and
+The Ratatui Developers, https://github.com/ratatui/ratatui,
+MIT.
+
+pirbaba-ratatui itself is MIT; see LICENSE.

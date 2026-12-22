@@ -1,0 +1,103 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+jobs:
+  pirbaba-ratatui:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pirbaba 0.13.1 (pinned)
+        env:
+          PIRBABA_VERSION: "0.13.1"
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Pirbaba version (state which release CI got)
+        run: |
+          PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
+          echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
+          "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
+      - name: Pirbaba floor check (>= 0.13.1)
+        run: |
+          ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2 \3/p')
+          if [ -z "$ver" ]; then
+            echo "::error::cannot parse Pirbaba version from: $("$PIRBABA_BIN" version)"
+            exit 1
+          fi
+          set -- $ver
+          echo "Pirbaba $1.$2.$3 (floor 0.13.1, pin 0.13.1)"
+          if [ "$1" -eq 0 ] && { [ "$2" -lt 13 ] || { [ "$2" -eq 13 ] && [ "$3" -lt 1 ]; }; }; then
+            echo "::error::Pirbaba $1.$2.$3 is below the 0.13.1 floor pirbaba-ratatui requires"
+            exit 1
+          fi
+      - name: Build demo + consumer + cases + scenes, run tests
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          PIRBABA="$PIRBABA_BIN" PIRBABA_HOME="$PIRBABA_DEST" sh scripts/run_tests.sh
+  differential:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Pirbaba 0.13.1 (pinned)
+        env:
+          PIRBABA_VERSION: "0.13.1"
+        run: |
+          curl -fsSL https://raw.githubusercontent.com/Pirbaba-lang/pirbaba-lang/main/install.sh | sh
+          echo "$HOME/.local/bin" >> "$GITHUB_PATH"
+      - name: Pirbaba version (state which release CI got)
+        run: |
+          PIRBABA_BIN=$(ls "$HOME"/.local/share/pirbaba/*/pirbaba | head -n 1)
+          echo "PIRBABA_BIN=$PIRBABA_BIN" >> "$GITHUB_ENV"
+          "$PIRBABA_BIN" version || "$PIRBABA_BIN" -V || "$PIRBABA_BIN" --help | head -n 3
+      # Same 0.13.1 pin + floor check as the pirbaba-ratatui job.
+      - name: Pirbaba floor check (>= 0.13.1)
+        run: |
+          ver=$("$PIRBABA_BIN" version | sed -n 's/^pirbaba \([0-9][0-9]*\)\.\([0-9][0-9]*\)\.\([0-9][0-9]*\).*/\1 \2 \3/p')
+          if [ -z "$ver" ]; then
+            echo "::error::cannot parse Pirbaba version from: $("$PIRBABA_BIN" version)"
+            exit 1
+          fi
+          set -- $ver
+          echo "Pirbaba $1.$2.$3 (floor 0.13.1, pin 0.13.1)"
+          if [ "$1" -eq 0 ] && { [ "$2" -lt 13 ] || { [ "$2" -eq 13 ] && [ "$3" -lt 1 ]; }; }; then
+            echo "::error::Pirbaba $1.$2.$3 is below the 0.13.1 floor pirbaba-ratatui requires"
+            exit 1
+          fi
+      - name: Build Pirbaba scenes tool (tools/scenes)
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          export PIRBABA_HOME="$PIRBABA_DEST"
+          cd tools/scenes
+          rm -rf vendor pirbaba.lock
+          "$PIRBABA_BIN" fetch
+          "$PIRBABA_BIN" build
+          ls -l ratatui-scenes
+      - name: Cache cargo registry + oracle target
+        uses: actions/cache@v4
+        with:
+          path: |
+            ~/.cargo/registry
+            tools/oracle/target
+          key: ratatui-oracle-${{ runner.os }}-${{ hashFiles('tools/oracle/Cargo.toml') }}
+      # No Cargo.lock is committed for the oracle, so no
+      # --locked; the ratatui version is exact-pinned
+      # (=0.30.2) in tools/oracle/Cargo.toml instead.
+      - name: Build ratatui oracle (real ratatui 0.30.2)
+        run: cargo build --release --manifest-path tools/oracle/Cargo.toml
+      - name: Differential scene compare (12 scenes)
+        env:
+          PIRBABA_SCENES: tools/scenes/ratatui-scenes
+          ORACLE: tools/oracle/target/release/ratatui-oracle
+          SCENE_OUT: /tmp/scene-out
+        run: sh scripts/scene_compare.sh
+      - name: Upload scene dumps on failure
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scene-out
+          path: |
+            /tmp/scene-out/pirbaba.txt
+            /tmp/scene-out/oracle.txt
+          if-no-files-found: ignore

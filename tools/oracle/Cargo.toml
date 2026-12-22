@@ -1,0 +1,13 @@
+[package]
+name = "ratatui-oracle"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "Scene oracle: real ratatui 0.30.2 side of the pirbaba-ratatui differential harness"
+
+[[bin]]
+name = "ratatui-oracle"
+path = "src/main.rs"
+
+[dependencies]
+ratatui = "=0.30.2"

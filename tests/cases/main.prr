@@ -1,0 +1,812 @@
+byabohar alloc;
+byabohar io;
+byabohar string;
+byabohar ratatui;
+// In-binary cases for pirbaba-ratatui. Prints PASS n/n,
+// exit 0 only when every case passes. Each section
+// returns pass * 1000 + total so totals are counted by
+// construction, never by hand.
+kaj eq_num(name: &lekha, got: songkhya, want: songkhya) -> songkhya {
+  jodi got == want { ferot 1; }
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao_line("");
+  ferot 0;
+}
+kaj text_eq(hay: &nijlekha, want: &lekha) -> bul {
+  jodi nijlekha_doirgho(hay) != want.doirgho() { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < want.doirgho() {
+    dhoro bodlano c: songkhya = 0;
+    onirapod { c = poro8(lekha_thikana(want), i); }
+    jodi nijlekha_bait_e(hay, i) != c { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj contains(hay: &nijlekha, needle: &lekha) -> bul {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + needle.doirgho() <= nijlekha_doirgho(hay) {
+    dhoro bodlano ok: songkhya = 1;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < needle.doirgho() {
+      dhoro bodlano c: songkhya = 0;
+      onirapod { c = poro8(lekha_thikana(needle), j); }
+      jodi nijlekha_bait_e(hay, i + j) != c { ok = 0; }
+      j = j + 1;
+    }
+    jodi ok == 1 { ferot sotto; }
+    i = i + 1;
+  }
+  ferot mittha;
+}
+kaj eq_text(name: &lekha, got: &nijlekha, want: &lekha) -> songkhya {
+  jodi text_eq(got, want) { ferot 1; }
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao(" got=[");
+  dhoro d: songkhya = nijlekha_chhapao(got);
+  dhoro e: songkhya = chhapao_line("]");
+  ferot 0;
+}
+kaj has_text(name: &lekha, got: &nijlekha, needle: &lekha) -> songkhya {
+  jodi contains(got, needle) { ferot 1; }
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao(" got=[");
+  dhoro d: songkhya = nijlekha_chhapao(got);
+  dhoro e: songkhya = chhapao_line("]");
+  ferot 0;
+}
+kaj bul_num(b: bul) -> songkhya {
+  jodi b { ferot 1; }
+  ferot 0;
+}
+kaj has_byte(hay: &nijlekha, byte: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(hay) {
+    jodi nijlekha_bait_e(hay, i) == byte { ferot 1; }
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj snap(buf: &Buffer, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro ok: bul = buf.snapshot(out);
+  ferot bul_num(ok);
+}
+kaj cell_sym(buf: &Buffer, x: songkhya, y: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro z: songkhya = nijlekha_khali(out);
+  dhoro ok: bul = buf.cell_symbol(x, y, out);
+  ferot bul_num(ok);
+}
+kaj print_num(n: songkhya) -> songkhya {
+  jodi n == 0 { ferot chhapao("0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano x: songkhya = n;
+  jotokkhon x > 0 { rev = rev * 10 + (x % 10); digits = digits + 1; x = x / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro bodlano one: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano one);
+    dhoro ok: bul = bait_jog(&bodlano one, 48 + (rev % 10));
+    dhoro p: songkhya = nijlekha_chhapao(&one);
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot 0;
+}
+
+kaj geometry_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano r: Rect = rat_rect_new(2, 3, 10, 4);
+  t = t + 1; p = p + eq_num("rect x", r.x(), 2);
+  t = t + 1; p = p + eq_num("rect y", r.y(), 3);
+  t = t + 1; p = p + eq_num("rect width", r.width(), 10);
+  t = t + 1; p = p + eq_num("rect height", r.height(), 4);
+  t = t + 1; p = p + eq_num("rect area", r.area(), 40);
+  t = t + 1; p = p + eq_num("rect right", r.right(), 12);
+  t = t + 1; p = p + eq_num("rect bottom", r.bottom(), 7);
+  t = t + 1; p = p + eq_num("rect not empty", bul_num(r.is_empty()), 0);
+  dhoro bodlano empty: Rect = rat_rect_new(0, 0, 0, 5);
+  t = t + 1; p = p + eq_num("rect empty width", bul_num(empty.is_empty()), 1);
+  t = t + 1; p = p + eq_num("rect contains corner", bul_num(r.contains(2, 3)), 1);
+  t = t + 1; p = p + eq_num("rect contains last", bul_num(r.contains(11, 6)), 1);
+  t = t + 1; p = p + eq_num("rect contains right edge", bul_num(r.contains(12, 3)), 0);
+  t = t + 1; p = p + eq_num("rect contains bottom edge", bul_num(r.contains(2, 7)), 0);
+  t = t + 1; p = p + eq_num("rect contains outside", bul_num(r.contains(1, 3)), 0);
+  dhoro bodlano inner: Rect = r.inner(2, 1);
+  t = t + 1; p = p + eq_num("rect inner x", inner.x(), 4);
+  t = t + 1; p = p + eq_num("rect inner y", inner.y(), 4);
+  t = t + 1; p = p + eq_num("rect inner width", inner.width(), 6);
+  t = t + 1; p = p + eq_num("rect inner height", inner.height(), 2);
+  dhoro bodlano a: Rect = rat_rect_new(0, 0, 10, 10);
+  dhoro bodlano b: Rect = rat_rect_new(5, 5, 10, 10);
+  dhoro bodlano inter: Rect = a.intersection(&b);
+  t = t + 1; p = p + eq_num("rect intersection x", inter.x(), 5);
+  t = t + 1; p = p + eq_num("rect intersection y", inter.y(), 5);
+  t = t + 1; p = p + eq_num("rect intersection width", inter.width(), 5);
+  t = t + 1; p = p + eq_num("rect intersection height", inter.height(), 5);
+  dhoro bodlano c: Rect = rat_rect_new(0, 0, 4, 4);
+  dhoro bodlano d: Rect = rat_rect_new(2, 6, 4, 4);
+  dhoro bodlano uni: Rect = c.union(&d);
+  t = t + 1; p = p + eq_num("rect union x", uni.x(), 0);
+  t = t + 1; p = p + eq_num("rect union y", uni.y(), 0);
+  t = t + 1; p = p + eq_num("rect union width", uni.width(), 6);
+  t = t + 1; p = p + eq_num("rect union height", uni.height(), 10);
+  dhoro bodlano pos: Position = rat_position_new(3, 4);
+  t = t + 1; p = p + eq_num("position x", pos.x(), 3);
+  t = t + 1; p = p + eq_num("position y", pos.y(), 4);
+  dhoro bodlano size: Size = rat_size_new(6, 7);
+  t = t + 1; p = p + eq_num("size width", size.width(), 6);
+  t = t + 1; p = p + eq_num("size height", size.height(), 7);
+  t = t + 1; p = p + eq_num("size area", size.area(), 42);
+  dhoro bodlano margin: Margin = rat_margin_new(2, 1);
+  t = t + 1; p = p + eq_num("margin horizontal", margin.horizontal(), 2);
+  t = t + 1; p = p + eq_num("margin vertical", margin.vertical(), 1);
+  ferot p * 1000 + t;
+}
+
+kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // Vertical Length + Fill.
+  dhoro bodlano rows: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  t = t + 1; p = p + eq_num("layout direction", rows.direction(), RAT_DIR_VERTICAL);
+  t = t + 1; p = p + eq_num("layout add length count", rows.add_length(3), 1);
+  t = t + 1; p = p + eq_num("layout add fill count", rows.add_fill(1), 2);
+  t = t + 1; p = p + eq_num("layout constraint count", rows.constraint_count(), 2);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  t = t + 1; p = p + eq_num("layout split count", rows.split(&area), 2);
+  dhoro bodlano r0: Rect = rows.rect_at(0);
+  dhoro bodlano r1: Rect = rows.rect_at(1);
+  t = t + 1; p = p + eq_num("layout length height", r0.height(), 3);
+  t = t + 1; p = p + eq_num("layout fill y", r1.y(), 3);
+  t = t + 1; p = p + eq_num("layout fill height", r1.height(), 5);
+  t = t + 1; p = p + eq_num("layout cross width", r1.width(), 20);
+  // Horizontal percentages.
+  dhoro bodlano cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = cols.add_percentage(50);
+  z = cols.add_percentage(50);
+  dhoro bodlano area2: Rect = rat_rect_new(0, 0, 20, 5);
+  z = cols.split(&area2);
+  t = t + 1; p = p + eq_num("layout pct left width", cols.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("layout pct right x", cols.rect_at(1).x(), 10);
+  t = t + 1; p = p + eq_num("layout pct right width", cols.rect_at(1).width(), 10);
+  t = t + 1; p = p + eq_num("layout pct cross height", cols.rect_at(1).height(), 5);
+  dhoro bodlano cols2: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = cols2.add_percentage(30);
+  z = cols2.add_percentage(70);
+  dhoro bodlano area3: Rect = rat_rect_new(0, 0, 40, 5);
+  z = cols2.split(&area3);
+  t = t + 1; p = p + eq_num("layout pct30 width", cols2.rect_at(0).width(), 12);
+  t = t + 1; p = p + eq_num("layout pct70 width", cols2.rect_at(1).width(), 28);
+  // Ratios.
+  dhoro bodlano ratio: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = ratio.add_ratio(1, 3);
+  z = ratio.add_ratio(2, 3);
+  dhoro bodlano area4: Rect = rat_rect_new(0, 0, 30, 4);
+  z = ratio.split(&area4);
+  t = t + 1; p = p + eq_num("layout ratio third", ratio.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("layout ratio two thirds", ratio.rect_at(1).width(), 20);
+  dhoro bodlano ratio_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = ratio_fill.add_ratio(1, 4);
+  z = ratio_fill.add_fill(1);
+  dhoro bodlano area5: Rect = rat_rect_new(0, 0, 20, 4);
+  z = ratio_fill.split(&area5);
+  t = t + 1; p = p + eq_num("layout ratio quarter", ratio_fill.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout ratio fill rest", ratio_fill.rect_at(1).width(), 15);
+  // Min / Max with Fill.
+  dhoro bodlano min_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = min_fill.add_min(5);
+  z = min_fill.add_fill(1);
+  z = min_fill.split(&area5);
+  t = t + 1; p = p + eq_num("layout min width", min_fill.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout min fill width", min_fill.rect_at(1).width(), 15);
+  dhoro bodlano max_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = max_fill.add_max(5);
+  z = max_fill.add_fill(1);
+  z = max_fill.split(&area5);
+  t = t + 1; p = p + eq_num("layout max width", max_fill.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout max fill width", max_fill.rect_at(1).width(), 15);
+  // No Fill: extra goes to the last entry (documented solver).
+  dhoro bodlano no_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = no_fill.add_min(5);
+  z = no_fill.add_length(5);
+  z = no_fill.split(&area5);
+  t = t + 1; p = p + eq_num("layout no fill first", no_fill.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout no fill last extra", no_fill.rect_at(1).width(), 15);
+  // Weighted Fill.
+  dhoro bodlano fills: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = fills.add_fill(1);
+  z = fills.add_fill(3);
+  z = fills.split(&area5);
+  t = t + 1; p = p + eq_num("layout fill weight one", fills.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout fill weight three", fills.rect_at(1).width(), 15);
+  dhoro bodlano fills_odd: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = fills_odd.add_fill(1);
+  z = fills_odd.add_fill(1);
+  dhoro bodlano area6: Rect = rat_rect_new(0, 0, 21, 4);
+  z = fills_odd.split(&area6);
+  t = t + 1; p = p + eq_num("layout fill odd first", fills_odd.rect_at(0).width(), 11);
+  t = t + 1; p = p + eq_num("layout fill odd second", fills_odd.rect_at(1).width(), 10);
+  // Spacing.
+  dhoro bodlano spaced: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = spaced.add_length(5);
+  z = spaced.add_fill(1);
+  t = t + 1; p = p + eq_num("layout set spacing", spaced.set_spacing(2), 2);
+  t = t + 1; p = p + eq_num("layout spacing value", spaced.spacing(), 2);
+  z = spaced.split(&area5);
+  t = t + 1; p = p + eq_num("layout spaced first width", spaced.rect_at(0).width(), 5);
+  t = t + 1; p = p + eq_num("layout spaced second x", spaced.rect_at(1).x(), 7);
+  t = t + 1; p = p + eq_num("layout spaced second width", spaced.rect_at(1).width(), 13);
+  dhoro bodlano spaced3: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = spaced3.add_length(5);
+  z = spaced3.add_length(5);
+  z = spaced3.add_length(5);
+  z = spaced3.set_spacing(1);
+  dhoro bodlano area7: Rect = rat_rect_new(0, 0, 17, 4);
+  z = spaced3.split(&area7);
+  t = t + 1; p = p + eq_num("layout spaced3 middle x", spaced3.rect_at(1).x(), 6);
+  t = t + 1; p = p + eq_num("layout spaced3 last x", spaced3.rect_at(2).x(), 12);
+  // Shrink when overfull: last first, Min floor respected.
+  dhoro bodlano shrink: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = shrink.add_length(10);
+  z = shrink.add_length(10);
+  dhoro bodlano area8: Rect = rat_rect_new(0, 0, 12, 4);
+  z = shrink.split(&area8);
+  t = t + 1; p = p + eq_num("layout shrink first kept", shrink.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("layout shrink last cut", shrink.rect_at(1).width(), 2);
+  dhoro bodlano shrink_min: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = shrink_min.add_length(10);
+  z = shrink_min.add_min(5);
+  z = shrink_min.split(&area8);
+  t = t + 1; p = p + eq_num("layout shrink min first cut", shrink_min.rect_at(0).width(), 7);
+  t = t + 1; p = p + eq_num("layout shrink min floor", shrink_min.rect_at(1).width(), 5);
+  ferot p * 1000 + t;
+}
+
+kaj style_color_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  t = t + 1; p = p + eq_num("color named red", rat_color_named(RAT_COLOR_RED), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("color named reset", rat_color_named(RAT_COLOR_RESET), 0);
+  t = t + 1; p = p + eq_num("color kind named", rat_color_kind(rat_color_named(RAT_COLOR_WHITE)), RAT_COLOR_WHITE);
+  dhoro bodlano rgb: songkhya = rat_color_rgb(10, 20, 30);
+  t = t + 1; p = p + eq_num("color rgb kind", rat_color_kind(rgb), RAT_COLOR_RGB);
+  t = t + 1; p = p + eq_num("color rgb r", rat_color_r(rgb), 10);
+  t = t + 1; p = p + eq_num("color rgb g", rat_color_g(rgb), 20);
+  t = t + 1; p = p + eq_num("color rgb b", rat_color_b(rgb), 30);
+  t = t + 1; p = p + eq_num("color rgb black kind", rat_color_kind(rat_color_rgb(0, 0, 0)), RAT_COLOR_RGB);
+  dhoro bodlano indexed: songkhya = rat_color_indexed(200);
+  t = t + 1; p = p + eq_num("color indexed kind", rat_color_kind(indexed), RAT_COLOR_INDEXED);
+  t = t + 1; p = p + eq_num("color indexed value", rat_color_index(indexed), 200);
+  t = t + 1; p = p + eq_num("modifier bold bit", RAT_MOD_BOLD, 1);
+  t = t + 1; p = p + eq_num("modifier underlined bit", RAT_MOD_UNDERLINED, 8);
+  t = t + 1; p = p + eq_num("modifier crossed bit", RAT_MOD_CROSSED_OUT, 256);
+  t = t + 1; p = p + eq_num("border all bits", RAT_BORDER_ALL, 15);
+  dhoro bodlano style: Style = rat_style_new();
+  t = t + 1; p = p + eq_num("style new has fg", bul_num(style.has_fg()), 0);
+  t = t + 1; p = p + eq_num("style new has bg", bul_num(style.has_bg()), 0);
+  t = t + 1; p = p + eq_num("style new fg unset", style.fg_color(), 0 - 1);
+  t = t + 1; p = p + eq_num("style new modifier", style.modifier(), 0);
+  z = style.fg(rat_color_named(RAT_COLOR_RED));
+  z = style.bg(rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("style has fg", bul_num(style.has_fg()), 1);
+  t = t + 1; p = p + eq_num("style fg color", style.fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("style bg color", style.bg_color(), RAT_COLOR_BLUE);
+  z = style.add_modifier(RAT_MOD_BOLD);
+  z = style.add_modifier(RAT_MOD_ITALIC);
+  t = t + 1; p = p + eq_num("style add modifiers", style.modifier(), RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  z = style.sub_modifier(RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("style sub modifier", style.modifier(), RAT_MOD_ITALIC);
+  // Patch: other wins where set, modifiers merge.
+  dhoro bodlano base: Style = rat_style_new();
+  z = base.fg(rat_color_named(RAT_COLOR_RED));
+  z = base.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano other: Style = rat_style_new();
+  z = other.bg(rat_color_named(RAT_COLOR_BLUE));
+  z = other.add_modifier(RAT_MOD_ITALIC);
+  dhoro bodlano patched: Style = base.patch(&other);
+  t = t + 1; p = p + eq_num("style patch fg kept", patched.fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("style patch bg taken", patched.bg_color(), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("style patch modifiers", patched.modifier(), RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  t = t + 1; p = p + eq_num("style patch base unchanged", base.bg_color(), 0 - 1);
+  dhoro bodlano override_style: Style = rat_style_new();
+  z = override_style.fg(rat_color_named(RAT_COLOR_GREEN));
+  z = override_style.sub_modifier(RAT_MOD_BOLD);
+  dhoro bodlano patched2: Style = base.patch(&override_style);
+  t = t + 1; p = p + eq_num("style patch fg override", patched2.fg_color(), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("style patch sub removes", patched2.modifier(), 0);
+  ferot p * 1000 + t;
+}
+
+kaj text_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  t = t + 1; p = p + eq_num("char width ascii", rat_char_width(97), 1);
+  t = t + 1; p = p + eq_num("char width space", rat_char_width(32), 1);
+  t = t + 1; p = p + eq_num("char width control", rat_char_width(7), 0);
+  t = t + 1; p = p + eq_num("char width combining", rat_char_width(769), 0);
+  t = t + 1; p = p + eq_num("char width cjk", rat_char_width(19990), 2);
+  t = t + 1; p = p + eq_num("char width hangul", rat_char_width(44032), 2);
+  t = t + 1; p = p + eq_num("str width ascii", rat_str_width("hello"), 5);
+  t = t + 1; p = p + eq_num("str width empty", rat_str_width(""), 0);
+  t = t + 1; p = p + eq_num("str width wide", rat_str_width("a世界b"), 6);
+  t = t + 1; p = p + eq_num("str width combining", rat_str_width("é"), 1);
+  t = t + 1; p = p + eq_num("str width border", rat_str_width("┌─"), 2);
+  dhoro bodlano span: Span = rat_span_new("hello");
+  t = t + 1; p = p + eq_num("span width", span.width(), 5);
+  z = nijlekha_khali(out); ok = span.content(out);
+  t = t + 1; p = p + eq_text("span content", out, "hello");
+  t = t + 1; p = p + eq_num("span style fg unset", span.style().fg_color(), 0 - 1);
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano styled: Span = rat_span_styled("hi", &red);
+  t = t + 1; p = p + eq_num("span styled width", styled.width(), 2);
+  t = t + 1; p = p + eq_num("span styled fg", styled.style().fg_color(), RAT_COLOR_RED);
+  dhoro bodlano line: Line = rat_line_from("abc");
+  t = t + 1; p = p + eq_num("line width", line.width(), 3);
+  t = t + 1; p = p + eq_num("line span count", line.span_count(), 1);
+  t = t + 1; p = p + eq_num("line alignment left", line.alignment(), RAT_ALIGN_LEFT);
+  dhoro bodlano line2: Line = rat_line_new();
+  t = t + 1; p = p + eq_num("line push first", line2.push_span(&styled), 1);
+  t = t + 1; p = p + eq_num("line push second", line2.push_span(&span), 2);
+  t = t + 1; p = p + eq_num("line pushed width", line2.width(), 7);
+  t = t + 1; p = p + eq_num("line span at width", line2.span_at(1).width(), 5);
+  z = line2.set_alignment(RAT_ALIGN_CENTER);
+  t = t + 1; p = p + eq_num("line alignment center", line2.alignment(), RAT_ALIGN_CENTER);
+  z = line2.set_style(&red);
+  t = t + 1; p = p + eq_num("line style fg", line2.style().fg_color(), RAT_COLOR_RED);
+  dhoro bodlano text: Text = rat_text_from("one\ntwo\nthree");
+  t = t + 1; p = p + eq_num("text line count", text.line_count(), 3);
+  t = t + 1; p = p + eq_num("text width", text.width(), 5);
+  t = t + 1; p = p + eq_num("text height", text.height(), 3);
+  t = t + 1; p = p + eq_num("text line at width", text.line_at(1).width(), 3);
+  dhoro bodlano text2: Text = rat_text_new();
+  t = t + 1; p = p + eq_num("text push line", text2.push_line(&line), 1);
+  t = t + 1; p = p + eq_num("text pushed width", text2.width(), 3);
+  ferot p * 1000 + t;
+}
+
+kaj buffer_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano buf: Buffer = rat_buffer_empty(4, 2);
+  t = t + 1; p = p + eq_num("buffer width", buf.width(), 4);
+  t = t + 1; p = p + eq_num("buffer height", buf.height(), 2);
+  t = t + 1; p = p + eq_num("buffer area width", buf.area().width(), 4);
+  z = cell_sym(&buf, 0, 0, out);
+  t = t + 1; p = p + eq_text("buffer empty symbol", out, " ");
+  t = t + 1; p = p + eq_num("buffer empty fg", buf.cell_fg(0, 0), 0 - 1);
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("buffer set string next x", buf.set_string(1, 0, "hi", &red_bold), 3);
+  z = cell_sym(&buf, 1, 0, out);
+  t = t + 1; p = p + eq_text("buffer set string h", out, "h");
+  z = cell_sym(&buf, 2, 0, out);
+  t = t + 1; p = p + eq_text("buffer set string i", out, "i");
+  t = t + 1; p = p + eq_num("buffer cell fg", buf.cell_fg(1, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("buffer cell bg unset", buf.cell_bg(1, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("buffer cell modifier", buf.cell_modifier(1, 0), RAT_MOD_BOLD);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("buffer snapshot", out, " hi \n    ");
+  // Clipping at the right edge.
+  dhoro bodlano clip: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  t = t + 1; p = p + eq_num("buffer clip next x", clip.set_string(2, 0, "hello", &plain), 4);
+  z = snap(&clip, out);
+  t = t + 1; p = p + eq_text("buffer clip snapshot", out, "  he");
+  // Wide character: following cell is a skip cell.
+  dhoro bodlano wide: Buffer = rat_buffer_empty(6, 1);
+  t = t + 1; p = p + eq_num("buffer wide next x", wide.set_string(0, 0, "a世b", &plain), 4);
+  z = cell_sym(&wide, 2, 0, out);
+  t = t + 1; p = p + eq_text("buffer wide skip symbol", out, "");
+  z = cell_sym(&wide, 3, 0, out);
+  t = t + 1; p = p + eq_text("buffer wide after symbol", out, "b");
+  z = snap(&wide, out);
+  t = t + 1; p = p + eq_text("buffer wide snapshot", out, "a世b  ");
+  // Span / line setters.
+  dhoro bodlano span_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano span: Span = rat_span_styled("hey", &red_bold);
+  t = t + 1; p = p + eq_num("buffer set span next x", span_buf.set_span(2, 1, &span), 5);
+  t = t + 1; p = p + eq_num("buffer set span fg", span_buf.cell_fg(2, 1), RAT_COLOR_RED);
+  dhoro bodlano line: Line = rat_line_from("yo");
+  t = t + 1; p = p + eq_num("buffer set line next x", span_buf.set_line(0, 0, &line), 2);
+  z = snap(&span_buf, out);
+  t = t + 1; p = p + eq_text("buffer span line snapshot", out, "yo        \n  hey     ");
+  // set_style over a rect.
+  dhoro bodlano styled_buf: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano blue_bg: Style = rat_style_new();
+  z = blue_bg.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano row: Rect = rat_rect_new(0, 1, 4, 1);
+  z = styled_buf.set_style(&row, &blue_bg);
+  t = t + 1; p = p + eq_num("buffer set style bg", styled_buf.cell_bg(0, 1), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("buffer set style untouched", styled_buf.cell_bg(0, 0), 0 - 1);
+  // Diff counting.
+  dhoro bodlano diff_a: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano diff_b: Buffer = rat_buffer_empty(4, 2);
+  t = t + 1; p = p + eq_num("buffer diff identical", diff_a.diff_count(&diff_b), 0);
+  z = diff_b.set_string(0, 0, "hi", &plain);
+  t = t + 1; p = p + eq_num("buffer diff two cells", diff_a.diff_count(&diff_b), 2);
+  dhoro bodlano diff_c: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano one_cell: Rect = rat_rect_new(3, 1, 1, 1);
+  z = diff_c.set_style(&one_cell, &blue_bg);
+  t = t + 1; p = p + eq_num("buffer diff style only", diff_a.diff_count(&diff_c), 1);
+  // Reset.
+  z = diff_b.reset();
+  z = snap(&diff_b, out);
+  t = t + 1; p = p + eq_text("buffer reset snapshot", out, "    \n    ");
+  t = t + 1; p = p + eq_num("buffer reset fg", diff_b.cell_fg(0, 0), 0 - 1);
+  // Cell snapshot copy + standalone cell.
+  dhoro bodlano cell: Cell = buf.cell_at(1, 0);
+  z = nijlekha_khali(out);
+  dhoro bodlano ok: bul = cell.symbol(out);
+  t = t + 1; p = p + eq_text("cell at symbol", out, "h");
+  t = t + 1; p = p + eq_num("cell at fg", cell.fg(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("cell at modifier", cell.modifier(), RAT_MOD_BOLD);
+  dhoro bodlano fresh_cell: Cell = rat_cell_new();
+  z = nijlekha_khali(out); ok = fresh_cell.symbol(out);
+  t = t + 1; p = p + eq_text("cell new symbol", out, " ");
+  t = t + 1; p = p + eq_num("cell new fg", fresh_cell.fg(), 0 - 1);
+  z = fresh_cell.set_symbol("x");
+  z = nijlekha_khali(out); ok = fresh_cell.symbol(out);
+  t = t + 1; p = p + eq_text("cell set symbol", out, "x");
+  z = fresh_cell.reset();
+  z = nijlekha_khali(out); ok = fresh_cell.symbol(out);
+  t = t + 1; p = p + eq_text("cell reset symbol", out, " ");
+  // Buffer over an offset rect.
+  dhoro bodlano offset_area: Rect = rat_rect_new(2, 3, 4, 2);
+  dhoro bodlano offset_buf: Buffer = rat_buffer_new(&offset_area);
+  t = t + 1; p = p + eq_num("buffer offset area x", offset_buf.area().x(), 2);
+  t = t + 1; p = p + eq_num("buffer offset width", offset_buf.width(), 4);
+  ferot p * 1000 + t;
+}
+
+kaj block_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 5);
+  dhoro bodlano block: Block = rat_block_new();
+  z = block.borders(RAT_BORDER_ALL);
+  dhoro bodlano inner: Rect = block.inner(&area);
+  t = t + 1; p = p + eq_num("block inner x", inner.x(), 1);
+  t = t + 1; p = p + eq_num("block inner y", inner.y(), 1);
+  t = t + 1; p = p + eq_num("block inner width", inner.width(), 18);
+  t = t + 1; p = p + eq_num("block inner height", inner.height(), 3);
+  // A top title alone still consumes the top row (upstream).
+  dhoro bodlano titled: Block = rat_block_new();
+  z = titled.title("T");
+  dhoro bodlano titled_inner: Rect = titled.inner(&area);
+  t = t + 1; p = p + eq_num("block title inner x", titled_inner.x(), 0);
+  t = t + 1; p = p + eq_num("block title inner y", titled_inner.y(), 1);
+  t = t + 1; p = p + eq_num("block title inner height", titled_inner.height(), 4);
+  // Padding inside borders.
+  dhoro bodlano padded: Block = rat_block_new();
+  z = padded.borders(RAT_BORDER_ALL);
+  z = padded.padding(2, 1, 1, 0);
+  dhoro bodlano area6: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano padded_inner: Rect = padded.inner(&area6);
+  t = t + 1; p = p + eq_num("block padding inner x", padded_inner.x(), 3);
+  t = t + 1; p = p + eq_num("block padding inner y", padded_inner.y(), 2);
+  t = t + 1; p = p + eq_num("block padding inner width", padded_inner.width(), 15);
+  t = t + 1; p = p + eq_num("block padding inner height", padded_inner.height(), 3);
+  // Plain bordered block with title, exact snapshot.
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area10: Rect = rat_rect_new(0, 0, 10, 3);
+  dhoro bodlano hi_block: Block = rat_block_new();
+  z = hi_block.borders(RAT_BORDER_ALL);
+  z = hi_block.title("Hi");
+  z = hi_block.render(&bodlano buf, &area10);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("block plain snapshot", out, "┌Hi──────┐\n│        │\n└────────┘");
+  // Border types.
+  dhoro bodlano rounded_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano rounded: Block = rat_block_new();
+  z = rounded.borders(RAT_BORDER_ALL);
+  z = rounded.border_type(RAT_BORDER_TYPE_ROUNDED);
+  z = rounded.render(&bodlano rounded_buf, &area10);
+  z = snap(&rounded_buf, out);
+  t = t + 1; p = p + eq_text("block rounded snapshot", out, "╭────────╮\n│        │\n╰────────╯");
+  dhoro bodlano double_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano double_block: Block = rat_block_new();
+  z = double_block.borders(RAT_BORDER_ALL);
+  z = double_block.border_type(RAT_BORDER_TYPE_DOUBLE);
+  z = double_block.render(&bodlano double_buf, &area10);
+  z = snap(&double_buf, out);
+  t = t + 1; p = p + eq_text("block double snapshot", out, "╔════════╗\n║        ║\n╚════════╝");
+  dhoro bodlano thick_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano thick: Block = rat_block_new();
+  z = thick.borders(RAT_BORDER_ALL);
+  z = thick.border_type(RAT_BORDER_TYPE_THICK);
+  z = thick.render(&bodlano thick_buf, &area10);
+  z = snap(&thick_buf, out);
+  t = t + 1; p = p + eq_text("block thick snapshot", out, "┏━━━━━━━━┓\n┃        ┃\n┗━━━━━━━━┛");
+  // Partial borders: no corners without both adjacent sides.
+  dhoro bodlano tb_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano area6x3: Rect = rat_rect_new(0, 0, 6, 3);
+  dhoro bodlano tb: Block = rat_block_new();
+  z = tb.borders(RAT_BORDER_TOP + RAT_BORDER_BOTTOM);
+  z = tb.render(&bodlano tb_buf, &area6x3);
+  z = snap(&tb_buf, out);
+  t = t + 1; p = p + eq_text("block top bottom snapshot", out, "──────\n      \n──────");
+  dhoro bodlano left_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano left_only: Block = rat_block_new();
+  z = left_only.borders(RAT_BORDER_LEFT);
+  z = left_only.render(&bodlano left_buf, &area6x3);
+  z = snap(&left_buf, out);
+  t = t + 1; p = p + eq_text("block left only snapshot", out, "│     \n│     \n│     ");
+  // Title alignment and truncation.
+  dhoro bodlano right_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano right_title: Block = rat_block_new();
+  z = right_title.borders(RAT_BORDER_ALL);
+  z = right_title.title("Hi");
+  z = right_title.title_alignment(RAT_ALIGN_RIGHT);
+  z = right_title.render(&bodlano right_buf, &area10);
+  z = snap(&right_buf, out);
+  t = t + 1; p = p + has_text("block title right", out, "┌──────Hi┐");
+  dhoro bodlano center_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano center_title: Block = rat_block_new();
+  z = center_title.borders(RAT_BORDER_ALL);
+  z = center_title.title("Hi");
+  z = center_title.title_alignment(RAT_ALIGN_CENTER);
+  z = center_title.render(&bodlano center_buf, &area10);
+  z = snap(&center_buf, out);
+  t = t + 1; p = p + has_text("block title center", out, "┌───Hi───┐");
+  dhoro bodlano trunc_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano trunc_title: Block = rat_block_new();
+  z = trunc_title.borders(RAT_BORDER_ALL);
+  z = trunc_title.title("HelloWorld");
+  z = trunc_title.render(&bodlano trunc_buf, &area6x3);
+  z = snap(&trunc_buf, out);
+  t = t + 1; p = p + has_text("block title truncated", out, "┌Hell┐");
+  // Styles: border, title, whole-block fill.
+  dhoro bodlano style_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano styled_block: Block = rat_block_new();
+  z = styled_block.borders(RAT_BORDER_ALL);
+  z = styled_block.title("Hi");
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano blue_bg: Style = rat_style_new();
+  z = blue_bg.bg(rat_color_named(RAT_COLOR_BLUE));
+  z = styled_block.border_style(&red);
+  z = styled_block.title_style(&green);
+  z = styled_block.style(&blue_bg);
+  z = styled_block.render(&bodlano style_buf, &area10);
+  t = t + 1; p = p + eq_num("block border style fg", style_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("block title style fg", style_buf.cell_fg(1, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("block fill bg", style_buf.cell_bg(5, 1), RAT_COLOR_BLUE);
+  // Border symbol lookup.
+  z = nijlekha_khali(out); ok = rat_border_symbol(RAT_BORDER_TYPE_PLAIN, RAT_SYM_TOP_LEFT, out);
+  t = t + 1; p = p + eq_text("symbol plain top left", out, "┌");
+  z = nijlekha_khali(out); ok = rat_border_symbol(RAT_BORDER_TYPE_ROUNDED, RAT_SYM_BOTTOM_RIGHT, out);
+  t = t + 1; p = p + eq_text("symbol rounded bottom right", out, "╯");
+  z = nijlekha_khali(out); ok = rat_border_symbol(RAT_BORDER_TYPE_DOUBLE, RAT_SYM_HORIZONTAL, out);
+  t = t + 1; p = p + eq_text("symbol double horizontal", out, "═");
+  z = nijlekha_khali(out); ok = rat_border_symbol(RAT_BORDER_TYPE_THICK, RAT_SYM_VERTICAL, out);
+  t = t + 1; p = p + eq_text("symbol thick vertical", out, "┃");
+  ferot p * 1000 + t;
+}
+
+kaj paragraph_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // Word wrap with trim.
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 6);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("alpha beta gamma delta epsilon");
+  z = para.wrap(sotto);
+  t = t + 1; p = p + eq_num("paragraph wrap line count", para.line_count(16), 2);
+  z = para.render(&bodlano buf, &area);
+  z = snap(&buf, out);
+  t = t + 1; p = p + has_text("paragraph wrap rows", out, "alpha beta gamma\ndelta epsilon   ");
+  // Trim strips leading whitespace of wrapped lines.
+  dhoro bodlano trim_buf: Buffer = rat_buffer_empty(8, 3);
+  dhoro bodlano area8: Rect = rat_rect_new(0, 0, 8, 3);
+  dhoro bodlano trim_para: Paragraph = rat_paragraph_new("  hello world");
+  z = trim_para.wrap(sotto);
+  z = trim_para.render(&bodlano trim_buf, &area8);
+  z = snap(&trim_buf, out);
+  t = t + 1; p = p + eq_text("paragraph wrap trim", out, "hello   \nworld   \n        ");
+  // Without trim, indentation is preserved (upstream example).
+  dhoro bodlano indent_buf: Buffer = rat_buffer_empty(10, 8);
+  dhoro bodlano area10: Rect = rat_rect_new(0, 0, 10, 8);
+  dhoro bodlano indent_para: Paragraph = rat_paragraph_new("AAA AAA AAAAA AA AAAAAA\n B\n  C\n   D");
+  z = indent_para.wrap(mittha);
+  z = indent_para.render(&bodlano indent_buf, &area10);
+  z = snap(&indent_buf, out);
+  t = t + 1; p = p + has_text("paragraph wrap no trim", out, "AAA AAA   \nAAAAA AA  \nAAAAAA    \n B        \n  C       \n   D      ");
+  // No wrap: clip, right alignment.
+  dhoro bodlano right_buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area16: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano right_para: Paragraph = rat_paragraph_new("short\nlonger line here ok");
+  z = right_para.alignment(RAT_ALIGN_RIGHT);
+  z = right_para.render(&bodlano right_buf, &area16);
+  z = snap(&right_buf, out);
+  t = t + 1; p = p + eq_text("paragraph nowrap right", out, "           short\nlonger line here\n                \n                ");
+  // Center alignment.
+  dhoro bodlano center_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area10x2: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano center_para: Paragraph = rat_paragraph_new("hi");
+  z = center_para.alignment(RAT_ALIGN_CENTER);
+  z = center_para.render(&bodlano center_buf, &area10x2);
+  z = snap(&center_buf, out);
+  t = t + 1; p = p + eq_text("paragraph center", out, "    hi    \n          ");
+  // Scroll skips lines.
+  dhoro bodlano scroll_buf: Buffer = rat_buffer_empty(16, 5);
+  dhoro bodlano area16x5: Rect = rat_rect_new(0, 0, 16, 5);
+  dhoro bodlano scroll_para: Paragraph = rat_paragraph_new("one\ntwo\nthree\nfour\nfive\nsix");
+  z = scroll_para.scroll(2);
+  z = scroll_para.render(&bodlano scroll_buf, &area16x5);
+  z = snap(&scroll_buf, out);
+  t = t + 1; p = p + eq_text("paragraph scroll", out, "three           \nfour            \nfive            \nsix             \n                ");
+  dhoro bodlano past_buf: Buffer = rat_buffer_empty(8, 2);
+  dhoro bodlano past_para: Paragraph = rat_paragraph_new("one\ntwo");
+  z = past_para.scroll(5);
+  dhoro bodlano area8x2: Rect = rat_rect_new(0, 0, 8, 2);
+  z = past_para.render(&bodlano past_buf, &area8x2);
+  z = snap(&past_buf, out);
+  t = t + 1; p = p + eq_text("paragraph scroll past end", out, "        \n        ");
+  // Paragraph inside a block, styled.
+  dhoro bodlano block_buf: Buffer = rat_buffer_empty(12, 4);
+  dhoro bodlano area12: Rect = rat_rect_new(0, 0, 12, 4);
+  dhoro bodlano block: Block = rat_block_new();
+  z = block.borders(RAT_BORDER_ALL);
+  z = block.title("Note");
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano note: Paragraph = rat_paragraph_new("body text");
+  z = note.block(&block);
+  z = note.style(&red);
+  z = note.render(&bodlano block_buf, &area12);
+  z = snap(&block_buf, out);
+  t = t + 1; p = p + eq_text("paragraph in block", out, "┌Note──────┐\n│body text │\n│          │\n└──────────┘");
+  t = t + 1; p = p + eq_num("paragraph style fg", block_buf.cell_fg(1, 1), RAT_COLOR_RED);
+  // From Text with styled spans.
+  dhoro bodlano text: Text = rat_text_from("first\nsecond");
+  dhoro bodlano text_buf: Buffer = rat_buffer_empty(8, 3);
+  dhoro bodlano text_para: Paragraph = rat_paragraph_from_text(&text);
+  dhoro bodlano area8x3: Rect = rat_rect_new(0, 0, 8, 3);
+  z = text_para.render(&bodlano text_buf, &area8x3);
+  z = snap(&text_buf, out);
+  t = t + 1; p = p + eq_text("paragraph from text", out, "first   \nsecond  \n        ");
+  ferot p * 1000 + t;
+}
+
+kaj clear_ansi_terminal_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  // Clear over a filled buffer.
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 4);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano y: songkhya = 0;
+  jotokkhon y < 4 {
+    z = buf.set_string(0, y, "XXXXXXXXXXXX", &plain);
+    y = y + 1;
+  }
+  dhoro bodlano hole: Rect = rat_rect_new(2, 1, 6, 2);
+  z = rat_clear_render(&bodlano buf, &hole);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("clear snapshot", out, "XXXXXXXXXXXX\nXX      XXXX\nXX      XXXX\nXXXXXXXXXXXX");
+  // Clear also resets style.
+  dhoro bodlano style_buf: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  z = style_buf.set_string(0, 0, "abcd", &red);
+  dhoro bodlano clear_area: Rect = rat_rect_new(1, 0, 2, 1);
+  z = rat_clear_render(&bodlano style_buf, &clear_area);
+  t = t + 1; p = p + eq_num("clear resets fg", style_buf.cell_fg(1, 0), 0 - 1);
+  z = cell_sym(&style_buf, 1, 0, out);
+  t = t + 1; p = p + eq_text("clear resets symbol", out, " ");
+  t = t + 1; p = p + eq_num("clear keeps neighbour fg", style_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  // ANSI diff: cursor move, SGR, symbol.
+  dhoro bodlano prev: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano cur: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  z = cur.set_string(0, 0, "hi", &red_bold);
+  z = nijlekha_khali(out);
+  t = t + 1; p = p + eq_num("ansi diff changed", rat_ansi_diff(&prev, &cur, out), 2);
+  t = t + 1; p = p + eq_num("ansi diff escape byte", has_byte(out, 27), 1);
+  t = t + 1; p = p + has_text("ansi diff cursor", out, "[1;1H");
+  t = t + 1; p = p + has_text("ansi diff fg red", out, "31");
+  t = t + 1; p = p + has_text("ansi diff symbol", out, "hi");
+  z = nijlekha_khali(out);
+  t = t + 1; p = p + eq_num("ansi diff identical", rat_ansi_diff(&cur, &cur, out), 0);
+  t = t + 1; p = p + eq_num("ansi diff identical empty", nijlekha_doirgho(out), 0);
+  // ANSI truecolor and indexed sequences.
+  dhoro bodlano rgb_buf: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano rgb_style: Style = rat_style_new();
+  z = rgb_style.fg(rat_color_rgb(10, 20, 30));
+  z = rgb_style.bg(rat_color_indexed(200));
+  z = rgb_buf.set_string(0, 0, "x", &rgb_style);
+  dhoro bodlano blank: Buffer = rat_buffer_empty(4, 1);
+  z = nijlekha_khali(out);
+  z = rat_ansi_diff(&blank, &rgb_buf, out);
+  t = t + 1; p = p + has_text("ansi diff rgb fg", out, "38;2;10;20;30");
+  t = t + 1; p = p + has_text("ansi diff indexed bg", out, "48;5;200");
+  // Terminal over the test backend: frame, snapshot, flush.
+  dhoro bodlano term: Terminal = rat_terminal_new_test(4, 2);
+  t = t + 1; p = p + eq_num("terminal area width", term.area().width(), 4);
+  t = t + 1; p = p + eq_num("terminal area height", term.area().height(), 2);
+  dhoro bodlano frame: Frame = term.frame();
+  t = t + 1; p = p + eq_num("frame area width", frame.area().width(), 4);
+  dhoro bodlano frame_style: Style = rat_style_new();
+  t = t + 1; p = p + eq_num("frame set string next x", frame.set_string(0, 0, "hi", &frame_style), 2);
+  z = nijlekha_khali(out); ok = term.snapshot(out);
+  t = t + 1; p = p + eq_text("terminal snapshot", out, "hi  \n    ");
+  t = t + 1; p = p + eq_num("terminal flush changed", term.flush(), 2);
+  t = t + 1; p = p + eq_num("terminal flush again", term.flush(), 0);
+  dhoro bodlano frame2: Frame = term.frame();
+  z = frame2.set_string(0, 0, "ho", &frame_style);
+  z = nijlekha_khali(out);
+  t = t + 1; p = p + eq_num("terminal ansi flush changed", term.ansi_flush(out), 1);
+  t = t + 1; p = p + has_text("terminal ansi flush cursor", out, "[1;2H");
+  t = t + 1; p = p + eq_num("terminal flush after ansi", term.flush(), 0);
+  // Frame widget rendering.
+  dhoro bodlano term2: Terminal = rat_terminal_new_test(12, 4);
+  dhoro bodlano frame3: Frame = term2.frame();
+  dhoro bodlano full: Rect = frame3.area();
+  dhoro bodlano block: Block = rat_block_new();
+  z = block.borders(RAT_BORDER_ALL);
+  z = block.title("Frame");
+  z = frame3.render_block(&block, &full);
+  dhoro bodlano inner: Rect = block.inner(&full);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("inside");
+  z = frame3.render_paragraph(&para, &inner);
+  z = nijlekha_khali(out); ok = term2.snapshot(out);
+  t = t + 1; p = p + has_text("frame render block title", out, "┌Frame");
+  t = t + 1; p = p + has_text("frame render paragraph", out, "│inside");
+  dhoro bodlano wipe: Rect = rat_rect_new(1, 1, 6, 1);
+  z = frame3.render_clear(&wipe);
+  z = nijlekha_khali(out); ok = term2.snapshot(out);
+  t = t + 1; p = p + has_text("frame render clear", out, "│      ");
+  ferot p * 1000 + t;
+}
+
+kaj mul() -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano r: songkhya = 0;
+  r = geometry_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = layout_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = style_color_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = text_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = buffer_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = block_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = paragraph_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = clear_ansi_terminal_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  dhoro q1: songkhya = chhapao("PASS ");
+  dhoro q2: songkhya = print_num(pass);
+  dhoro q3: songkhya = chhapao("/");
+  dhoro q4: songkhya = print_num(total);
+  dhoro q5: songkhya = chhapao_line("");
+  jodi pass == total { ferot 0; }
+  ferot 1;
+}

@@ -1,0 +1,8 @@
+[package]
+name = "ratatui-cases"
+version = "0.1.0"
+entry = "main.prr"
+output = "ratatui-cases"
+
+[dependencies]
+ratatui = { path = "../.." }

@@ -1,0 +1,59 @@
+byabohar alloc;
+byabohar io;
+byabohar string;
+byabohar ratatui;
+// Consumer proof: a small downstream program using the
+// ratatui package as a path dependency (layout split,
+// block render, styled span width). Prints one
+// deterministic line:
+// consumer: area=60 split=10,10 span=11 title=2
+kaj print_num(n: songkhya) -> songkhya {
+  jodi n == 0 { ferot chhapao("0"); }
+  dhoro bodlano rev: songkhya = 0;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano x: songkhya = n;
+  jotokkhon x > 0 { rev = rev * 10 + (x % 10); digits = digits + 1; x = x / 10; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < digits {
+    dhoro bodlano one: nijlekha = nijlekha_notun();
+    dhoro a: songkhya = nijlekha_shuru(&bodlano one);
+    dhoro ok: bul = bait_jog(&bodlano one, 48 + (rev % 10));
+    dhoro p: songkhya = nijlekha_chhapao(&one);
+    rev = rev / 10;
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj mul() -> songkhya {
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro c1: songkhya = cols.add_percentage(50);
+  dhoro c2: songkhya = cols.add_percentage(50);
+  dhoro n: songkhya = cols.split(&area);
+  dhoro bodlano left: Rect = cols.rect_at(0);
+  dhoro bodlano right: Rect = cols.rect_at(1);
+
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Hi");
+  dhoro br: songkhya = block.render(&bodlano buf, &left);
+
+  dhoro bodlano style: Style = rat_style_new();
+  dhoro s1: songkhya = style.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro s2: songkhya = style.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano span: Span = rat_span_styled("consumer ok", &style);
+
+  dhoro q1: songkhya = chhapao("consumer: area=");
+  dhoro q2: songkhya = print_num(area.area());
+  dhoro q3: songkhya = chhapao(" split=");
+  dhoro q4: songkhya = print_num(left.width());
+  dhoro q5: songkhya = chhapao(",");
+  dhoro q6: songkhya = print_num(right.width());
+  dhoro q7: songkhya = chhapao(" span=");
+  dhoro q8: songkhya = print_num(span.width());
+  dhoro q9: songkhya = chhapao(" title=");
+  dhoro qa: songkhya = print_num(rat_str_width("Hi"));
+  dhoro qb: songkhya = chhapao_line("");
+  ferot 0;
+}
