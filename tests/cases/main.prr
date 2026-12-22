@@ -726,7 +726,7 @@ kaj clear_ansi_terminal_cases(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("ansi diff escape byte", has_byte(out, 27), 1);
   t = t + 1; p = p + has_text("ansi diff cursor", out, "[1;1H");
   t = t + 1; p = p + has_text("ansi diff fg red", out, "31");
-  t = t + 1; p = p + has_text("ansi diff symbol", out, "hi");
+  t = t + 1; p = p + has_text("ansi diff symbol", out, "[0;1;31mh");
   z = nijlekha_khali(out);
   t = t + 1; p = p + eq_num("ansi diff identical", rat_ansi_diff(&cur, &cur, out), 0);
   t = t + 1; p = p + eq_num("ansi diff identical empty", nijlekha_doirgho(out), 0);
