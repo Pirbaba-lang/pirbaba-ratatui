@@ -82,7 +82,16 @@ and diffs the 12 scenes.
 
 ## Status
 
-0.1.0, Step 1 core. The layout solver is a documented
+0.1.0, Step 1 core. Proven in CI run 51140939753
+(commit 2a2a271, Pirbaba 0.13.1, both jobs green):
+in-binary cases PASS 235/235, run_tests 13/13,
+differential scenes exact 12/12 vs real ratatui
+0.30.2. Free-function aliases: 37 English / 37
+Banglish / 37 Bangla (type names English-only, CL1;
+method names English-only). Parity vs 0.30.2:
+16 have / 11 partial / 18 missing (docs/PARITY.md).
+Compiler problems RT1-RT3 in docs/PIRBABA_PROBLEMS.md.
+The layout solver is a documented
 deterministic approximation, not upstream's cassowary
 solver; it matches on unambiguous constraint sets (the
 differential scenes use only those) and diverges
