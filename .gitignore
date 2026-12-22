@@ -5,5 +5,5 @@ pirbaba.lock
 examples/demo/demo
 examples/consumer/consumer
 tests/cases/ratatui-cases
-tools/scenes/scenes
+tools/scenes/ratatui-scenes
 tools/oracle/target/

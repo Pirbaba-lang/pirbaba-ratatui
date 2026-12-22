@@ -18,7 +18,126 @@ is verified).
 
 ## Open
 
-No problems recorded yet.
+### RT1: later-defined method not callable (SY2 recurrence)
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (positioned diagnostic, no
+  miscompilation seen, but the ordering constraint is
+  undocumented and keeps biting fresh copies).
+- Status: workaround (impl blocks hoisted; removal
+  deferred until the fix is verified in CI).
+- Evidence: CI run 51139135946, both jobs red, on
+  commit 7b3889a. Compile error at
+  `vendor/ratatui/src/lib.prr:1814:34` on
+  `dhoro z: songkhya = blk.borders((15));` inside the
+  free fn `rat_block_bordered`, reported as a
+  trait/impl/method error. In `src/lib.prr` the call
+  sat at line 1814 while `bastobayon Block` was defined
+  at line 2020, after the caller. The same hazard
+  applied to `Paragraph`, `Terminal` and `Frame`, whose
+  impl blocks also sat after the widget free fns that
+  call their methods.
+- Expected: method resolution is order-independent
+  within a file, as free-fn resolution already is (the
+  methods themselves call `rtw_*`/`rat_*` free fns
+  defined later without error). Actual: a method is
+  only callable after its `bastobayon` block.
+- Minimal repro (the shape that failed):
+
+  ```pirbaba
+  kathamo Block { gopon st: songkhya }
+
+  kaj rat_block_bordered() -> Block {
+    dhoro bodlano blk: Block = rat_block_new();
+    dhoro z: songkhya = blk.borders(RAT_BORDER_ALL);
+    ferot blk;
+  }
+
+  bastobayon Block {
+    kaj borders(&ami, bits: songkhya) -> songkhya {
+      ferot rtw_wset(ami.st, 0, bits);
+    }
+  }
+  ```
+
+- Workaround in tree: the four widget `bastobayon`
+  blocks (Block, Paragraph, Terminal, Frame) are
+  hoisted to immediately after the four `kathamo`
+  declarations in `src/lib.prr`, with a comment citing
+  this ordering constraint. A full audit of `src/lib.prr`
+  plus the examples/tests/tools `.prr` files found no
+  other call site ahead of its impl block.
+- Note: this is the same root as pirbaba-syn SY2
+  (later-defined impl method not callable, first hit
+  inside one `bastobayon` block on 0.13.0). It is
+  re-filed here because it bit a fresh copy again on
+  0.13.1, this time across a free fn and a later impl
+  block.
+- Ask: fix method resolution to be order-independent
+  within a file; failing that, document the ordering
+  rule in LANGUAGE.md so copy authors can lay out impl
+  blocks correctly the first time.
+
+### RT2: no grapheme-cluster / display-width std API
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium.
+- Status: workaround (hand-rolled subset in tree).
+- Evidence: LANGUAGE.md's unicode section states there
+  are no grapheme clusters, and no std display-width
+  API is offered. ratatui needs both per cell: upstream
+  segments text into grapheme clusters
+  (unicode-segmentation) and measures each cluster with
+  unicode-width before placing it in the buffer.
+- Expected: a std grapheme iterator and a char/cluster
+  display-width function. Actual: neither exists, so
+  every terminal-UI package must hand-roll the tables.
+- Workaround in tree: `rat_char_width` in `src/lib.prr`
+  carries a hand-rolled subset table (common
+  combining/zero-width ranges read as width 0, main
+  East Asian wide blocks as width 2, rarer ranges as
+  width 1), and paragraph reflow records one entry per
+  codepoint, with width-0 combining marks riding along
+  with the preceding codepoint at render. ZWJ and emoji
+  sequences are not clustered; that divergence is
+  documented in `src/lib.prr` and docs/PARITY.md.
+  ASCII and wide CJK are exact.
+- Ask: std grapheme-cluster iterator plus char display
+  width (unicode-width tables), with trilingual names,
+  so the subset table and the ZWJ divergence can be
+  deleted.
+
+### RT3: no raw-mode / termios / key-input std API
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: high for Step 2 (the crossterm-equivalent
+  backend); Step 1 is unaffected because it ships only
+  the test backend and the ANSI diff emitter.
+- Status: open (no workaround in tree).
+- Evidence: LANGUAGE.md's Terminal section offers only
+  `is_terminal` / `terminal_width` / `terminal_height`.
+  There is no tcgetattr/tcsetattr raw mode and no key
+  event reading, so a real interactive terminal backend
+  cannot be written against std: the program cannot
+  take over the terminal, restore it on exit, or read
+  keys and escape sequences as events. docs/PARITY.md
+  records the crossterm backend + events as missing.
+- Expected: std terminal raw-mode enter/restore plus a
+  stdin key/escape-sequence event reader. Actual:
+  neither exists, and no documented FFI path to libc
+  termios is given.
+- Ask: std raw mode (enter/restore, trilingual names)
+  and a stdin key/escape-sequence event reader; or,
+  failing that, a documented FFI path to libc termios
+  (`tcgetattr`/`tcsetattr` struct layout and constants)
+  that a backend can rely on.
+
+### Inherited, not re-filed
+
+- CL1 (from pirbaba-clap): no type aliases, so type
+  names stay English-only; the 1:1:1 law is carried by
+  free-fn aliases (37 English / 37 Banglish / 37
+  Bangla).
 
 ## Fixed
 
@@ -26,4 +145,8 @@ No problems recorded yet.
 
 ## Workarounds in tree
 
-No problems recorded yet.
+- RT1: widget `bastobayon` blocks hoisted directly
+  after their `kathamo` declarations in `src/lib.prr`.
+- RT2: hand-rolled combining/wide width subset table
+  in `rat_char_width`; ZWJ/emoji sequences not
+  clustered (documented divergence).

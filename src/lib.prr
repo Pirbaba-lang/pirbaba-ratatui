@@ -1559,6 +1559,154 @@ kathamo Paragraph { gopon st: songkhya }
 kathamo Terminal { gopon st: songkhya }
 kathamo Frame { gopon st: songkhya }
 
+// Widget bastobayon blocks are hoisted here, directly
+// after the kathamo declarations: on Pirbaba 0.13.1 a
+// method is only callable after its bastobayon block
+// (RT1, the pirbaba-syn SY2 root), and the free fns
+// below call these methods. The methods in turn call
+// rtw_*/rat_* free fns defined later, which is fine
+// (free-fn forward references work).
+bastobayon Block {
+  kaj borders(&ami, bits: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 0, bits);
+  }
+  kaj border_type(&ami, t: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 1, t);
+  }
+  kaj title(&ami, text: &lekha) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 2, rtw_dup_lekha(text));
+    dhoro b: songkhya = rtw_wset(ami.st, 3, text.doirgho());
+    dhoro c: songkhya = rtw_wset(ami.st, 4, 1);
+    ferot 1;
+  }
+  kaj title_alignment(&ami, a: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 5, a);
+  }
+  kaj padding(&ami, left: songkhya, right: songkhya, top: songkhya, bottom: songkhya) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 6, rtw_max(left, 0));
+    dhoro b: songkhya = rtw_wset(ami.st, 7, rtw_max(right, 0));
+    dhoro c: songkhya = rtw_wset(ami.st, 8, rtw_max(top, 0));
+    dhoro d: songkhya = rtw_wset(ami.st, 9, rtw_max(bottom, 0));
+    ferot 1;
+  }
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 10, s);
+  }
+  kaj border_style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 13, s);
+  }
+  kaj title_style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 16, s);
+  }
+  kaj inner(&ami, area: &Rect) -> Rect {
+    ferot rtw_block_inner(ami.st, area);
+  }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rtw_block_render(ami.st, buf, area);
+  }
+}
+
+bastobayon Paragraph {
+  kaj wrap(&ami, trim: bul) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 1, 1);
+    dhoro bodlano t: songkhya = 0;
+    jodi trim { t = 1; }
+    ferot rtw_wset(ami.st, 2, t);
+  }
+  kaj no_wrap(&ami) -> songkhya {
+    ferot rtw_wset(ami.st, 1, 0);
+  }
+  kaj alignment(&ami, a: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 3, a);
+  }
+  kaj scroll(&ami, y: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 4, rtw_max(y, 0));
+  }
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 5, s);
+  }
+  kaj block(&ami, blk: &Block) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 8, blk.st);
+    ferot rtw_wset(ami.st, 9, 1);
+  }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rtw_paragraph_render(ami.st, buf, area);
+  }
+  kaj line_count(&ami, width: songkhya) -> songkhya {
+    ferot rtw_paragraph_line_count(ami.st, width);
+  }
+}
+
+// flush/ansi_flush report the diff against the previously
+// flushed buffer, then remember the current buffer as the
+// new previous (a clone; the current buffer keeps its
+// content for snapshot, unlike upstream swap_buffers which
+// resets the next current buffer -- documented deviation
+// for the test backend).
+bastobayon Terminal {
+  kaj frame(&ami) -> Frame {
+    dhoro fst: songkhya = rtw_buf(8);
+    dhoro a: songkhya = rtw_wset(fst, 0, rtw_w(ami.st, 2));
+    dhoro b: songkhya = rtw_wset(fst, 3, rtw_w(ami.st, 0));
+    dhoro c: songkhya = rtw_wset(fst, 4, rtw_w(ami.st, 1));
+    ferot Frame { st: fst };
+  }
+  kaj area(&ami) -> Rect {
+    ferot rat_rect_new(0, 0, rtw_w(ami.st, 0), rtw_w(ami.st, 1));
+  }
+  kaj buffer(&ami) -> Buffer {
+    ferot Buffer { st: rtw_w(ami.st, 2) };
+  }
+  kaj snapshot(&ami, out: &bodlano nijlekha) -> bul {
+    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
+    ferot cur.snapshot(out);
+  }
+  kaj flush(&ami) -> songkhya {
+    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
+    dhoro prev: Buffer = Buffer { st: rtw_w(ami.st, 3) };
+    dhoro count: songkhya = cur.diff_count(&prev);
+    dhoro clone: Buffer = rtw_buffer_clone(&cur);
+    dhoro a: songkhya = rtw_wset(ami.st, 3, clone.st);
+    dhoro b: songkhya = rtw_wset(ami.st, 4, rtw_w(ami.st, 4) + 1);
+    ferot count;
+  }
+  kaj ansi_flush(&ami, out: &bodlano nijlekha) -> songkhya {
+    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
+    dhoro prev: Buffer = Buffer { st: rtw_w(ami.st, 3) };
+    dhoro count: songkhya = rat_ansi_diff(&prev, &cur, out);
+    dhoro clone: Buffer = rtw_buffer_clone(&cur);
+    dhoro a: songkhya = rtw_wset(ami.st, 3, clone.st);
+    dhoro b: songkhya = rtw_wset(ami.st, 4, rtw_w(ami.st, 4) + 1);
+    ferot count;
+  }
+}
+
+bastobayon Frame {
+  kaj area(&ami) -> Rect {
+    ferot rat_rect_new(rtw_w(ami.st, 1), rtw_w(ami.st, 2),
+      rtw_w(ami.st, 3), rtw_w(ami.st, 4));
+  }
+  kaj buffer(&ami) -> Buffer {
+    ferot Buffer { st: rtw_w(ami.st, 0) };
+  }
+  kaj render_block(&ami, blk: &Block, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot blk.render(&bodlano buf, area);
+  }
+  kaj render_paragraph(&ami, para: &Paragraph, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot para.render(&bodlano buf, area);
+  }
+  kaj render_clear(&ami, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_clear_render(&bodlano buf, area);
+  }
+  kaj set_string(&ami, x: songkhya, y: songkhya, text: &lekha, style: &Style) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot buf.set_string(x, y, text, style);
+  }
+}
+
 // ---- word-buffer helpers (rtw_ mirror of the syn pattern) ----
 
 shorashori kaj rtw_w(buf: songkhya, idx: songkhya) -> songkhya {
@@ -2017,46 +2165,6 @@ kaj rtw_block_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> songkhy
   ferot 1;
 }
 
-bastobayon Block {
-  kaj borders(&ami, bits: songkhya) -> songkhya {
-    ferot rtw_wset(ami.st, 0, bits);
-  }
-  kaj border_type(&ami, t: songkhya) -> songkhya {
-    ferot rtw_wset(ami.st, 1, t);
-  }
-  kaj title(&ami, text: &lekha) -> songkhya {
-    dhoro a: songkhya = rtw_wset(ami.st, 2, rtw_dup_lekha(text));
-    dhoro b: songkhya = rtw_wset(ami.st, 3, text.doirgho());
-    dhoro c: songkhya = rtw_wset(ami.st, 4, 1);
-    ferot 1;
-  }
-  kaj title_alignment(&ami, a: songkhya) -> songkhya {
-    ferot rtw_wset(ami.st, 5, a);
-  }
-  kaj padding(&ami, left: songkhya, right: songkhya, top: songkhya, bottom: songkhya) -> songkhya {
-    dhoro a: songkhya = rtw_wset(ami.st, 6, rtw_max(left, 0));
-    dhoro b: songkhya = rtw_wset(ami.st, 7, rtw_max(right, 0));
-    dhoro c: songkhya = rtw_wset(ami.st, 8, rtw_max(top, 0));
-    dhoro d: songkhya = rtw_wset(ami.st, 9, rtw_max(bottom, 0));
-    ferot 1;
-  }
-  kaj style(&ami, s: &Style) -> songkhya {
-    ferot rtw_style_store(ami.st, 10, s);
-  }
-  kaj border_style(&ami, s: &Style) -> songkhya {
-    ferot rtw_style_store(ami.st, 13, s);
-  }
-  kaj title_style(&ami, s: &Style) -> songkhya {
-    ferot rtw_style_store(ami.st, 16, s);
-  }
-  kaj inner(&ami, area: &Rect) -> Rect {
-    ferot rtw_block_inner(ami.st, area);
-  }
-  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
-    ferot rtw_block_render(ami.st, buf, area);
-  }
-}
-
 kaj rat_block_render(blk: &Block, buf: &bodlano Buffer, area: &Rect) -> songkhya {
   ferot rtw_block_render(blk.st, buf, area);
 }
@@ -2491,37 +2599,6 @@ kaj rtw_paragraph_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> son
   ferot 1;
 }
 
-bastobayon Paragraph {
-  kaj wrap(&ami, trim: bul) -> songkhya {
-    dhoro a: songkhya = rtw_wset(ami.st, 1, 1);
-    dhoro bodlano t: songkhya = 0;
-    jodi trim { t = 1; }
-    ferot rtw_wset(ami.st, 2, t);
-  }
-  kaj no_wrap(&ami) -> songkhya {
-    ferot rtw_wset(ami.st, 1, 0);
-  }
-  kaj alignment(&ami, a: songkhya) -> songkhya {
-    ferot rtw_wset(ami.st, 3, a);
-  }
-  kaj scroll(&ami, y: songkhya) -> songkhya {
-    ferot rtw_wset(ami.st, 4, rtw_max(y, 0));
-  }
-  kaj style(&ami, s: &Style) -> songkhya {
-    ferot rtw_style_store(ami.st, 5, s);
-  }
-  kaj block(&ami, blk: &Block) -> songkhya {
-    dhoro a: songkhya = rtw_wset(ami.st, 8, blk.st);
-    ferot rtw_wset(ami.st, 9, 1);
-  }
-  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
-    ferot rtw_paragraph_render(ami.st, buf, area);
-  }
-  kaj line_count(&ami, width: songkhya) -> songkhya {
-    ferot rtw_paragraph_line_count(ami.st, width);
-  }
-}
-
 kaj rat_paragraph_render(para: &Paragraph, buf: &bodlano Buffer, area: &Rect) -> songkhya {
   ferot rtw_paragraph_render(para.st, buf, area);
 }
@@ -2738,76 +2815,6 @@ kaj rat_terminal_new_test(w: songkhya, h: songkhya) -> Terminal {
   dhoro c: songkhya = rtw_wset(st, 2, cur.st);
   dhoro d: songkhya = rtw_wset(st, 3, prev.st);
   ferot Terminal { st: st };
-}
-
-// flush/ansi_flush report the diff against the previously
-// flushed buffer, then remember the current buffer as the
-// new previous (a clone; the current buffer keeps its
-// content for snapshot, unlike upstream swap_buffers which
-// resets the next current buffer -- documented deviation
-// for the test backend).
-bastobayon Terminal {
-  kaj frame(&ami) -> Frame {
-    dhoro fst: songkhya = rtw_buf(8);
-    dhoro a: songkhya = rtw_wset(fst, 0, rtw_w(ami.st, 2));
-    dhoro b: songkhya = rtw_wset(fst, 3, rtw_w(ami.st, 0));
-    dhoro c: songkhya = rtw_wset(fst, 4, rtw_w(ami.st, 1));
-    ferot Frame { st: fst };
-  }
-  kaj area(&ami) -> Rect {
-    ferot rat_rect_new(0, 0, rtw_w(ami.st, 0), rtw_w(ami.st, 1));
-  }
-  kaj buffer(&ami) -> Buffer {
-    ferot Buffer { st: rtw_w(ami.st, 2) };
-  }
-  kaj snapshot(&ami, out: &bodlano nijlekha) -> bul {
-    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
-    ferot cur.snapshot(out);
-  }
-  kaj flush(&ami) -> songkhya {
-    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
-    dhoro prev: Buffer = Buffer { st: rtw_w(ami.st, 3) };
-    dhoro count: songkhya = cur.diff_count(&prev);
-    dhoro clone: Buffer = rtw_buffer_clone(&cur);
-    dhoro a: songkhya = rtw_wset(ami.st, 3, clone.st);
-    dhoro b: songkhya = rtw_wset(ami.st, 4, rtw_w(ami.st, 4) + 1);
-    ferot count;
-  }
-  kaj ansi_flush(&ami, out: &bodlano nijlekha) -> songkhya {
-    dhoro cur: Buffer = Buffer { st: rtw_w(ami.st, 2) };
-    dhoro prev: Buffer = Buffer { st: rtw_w(ami.st, 3) };
-    dhoro count: songkhya = rat_ansi_diff(&prev, &cur, out);
-    dhoro clone: Buffer = rtw_buffer_clone(&cur);
-    dhoro a: songkhya = rtw_wset(ami.st, 3, clone.st);
-    dhoro b: songkhya = rtw_wset(ami.st, 4, rtw_w(ami.st, 4) + 1);
-    ferot count;
-  }
-}
-
-bastobayon Frame {
-  kaj area(&ami) -> Rect {
-    ferot rat_rect_new(rtw_w(ami.st, 1), rtw_w(ami.st, 2),
-      rtw_w(ami.st, 3), rtw_w(ami.st, 4));
-  }
-  kaj buffer(&ami) -> Buffer {
-    ferot Buffer { st: rtw_w(ami.st, 0) };
-  }
-  kaj render_block(&ami, blk: &Block, area: &Rect) -> songkhya {
-    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot blk.render(&bodlano buf, area);
-  }
-  kaj render_paragraph(&ami, para: &Paragraph, area: &Rect) -> songkhya {
-    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot para.render(&bodlano buf, area);
-  }
-  kaj render_clear(&ami, area: &Rect) -> songkhya {
-    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot rat_clear_render(&bodlano buf, area);
-  }
-  kaj set_string(&ami, x: songkhya, y: songkhya, text: &lekha, style: &Style) -> songkhya {
-    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot buf.set_string(x, y, text, style);
-  }
 }
 
 // ---- Banglish + Bangla aliases for the public free fns ----
