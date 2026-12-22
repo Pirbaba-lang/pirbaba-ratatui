@@ -2528,7 +2528,7 @@ kaj rtw_paragraph_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> son
   jodi clipped.is_empty() { ferot 0; }
   dhoro para_style: Style = rtw_style_at(st, 5);
   dhoro ss: songkhya = buf.set_style(&clipped, &para_style);
-  dhoro bodlano inner: Rect = clipped;
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
   jodi rtw_w(st, 9) == 1 {
     dhoro blk: Block = Block { st: rtw_w(st, 8) };
     dhoro br: songkhya = blk.render(buf, &clipped);

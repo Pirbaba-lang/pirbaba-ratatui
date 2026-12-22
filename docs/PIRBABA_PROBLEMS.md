@@ -77,6 +77,11 @@ is verified).
   within a file; failing that, document the ordering
   rule in LANGUAGE.md so copy authors can lay out impl
   blocks correctly the first time.
+- Progress: CI run 51139748752 got past the RT1 site
+  and failed later on a use-of-moved-value in our own
+  code (`rtw_paragraph_render`), evidence the hoist
+  worked; that bug is ours, not a compiler problem,
+  so it gets no RT entry.
 
 ### RT2: no grapheme-cluster / display-width std API
 
