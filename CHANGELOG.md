@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.8.0
+
+Step 8: interactive hardening (crossterm row
+partial -> have), on released Pirbaba 0.13.1.
+
+- NO_COLOR honoured with exact crossterm degradation
+  (SetColors ESC[;m, underline/reset ESC[m, tail
+  ESC[m x3 + ESC[0m); probed at backend construction,
+  rat_backend_set_no_color overrides. scene_compare
+  proves all byte scenes with NO_COLOR unset and set.
+- SIGWINCH resize event: sigaction + plain onirapod
+  handler via fn_addr + self-pipe; reader polls stdin
+  and pipe, queues Resize with probed size. Pty
+  harness resizes 80x24 -> 60x20 and asserts footer
+  redraw at row 20; demo poll-timeout re-check removed.
+- Cursor position get: ESC[6n query, CPR as
+  RAT_EVENT_CURSOR_POSITION, rat_cursor_position with
+  timeout and bycatch ring; F3/CPR direction matches
+  crossterm (ESC[;5R F3, ESC[1;5R CPR, bare ESC[R drops).
+- Viewport Fullscreen/Inline/Fixed (test + crossterm
+  constructors), frame area = viewport, draw cursor
+  hide/show+move, clear per shape, insert_before via
+  scroll regions (0.30.2 fallback bytes unverified,
+  documented). Fixed viewport draw byte-scene proven.
+- Kitty functional/media/modifier keys with forced
+  modifier bits, alternate shifted keys, keypad/caps/
+  num state; plain-byte table follows crossterm
+  (LF Ctrl+J, BS Ctrl+H, 0x1c..0x1f Ctrl+4..7).
+- Mouse parse_cb parity (scroll+drag Moved, SGR
+  release Down->Up only, rxvt, missing/oversize
+  dropped) plus back/forward buttons as a documented
+  extension beyond crossterm 0.29. Mouse capture now
+  includes 1015, disable is exact reverse order,
+  byte-scene proven.
+- Underline colour cell field (Style/Cell/Buffer,
+  patch, SGR 58 in crossterm order); widget style
+  triples drop it (documented).
+- Raw mode and event reader on /dev/tty; errno
+  surface (rat_errno, reader errno).
+- Aliases 157/157/157. Parity 20 have / 22 partial /
+  3 missing. No new Pirbaba problem (RT1-RT10 stand).
+
 ## 0.7.0
 
 Step 7: layout Flex hardening, on released

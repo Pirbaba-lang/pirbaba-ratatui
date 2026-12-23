@@ -1257,7 +1257,10 @@ kaj mul() -> songkhya {
   dhoro r65: songkhya = bytes_gap();
   dhoro r66: songkhya = bytes_wide();
   dhoro r67: songkhya = bytes_clear_cursor();
-  dhoro r68: songkhya = layout_matrix();
+  dhoro r68: songkhya = bytes_underline();
+  dhoro r69: songkhya = bytes_mouse_capture();
+  dhoro r70: songkhya = bytes_viewport_fixed();
+  dhoro r71: songkhya = layout_matrix();
   ferot 0;
 }
 // Byte scenes for tools/scenes/main.prr (Pirbaba side
@@ -1444,6 +1447,48 @@ kaj bytes_clear_cursor() -> songkhya {
   dhoro c3: songkhya = rat_hide_cursor(&bodlano out);
   dhoro c4: songkhya = rat_show_cursor(&bodlano out);
   ferot print_bytescene("bytes-clear-cursor", &out);
+}
+
+// Step 8 byte scenes (oracle mirrors): underline
+// colour, mouse capture order, Fixed viewport draw.
+kaj bytes_underline() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(14, 1);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s2: songkhya = red.set_underline_color(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano rgb: Style = rat_style_new();
+  dhoro s3: songkhya = rgb.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro s4: songkhya = rgb.set_underline_color(rat_color_rgb(10, 20, 30));
+  dhoro bodlano idx: Style = rat_style_new();
+  dhoro s5: songkhya = idx.set_underline_color(rat_color_indexed(200));
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "red", &red);
+  dhoro x2: songkhya = buf.set_string(3, 0, "rgb", &rgb);
+  dhoro x3: songkhya = buf.set_string(6, 0, "idx", &idx);
+  dhoro x4: songkhya = buf.set_string(9, 0, "plain", &plain);
+  ferot print_draw_bytescene("bytes-underline", &buf);
+}
+kaj bytes_mouse_capture() -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro c1: songkhya = rat_enable_mouse_capture(&bodlano out);
+  dhoro c2: songkhya = rat_disable_mouse_capture(&bodlano out);
+  ferot print_bytescene("bytes-mouse-capture", &out);
+}
+kaj bytes_viewport_fixed() -> songkhya {
+  dhoro bodlano term: Terminal = rat_terminal_new_viewport(
+    RAT_VIEWPORT_FIXED, 2, 1, 10, 2);
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro x1: songkhya = frame.set_string(2, 1, "hi", &red);
+  dhoro c1: songkhya = frame.set_cursor_position(4, 2);
+  dhoro bodlano backend: CrosstermBackend = rat_backend_new();
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro n: songkhya = rat_terminal_draw_crossterm_to(
+    &bodlano term, &backend, &bodlano out);
+  ferot print_bytescene("bytes-viewport-fixed", &out);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

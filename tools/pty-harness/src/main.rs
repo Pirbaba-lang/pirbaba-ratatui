@@ -13,7 +13,10 @@
 //!   3. Down arrow -> selection moves to Cherry;
 //!   4. "k"        -> selection back to Banana;
 //!   5. Up arrow   -> selection back to Apple;
-//!   6. "q"        -> exit status 0 within the timeout,
+//!   6. resize pty 80x24 -> 60x20 (TIOCSWINSZ, kernel
+//!      SIGWINCH) -> footer redrawn at row 20
+//!      (ESC[20;1H) via the Resize event;
+//!   7. "q"        -> exit status 0 within the timeout,
 //!      leave-alternate-screen and show-cursor sequences
 //!      in the output, slave termios ICANON/ECHO bits
 //!      restored to their pre-spawn values.
@@ -472,10 +475,11 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
     session.wait_from(0, "initial frame", |chunk| {
         contains(chunk, b"\x1b[?1049h")
             && contains(chunk, b"\x1b[?25l")
+            && contains(chunk, b"\x1b[?1015h")
             && stripped_contains(chunk, "> Apple")
             && stripped_contains(chunk, "j/k/arrows move, q quit")
     })?;
-    println!("PASS initial frame (alternate screen, hidden cursor, > Apple, footer)");
+    println!("PASS initial frame (alternate screen, hidden cursor, mouse 1015, > Apple, footer)");
 
     let lflag_raw = session.slave_lflag()?;
     if lflag_raw & (ICANON | ECHO) != 0 {
@@ -517,7 +521,29 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
     })?;
     println!("PASS Up arrow moves selection back to Apple");
 
-    // 6. q quits cleanly and restores the terminal.
+    // 6. Resize: TIOCSWINSZ on the slave makes the
+    // kernel send SIGWINCH to the foreground process
+    // group; the demo's reader queues a Resize event
+    // and redraws at 60x20, footer on row 20. The demo
+    // has no poll-timeout size re-check (Step 8), so
+    // this only passes through the SIGWINCH path.
+    let mark = session.mark();
+    let ws = Winsize {
+        ws_row: 20,
+        ws_col: 60,
+        ws_xpixel: 0,
+        ws_ypixel: 0,
+    };
+    if unsafe { ioctl(session.slave, TIOCSWINSZ, &ws as *const Winsize) } != 0 {
+        return Err(sys_err("ioctl TIOCSWINSZ resize"));
+    }
+    session.wait_from(mark, "footer redraw at row 20 after resize", |chunk| {
+        contains(chunk, b"\x1b[20;1H")
+            && stripped_contains(chunk, "j/k/arrows move, q quit")
+    })?;
+    println!("PASS resize SIGWINCH redraws footer at row 20 (60x20)");
+
+    // 7. q quits cleanly and restores the terminal.
     let mark = session.mark();
     session.send(b"q")?;
     let code = session.wait_exit()?;

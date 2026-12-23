@@ -16,11 +16,12 @@
 # lines shown), 2 on usage/setup error.
 
 set -u
-# Crossterm honours NO_COLOR (colour commands degrade
-# to ESC[m); unset it so byte scenes mean the same
-# everywhere. The Pirbaba backend does not honour
-# NO_COLOR yet (documented in docs/PARITY.md).
-unset NO_COLOR
+# Step 8: both NO_COLOR modes are proven. The pair
+# runs once with NO_COLOR unset and once with
+# NO_COLOR=1 (crossterm degrades colour commands to
+# ESC[m / ESC[;m; the Pirbaba backend probes the same
+# env at construction). Separate processes each run,
+# so crossterm's memoized probe is honest.
 
 PIRBABA_SCENES=${PIRBABA_SCENES:-tools/scenes/ratatui-scenes}
 ORACLE=${ORACLE:-tools/oracle/target/release/ratatui-oracle}
@@ -37,7 +38,7 @@ fi
 
 mkdir -p "$SCENE_OUT" || exit 2
 
-"$PIRBABA_SCENES" > "$SCENE_OUT/pirbaba.txt" 2> "$SCENE_OUT/pirbaba.err"
+env -u NO_COLOR "$PIRBABA_SCENES" > "$SCENE_OUT/pirbaba.txt" 2> "$SCENE_OUT/pirbaba.err"
 pirbaba_status=$?
 if [ "$pirbaba_status" -ne 0 ]; then
     echo "scene_compare: scenes binary exited $pirbaba_status" >&2
@@ -46,12 +47,27 @@ if [ "$pirbaba_status" -ne 0 ]; then
     exit 1
 fi
 
-"$ORACLE" > "$SCENE_OUT/oracle.txt" 2> "$SCENE_OUT/oracle.err"
+env -u NO_COLOR "$ORACLE" > "$SCENE_OUT/oracle.txt" 2> "$SCENE_OUT/oracle.err"
 oracle_status=$?
 if [ "$oracle_status" -ne 0 ]; then
     echo "scene_compare: oracle binary exited $oracle_status" >&2
     cat "$SCENE_OUT/oracle.err" >&2
     cat "$SCENE_OUT/oracle.txt" >&2
+    exit 1
+fi
+
+env NO_COLOR=1 "$PIRBABA_SCENES" > "$SCENE_OUT/pirbaba-nocolor.txt" 2> "$SCENE_OUT/pirbaba-nocolor.err"
+pirbaba_nc_status=$?
+if [ "$pirbaba_nc_status" -ne 0 ]; then
+    echo "scene_compare: scenes binary (NO_COLOR) exited $pirbaba_nc_status" >&2
+    cat "$SCENE_OUT/pirbaba-nocolor.err" >&2
+    exit 1
+fi
+env NO_COLOR=1 "$ORACLE" > "$SCENE_OUT/oracle-nocolor.txt" 2> "$SCENE_OUT/oracle-nocolor.err"
+oracle_nc_status=$?
+if [ "$oracle_nc_status" -ne 0 ]; then
+    echo "scene_compare: oracle binary (NO_COLOR) exited $oracle_nc_status" >&2
+    cat "$SCENE_OUT/oracle-nocolor.err" >&2
     exit 1
 fi
 
@@ -84,6 +100,13 @@ counts=$(awk '
 ' "$SCENE_OUT/oracle.txt" "$SCENE_OUT/pirbaba.txt")
 exact=${counts% *}
 byte_exact=${counts#* }
+nc_counts=$(awk '
+  FNR == NR { if ($0 ~ /^LAYOUT /) next; if ($0 ~ /^(SCENE|BYTESCENE) /) { name = $2; kind[name] = $1 } oracle[name] = oracle[name] $0 "\n"; next }
+  { if ($0 ~ /^LAYOUT /) next; if ($0 ~ /^(SCENE|BYTESCENE) /) name = $2; pirbaba[name] = pirbaba[name] $0 "\n" }
+  END { s = 0; b = 0; for (name in oracle) if (oracle[name] == pirbaba[name]) { if (kind[name] == "BYTESCENE") b++; else s++ } print s, b }
+' "$SCENE_OUT/oracle-nocolor.txt" "$SCENE_OUT/pirbaba-nocolor.txt")
+nc_exact=${nc_counts% *}
+nc_byte_exact=${nc_counts#* }
 
 # Layout matrix: whole-line match by class+seq (fields
 # 2 and 3). First output line is "exact mismatch_total"
@@ -115,9 +138,9 @@ layout_exact=${layout_head% *}
 layout_bad_total=${layout_head#* }
 layout_bad_by_class=$(printf '%s\n' "$layout_counts" | tail -n +2 | sort -k2,2nr -k1,1)
 
-summary="scenes exact $exact/$total bytes exact $byte_exact/$byte_total layout exact $layout_exact/$layout_total"
+summary="scenes exact $exact/$total bytes exact $byte_exact/$byte_total nocolor scenes exact $nc_exact/$total nocolor bytes exact $nc_byte_exact/$byte_total layout exact $layout_exact/$layout_total"
 
-if cmp -s "$SCENE_OUT/pirbaba.txt" "$SCENE_OUT/oracle.txt"; then
+if cmp -s "$SCENE_OUT/pirbaba.txt" "$SCENE_OUT/oracle.txt" && cmp -s "$SCENE_OUT/pirbaba-nocolor.txt" "$SCENE_OUT/oracle-nocolor.txt"; then
     echo "$summary"
     exit 0
 fi
@@ -132,6 +155,13 @@ fi
 grep -v '^LAYOUT ' "$SCENE_OUT/oracle.txt" > "$SCENE_OUT/oracle-scenes.txt" || true
 grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba.txt" > "$SCENE_OUT/pirbaba-scenes.txt" || true
 shown=0
+if ! cmp -s "$SCENE_OUT/oracle-nocolor.txt" "$SCENE_OUT/pirbaba-nocolor.txt"; then
+    echo "---- diff NO_COLOR scenes/bytes (oracle vs pirbaba) ----"
+    grep -v '^LAYOUT ' "$SCENE_OUT/oracle-nocolor.txt" > "$SCENE_OUT/oracle-nc-scenes.txt" || true
+    grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba-nocolor.txt" > "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
+    diff -u "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
+    shown=1
+fi
 if ! cmp -s "$SCENE_OUT/oracle-scenes.txt" "$SCENE_OUT/pirbaba-scenes.txt"; then
     echo "---- diff scenes/bytes (oracle vs pirbaba) ----"
     diff -u "$SCENE_OUT/oracle-scenes.txt" "$SCENE_OUT/pirbaba-scenes.txt" || true

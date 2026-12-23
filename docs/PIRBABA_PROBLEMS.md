@@ -414,6 +414,32 @@ needed beyond the libc clock. lib.prr is now about
 627KB; the CL52-family module-size watch item from
 Step 4 stands.
 
+## Step 8 note
+
+Step 8 (interactive hardening, package 0.8.0) found
+no new Pirbaba problem. The SIGWINCH handler is a
+plain `onirapod kaj` installed via `fn_addr` +
+sigaction (152-byte struct, zeroed mask/flags,
+glibc restorer), the pirbaba-libc Step 4 shape
+applied directly instead of through its trampoline:
+the handler only write()s one byte to a self-pipe,
+so no closure environment crosses to glibc (LC5
+stands for fat fns). It relies on fn_addr of a plain
+fn being a stable C-callable address with the
+songkhya argument in the first integer register --
+proven by the cases raise-self check and the pty
+resize phase in CI, but undocumented as an ABI
+guarantee; a documented std signal-handler surface
+would retire this workaround (RT3 family). NO_COLOR
+reads getenv over FFI rather than std env (the
+backend is FFI-shaped already; std env overlay
+semantics are not needed here). RT7 still blocks
+prebuilt shipping (winch pipe/handler globals join
+the raw-mode globals); RT8's extern surface grows
+(sigaction/pipe2/open/close/getenv/raise/
+__errno_location). lib.prr is now about 705KB; the
+CL52-family module-size watch item stands.
+
 ## Fixed
 
 No problems recorded yet.

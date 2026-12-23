@@ -14,7 +14,10 @@ RatatuiLogo/RatatuiMascot/calendar Monthly widgets
 (with ListState/TableState/ScrollbarState),
 Terminal/Frame over a test backend, an ANSI diff
 emitter, and the crossterm backend + events (raw
-mode, alternate screen, key/mouse/paste/focus parser
+mode incl. /dev/tty, alternate screen, viewport
+Fullscreen/Inline/Fixed, NO_COLOR, SIGWINCH resize,
+cursor get, underline colour, key/mouse/paste/focus
+parser incl. kitty functional/media/modifier keys,
 over direct libc FFI). Everything else (macros, serde,
 termion/termwiz/termina backends) is missing and
 listed honestly in [docs/PARITY.md](docs/PARITY.md).
@@ -102,38 +105,33 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
-real-ratatui oracle, diffs the 61 buffer scenes + 6
-byte scenes + 1820 layout Flex matrix records, and
-runs the interactive demo on a pty.
+real-ratatui oracle, diffs the 61 buffer scenes + 9
+byte scenes (both NO_COLOR modes) + 1820 layout Flex
+matrix records, and runs the interactive demo on a
+pty (incl. resize).
 
 ## Status
 
-0.7.0, Step 7 layout Flex hardening, proven in CI
-51265936972 (both jobs green): cases 1725/1725,
-run_tests 27/27, scenes 61/61, bytes 6/6, layout
-matrix **1820/1820**, pty harness PASS. One matrix
-record (f0-fam34, Legacy Length(3)+Min(4)+Length(1)+
-Min(4) in extent 10) is a degenerate optimum whose
-vertex flips between oracle runs: real ratatui
-itself returned both 1/4/1/4 and 2/4/0/4 for it in
-different CI runs (equal strength-weighted error),
-so an occasional rerun can show 1819/1820 on that
-record alone. No matrix class is excluded.
-Free-function aliases: 130 English / 130 Banglish /
-130 Bangla (type names English-only, CL1; method
-names English-only). Parity vs 0.30.2: 19 have /
-23 partial / 3 missing (docs/PARITY.md). Compiler
-problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 7
-found no new Pirbaba problem. RT3 is worked around
-with direct libc FFI, not fixed. The layout solver
-builds upstream's weighted cassowary constraint
-system (Flex modes, spacers, strength hierarchy with
-the REQUIRED-derived spacer tier above the
-STRONG-derived Min/Max tier) and solves the same
-objective as a linear program; degenerate optima are
-tie-broken toward the last segment absorbing
-Legacy excess/shrink. Default flex is Start, as
-upstream. See docs/PARITY.md. Not 1.0, no API freeze.
+0.8.0, Step 8 interactive hardening (NO_COLOR,
+SIGWINCH resize, cursor get, viewport, kitty
+functional/media/modifier keys, mouse back/forward,
+underline colour, /dev/tty, errno), on released
+Pirbaba 0.13.1. CI verdict and exact counts are in
+CHANGELOG.md. One layout matrix record (f0-fam34,
+Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
+10) is a degenerate optimum whose vertex flips
+between oracle runs, so an occasional rerun can show
+1819/1820 on that record alone. No matrix class is
+excluded.
+Free-function aliases: 157 English / 157 Banglish /
+157 Bangla (type names English-only, CL1; method
+names English-only). Parity vs 0.30.2: 20 have /
+22 partial / 3 missing (docs/PARITY.md). Compiler
+problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 8
+found no new Pirbaba problem (the SIGWINCH handler
+is a plain onirapod fn installed via fn_addr, the
+pirbaba-libc precedent). RT3 is worked around with
+direct libc FFI, not fixed. Not 1.0, no API freeze.
 
 ## License
 

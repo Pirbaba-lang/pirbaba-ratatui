@@ -99,7 +99,7 @@ jobs:
       # (=0.30.2) in tools/oracle/Cargo.toml instead.
       - name: Build ratatui oracle (real ratatui 0.30.2)
         run: cargo build --release --manifest-path tools/oracle/Cargo.toml
-      - name: Differential scene compare (61 scenes + 6 byte scenes + 1820 layout Flex matrix records)
+      - name: Differential scene compare (61 scenes + 9 byte scenes both NO_COLOR modes + 1820 layout Flex matrix records)
         env:
           PIRBABA_SCENES: tools/scenes/ratatui-scenes
           ORACLE: tools/oracle/target/release/ratatui-oracle
@@ -115,7 +115,7 @@ jobs:
       # compared). Harness has 5s-per-phase timeouts and
       # kills the demo on failure; outer timeout guards
       # against a wedged demo hanging the job.
-      - name: Interactive demo on a pty (keys, restore, termios)
+      - name: Interactive demo on a pty (keys, SIGWINCH resize, restore, termios)
         run: |
           timeout 30 tools/pty-harness/target/release/pty-harness \
             examples/interactive/interactive

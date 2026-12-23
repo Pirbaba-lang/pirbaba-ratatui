@@ -1,24 +1,30 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 7 (core + List/Table/Tabs/
+Honest matrix for Step 8 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
 (tests/cases) and/or the 61 differential buffer scenes
-+ 6 byte scenes + the layout matrix differential
++ 9 byte scenes (both NO_COLOR modes) + the layout
+matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI), plus the pty end-to-end proof
 (tools/pty-harness). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **19 have, 23 partial, 3 missing** (45 rows).
-Step 7 proved the Flex solver (layout matrix
-1820/1820, CI 51265936972), so Flex counts as have;
-one degenerate record's vertex flips between oracle
-runs (see Layout solver divergence).
+Counts: **20 have, 22 partial, 3 missing** (45 rows).
+Step 8 hardened the interactive surface (NO_COLOR,
+SIGWINCH resize, cursor get, viewport, kitty
+functional/media/modifier keys, mouse back/forward,
+underline colour), so the crossterm row counts as
+have with the divergences noted in its row and the
+Interactive backend route section. Step 7 proved the
+Flex solver (layout matrix 1820/1820); one degenerate
+record's vertex flips between oracle runs (see Layout
+solver divergence).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -40,15 +46,15 @@ runs (see Layout solver divergence).
 | Border symbols | have | rat_border_symbol for the four border types |
 | Layout solver | partial | same weighted constraint system + strengths as upstream cassowary, solved as LP (Bland simplex); degenerate optima can pick a different vertex than kasuari, n>10 equality pairs become chains; see below |
 | Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
-| Style extras | partial | no underline color, no Stylize shorthand helpers |
+| Style extras | partial | underline colour (Style/Cell/Buffer, SGR 58; widget style triples drop it, see below), no Stylize shorthand helpers |
 | Text extras | partial | no Masked; grapheme handling simplified vs unicode-segmentation |
 | Buffer extras | partial | no with_lines/filled/resize/merge; diff is a count, not an iterator |
 | Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
 | Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
-| Terminal / backends | partial | test backend + ANSI emitter + crossterm backend (raw mode, alt screen, mouse/paste/focus, ioctl size, autoresize, cursor set); no viewport, no cursor get, resize by poll-timeout size re-check (no SIGWINCH) |
+| Terminal / backends | partial | test backend + ANSI emitter + crossterm backend; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
 | Symbols sets | partial | border + scrollbar + line + bar sets and marker tables; no shade set |
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
-| Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly; no cursor positioning |
+| Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly, set_cursor_position/hide_cursor; no render_widget generic |
 | List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
 | Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, flex (default Start, upstream), highlight row/column/cell; no bulk widths() setter/getter |
 | Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
@@ -60,7 +66,7 @@ runs (see Layout solver divergence).
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
 | calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent, stored styles lose sub_modifier |
 | macros | missing | later step |
-| crossterm backend + events | partial | cell-diff draw byte-matched in 6 byte scenes; key/mouse/paste/focus parser + stdin poll/read; NO_COLOR not honoured, no SIGWINCH resize event, kitty functional keys map to RAT_KEY_NULL, no underline colour |
+| crossterm backend + events | have | cell-diff draw byte-matched in 9 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
 | termion / termwiz / termina backends | missing | later step |
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
@@ -71,23 +77,76 @@ runs (see Layout solver divergence).
 ## Interactive backend route
 
 RT3 (no raw-mode/key std API) is still open and no
-fix is released, so Step 5 binds libc directly:
-termios/ioctl/poll/read/write externs in src/lib.prr,
-following the shapes pirbaba-libc proved (fixed-arity
-ioctl, winsize row/col at bytes 0/2, termios 60
-bytes). Depending on the pirbaba-libc package was
-tried first: the registry carries no libc package
-(only clap/gui at Step 5 time), so the bindings ship
-inside this package instead. That choice has a cost
-recorded as RT8: extern names are global, so a
-consumer of both this package and pirbaba-libc gets
-colliding declarations. Resize has no SIGWINCH
-surface; rat_terminal_autoresize re-checks the ioctl
-size, and the interactive example calls it on poll
-timeout. NO_COLOR is not honoured (crossterm
-degrades colour commands to ESC[m under it);
-scene_compare.sh unsets it so byte scenes are
-environment-independent.
+fix is released, so the backend binds libc directly:
+termios/ioctl/poll/read/write/sigaction/pipe2/open/
+close/getenv/raise externs in src/lib.prr, following
+the shapes pirbaba-libc proved. Depending on the
+pirbaba-libc package is still impossible (registry
+carries no libc package; RT8 extern collisions), so
+the bindings ship inside this package.
+
+Step 8 surface and honest divergences:
+
+- NO_COLOR: probed at backend construction (set and
+  non-empty disables, crossterm semantics);
+  rat_backend_set_no_color overrides. Crossterm
+  memoizes on first colour command and has
+  force_color_output; construction-time probe is the
+  divergence. Degradation bytes are exact: SetColors
+  ESC[;m, underline/reset ESC[m, tail ESC[m x3 +
+  ESC[0m. scene_compare.sh proves all 9 byte scenes
+  with NO_COLOR unset and NO_COLOR=1.
+- SIGWINCH: sigaction with a plain onirapod handler
+  installed via fn_addr (pirbaba-libc precedent; fat
+  closures cannot cross to glibc, LC5), handler only
+  write()s to a self-pipe, reader polls stdin + pipe
+  and queues Resize with the probed size. One global
+  pipe/handler per process; rat_winch_restore puts
+  back the saved disposition. Pty harness resizes
+  80x24 -> 60x20 and asserts the footer redraw at
+  row 20 with no poll-timeout size re-check in the
+  demo, so the signal path is what is proven.
+- Cursor get: rat_cursor_position writes ESC[6n,
+  waits in 10 ms slices up to the timeout, queues
+  non-CPR events in an 8-slot reader ring. CPR is
+  RAT_EVENT_CURSOR_POSITION (crossterm keeps it
+  internal); ESC[1;5R reads as CPR, ESC[;5R as F3,
+  bare ESC[R drops, matching crossterm's direction.
+- Viewport: Fullscreen/Inline/Fixed constructors
+  (test + crossterm), frame area = viewport, draw
+  hides or shows+moves the cursor after the diff.
+  Fixed draw is byte-scene proven vs the oracle.
+  Inline construction appends bare newlines like
+  upstream but takes the cursor row as an argument
+  (pass rat_cursor_position's y; upstream queries
+  internally). Inline autoresize keeps the row
+  (upstream re-queries the cursor and appends);
+  insert_before uses the upstream scroll-region
+  byte form, while ratatui 0.30.2 without the
+  scrolling-regions feature used a move/clear
+  fallback whose bytes are not oracle-verified.
+  Fixed clear shapes are likewise not oracle-verified
+  for 0.30.2. Both are case-pinned as implemented.
+- Underline colour: Style/Cell/Buffer field, patch
+  semantics, SGR 58 emission in crossterm order,
+  byte-scene proven. Widget-stored styles are
+  fg/bg/modifier triples and drop underline colour
+  (like sub_modifier in calendar styles); Paragraph
+  grapheme path carries it.
+- Kitty: functional/media/modifier key codes,
+  forced modifier bits, alternate shifted keys,
+  keypad/caps/num state bits, unmapped PUA as Char,
+  invalid codepoints dropped. Plain-byte table
+  follows crossterm (LF = Ctrl+J, BS = Ctrl+H,
+  0x1c..0x1f = Ctrl+4..7); Latin-1 uppercase carries
+  SHIFT (crossterm: full Unicode is_uppercase).
+  modifyOtherKeys is kept as an extension (crossterm
+  drops it). Mouse back/forward (128/129) is an
+  extension: crossterm 0.29 has no such buttons.
+- /dev/tty: rat_raw_mode_enable_tty and
+  rat_event_reader_new_tty open O_RDWR|O_CLOEXEC;
+  errno via rat_errno/rat_set_errno and
+  rat_event_reader_errno (last poll/read error).
 
 ## Layout solver divergence
 

@@ -138,15 +138,10 @@ kaj mul() -> songkhya {
       // capture is on so the sequences are exercised,
       // the demo does not act on them.
       jodi ev.kind() == RAT_EVENT_NONE { running = 0; }
-    } nahole {
-      // Poll timeout: no SIGWINCH surface yet, so the
-      // size is re-checked here; a changed size
-      // re-sizes the buffers and redraws.
-      dhoro a2: songkhya = rat_terminal_autoresize(&bodlano term);
-      jodi a2 == 1 {
-        dhoro d3: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
-      }
     }
+    // Poll timeout: nothing to do. Resize arrives as
+    // RAT_EVENT_RESIZE through the SIGWINCH self-pipe
+    // (Step 8); no timeout size re-check.
   }
 
   // Restore: mouse off, cursor back, leave alternate

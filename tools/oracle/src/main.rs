@@ -14,6 +14,7 @@
 
 use ratatui::buffer::{Buffer, CellWidth};
 use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::{Terminal, TerminalOptions, Viewport};
 use ratatui::layout::{Alignment, Constraint, Direction, Flex, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
@@ -1009,6 +1010,9 @@ fn main() {
     bytes_gap();
     bytes_wide();
     bytes_clear_cursor();
+    bytes_underline();
+    bytes_mouse_capture();
+    bytes_viewport_fixed();
     layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
@@ -1016,6 +1020,7 @@ fn main() {
 // Coordinator:
 //   1. Extend the existing imports:
 //        use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::{Terminal, TerminalOptions, Viewport};
 //        use ratatui::layout::Position;
 //      (extend the existing ratatui::layout use line with
 //      Position; Backend must be in scope for draw /
@@ -1174,6 +1179,79 @@ fn bytes_clear_cursor() {
         backend.show_cursor().unwrap();
     }
     print_bytescene("bytes-clear-cursor", &out);
+}
+
+// Step 8 byte scenes: underline colour (SGR 58),
+// mouse capture enable/disable order (incl. 1015),
+// Fixed viewport draw + cursor. Under NO_COLOR=1 the
+// whole byte-scene set is compared again by
+// scene_compare.sh (crossterm degrades colour commands
+// to ESC[m / ESC[;m; the Pirbaba backend probes the
+// same env at construction).
+fn bytes_underline() {
+    let area = Rect::new(0, 0, 14, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(
+        0,
+        0,
+        "red",
+        Style::new()
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Red),
+    );
+    buf.set_string(
+        3,
+        0,
+        "rgb",
+        Style::new()
+            .fg(Color::Green)
+            .underline_color(Color::Rgb(10, 20, 30)),
+    );
+    buf.set_string(
+        6,
+        0,
+        "idx",
+        Style::new().underline_color(Color::Indexed(200)),
+    );
+    buf.set_string(9, 0, "plain", Style::new());
+    print_bytescene("bytes-underline", &draw_bytes(&buf));
+}
+
+fn bytes_mouse_capture() {
+    let mut out: Vec<u8> = Vec::new();
+    crossterm::queue!(
+        out,
+        crossterm::event::EnableMouseCapture,
+        crossterm::event::DisableMouseCapture
+    )
+    .unwrap();
+    print_bytescene("bytes-mouse-capture", &out);
+}
+
+fn bytes_viewport_fixed() {
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let backend = CrosstermBackend::new(&mut out);
+        let mut terminal = Terminal::with_options(
+            backend,
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(2, 1, 10, 2)),
+            },
+        )
+        .unwrap();
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                frame
+                    .buffer_mut()
+                    .set_string(area.x, area.y, "hi", Style::new().fg(Color::Red));
+                frame.set_cursor_position(Position::new(4, 2));
+            })
+            .unwrap();
+        // avoid Terminal drop side effects in the scene
+        std::mem::forget(terminal);
+    }
+    print_bytescene("bytes-viewport-fixed", &out);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

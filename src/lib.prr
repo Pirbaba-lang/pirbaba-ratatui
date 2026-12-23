@@ -11,10 +11,11 @@
 // Independent reimplementation for Pirbaba dogfooding; no
 // Rust source copied, not affiliated with the ratatui
 // project. Upstream reference: ratatui 0.30.2 @87dd4e3
-// (MIT). Status: package 0.7.0 (Step 7 layout Flex:
-// Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/
-// SpaceAround, cassowary-strength LP solver, spacers,
-// margin, overlap spacing; Table flex, calendar layout);
+// (MIT). Status: package 0.8.0 (Step 8 interactive
+// hardening: NO_COLOR, SIGWINCH resize, cursor get,
+// viewport Fullscreen/Inline/Fixed, kitty functional/
+// media/modifier keys, mouse back/forward, underline
+// colour, /dev/tty raw mode + reader, errno surface);
 // behaviour follows upstream for the covered surface,
 // with the documented divergences below and in
 // docs/PARITY.md.
@@ -115,6 +116,24 @@ sthir rat_flex_charpashe_fank: songkhya = 6;
 স্থির রাট_ফ্লেক্স_মাঝে_ফাঁক: সংখ্যা = ৪;
 স্থির রাট_ফ্লেক্স_সমান_ফাঁক: সংখ্যা = ৫;
 স্থির রাট_ফ্লেক্স_চারপাশে_ফাঁক: সংখ্যা = ৬;
+
+// ---- viewport kinds (terminal::Viewport, Step 8) ----
+sthir RAT_VIEWPORT_FULLSCREEN: songkhya = 0;
+sthir RAT_VIEWPORT_INLINE: songkhya = 1;
+sthir RAT_VIEWPORT_FIXED: songkhya = 2;
+sthir rat_viewport_puro_porda: songkhya = 0;
+sthir rat_viewport_bhitor: songkhya = 1;
+sthir rat_viewport_sthir: songkhya = 2;
+স্থির রাট_ভিউপোর্ট_পুরো_পর্দা: সংখ্যা = ০;
+স্থির রাট_ভিউপোর্ট_ভিতর: সংখ্যা = ১;
+স্থির রাট_ভিউপোর্ট_স্থির: সংখ্যা = ২;
+
+// ---- clear kinds (backend::ClearType, Step 8) ----
+sthir RAT_CLEAR_ALL: songkhya = 0;
+sthir RAT_CLEAR_AFTER_CURSOR: songkhya = 1;
+sthir RAT_CLEAR_BEFORE_CURSOR: songkhya = 2;
+sthir RAT_CLEAR_CURRENT_LINE: songkhya = 3;
+sthir RAT_CLEAR_UNTIL_NEW_LINE: songkhya = 4;
 
 // ---- color kinds (style::Color) ----
 sthir RAT_COLOR_RESET: songkhya = 0;
@@ -486,6 +505,7 @@ kathamo Cell { gopon st: songkhya }
 // rect record (4): x y width height
 // Style: 0 fg (-1 unset) 1 bg (-1 unset)
 //   2 add_modifier 3 sub_modifier
+//   4 underline_color (-1 unset, Step 8)
 // Span: 0 text_p 1 text_l 2 style buf
 // Line: 0 spans_p 1 spans_n 2 spans_cap 3 alignment
 //   4 style buf; span record (1): span buf
@@ -493,9 +513,10 @@ kathamo Cell { gopon st: songkhya }
 //   (style buf reserved; no public accessor in this
 //   slice); line record (1): line buf
 // Buffer: 0 x 1 y 2 width 3 height 4 cells_p
-// cell record (5), also the standalone Cell layout:
+// cell record (6), also the standalone Cell layout:
 //   0 symbol_p 1 symbol_l 2 fg (-1 unset) 3 bg
 //   4 modifier (effective mask)
+//   5 underline_color (-1 unset, Step 8)
 
 // ---- internal helpers (rt_ prefix) ----
 shorashori kaj rt_w(buf: songkhya, idx: songkhya) -> songkhya {
@@ -1992,9 +2013,10 @@ bastobayon Layout {
 // mutate in place and return 1 (builder-style chaining
 // is by statement, since handles are not values here).
 kaj rt_style_buf() -> songkhya {
-  dhoro buf: songkhya = rt_buf(4);
+  dhoro buf: songkhya = rt_buf(5);
   dhoro z1: songkhya = rt_wset(buf, 0, 0 - 1);
   dhoro z2: songkhya = rt_wset(buf, 1, 0 - 1);
+  dhoro z3: songkhya = rt_wset(buf, 4, 0 - 1);
   ferot buf;
 }
 kaj rt_style_copy(src: songkhya) -> songkhya {
@@ -2004,6 +2026,7 @@ kaj rt_style_copy(src: songkhya) -> songkhya {
     dhoro z2: songkhya = rt_wset(buf, 1, rt_w(src, 1));
     dhoro z3: songkhya = rt_wset(buf, 2, rt_w(src, 2));
     dhoro z4: songkhya = rt_wset(buf, 3, rt_w(src, 3));
+    dhoro z5: songkhya = rt_wset(buf, 4, rt_w(src, 4));
   }
   ferot buf;
 }
@@ -2018,6 +2041,9 @@ kaj rt_style_patch_buf(self_buf: songkhya, other_buf: songkhya) -> songkhya {
   }
   jodi rt_w(other_buf, 1) != 0 - 1 {
     dhoro z2: songkhya = rt_wset(buf, 1, rt_w(other_buf, 1));
+  }
+  jodi rt_w(other_buf, 4) != 0 - 1 {
+    dhoro z5: songkhya = rt_wset(buf, 4, rt_w(other_buf, 4));
   }
   dhoro self_add: songkhya = rt_w(buf, 2);
   dhoro self_sub: songkhya = rt_w(buf, 3);
@@ -2039,6 +2065,10 @@ bastobayon Style {
   }
   kaj bg(&ami, color: songkhya) -> songkhya {
     dhoro z: songkhya = rt_wset(ami.st, 1, color);
+    ferot 1;
+  }
+  kaj set_underline_color(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 4, color);
     ferot 1;
   }
   // upstream add_modifier: bits move from sub to add.
@@ -2068,6 +2098,11 @@ bastobayon Style {
   }
   kaj fg_color(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
   kaj bg_color(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj has_underline_color(&ami) -> bul {
+    jodi rt_w(ami.st, 4) == 0 - 1 { ferot mittha; }
+    ferot sotto;
+  }
+  kaj underline_color(&ami) -> songkhya { ferot rt_w(ami.st, 4); }
   // effective modifier mask: add without sub
   kaj modifier(&ami) -> songkhya {
     ferot rt_without(rt_w(ami.st, 2), rt_w(ami.st, 3));
@@ -2273,6 +2308,7 @@ kaj rt_cell_reset(rec: songkhya) -> songkhya {
   dhoro z2: songkhya = rt_wset(rec, 2, 0 - 1);
   dhoro z3: songkhya = rt_wset(rec, 3, 0 - 1);
   dhoro z4: songkhya = rt_wset(rec, 4, 0);
+  dhoro z5: songkhya = rt_wset(rec, 5, 0 - 1);
   ferot 1;
 }
 kaj rt_cell_apply_style(rec: songkhya, style_buf: songkhya) -> songkhya {
@@ -2283,12 +2319,15 @@ kaj rt_cell_apply_style(rec: songkhya, style_buf: songkhya) -> songkhya {
   jodi rt_w(style_buf, 1) != 0 - 1 {
     dhoro z2: songkhya = rt_wset(rec, 3, rt_w(style_buf, 1));
   }
+  jodi rt_w(style_buf, 4) != 0 - 1 {
+    dhoro z4: songkhya = rt_wset(rec, 5, rt_w(style_buf, 4));
+  }
   dhoro z3: songkhya = rt_wset(rec, 4,
     rt_or(rt_without(rt_w(rec, 4), rt_w(style_buf, 3)), rt_w(style_buf, 2)));
   ferot 1;
 }
 kaj rat_cell_new() -> Cell {
-  dhoro buf: songkhya = rt_buf(5);
+  dhoro buf: songkhya = rt_buf(6);
   dhoro z: songkhya = rt_cell_reset(buf);
   ferot Cell { st: buf };
 }
@@ -2317,6 +2356,11 @@ bastobayon Cell {
     dhoro z: songkhya = rt_wset(ami.st, 4, rt_clamp0(bits));
     ferot 1;
   }
+  kaj underline_color(&ami) -> songkhya { ferot rt_w(ami.st, 5); }
+  kaj set_underline_color(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 5, color);
+    ferot 1;
+  }
   kaj reset(&ami) -> songkhya {
     ferot rt_cell_reset(ami.st);
   }
@@ -2329,11 +2373,11 @@ kaj rt_buffer_buf(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhy
   dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
   dhoro z3: songkhya = rt_wset(buf, 2, cw);
   dhoro z4: songkhya = rt_wset(buf, 3, ch);
-  dhoro cells: songkhya = rt_buf(cw * ch * 5);
+  dhoro cells: songkhya = rt_buf(cw * ch * 6);
   dhoro z5: songkhya = rt_wset(buf, 4, cells);
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cw * ch {
-    dhoro z6: songkhya = rt_cell_reset(cells + i * 5 * 8);
+    dhoro z6: songkhya = rt_cell_reset(cells + i * 6 * 8);
     i = i + 1;
   }
   ferot buf;
@@ -2352,7 +2396,7 @@ kaj rt_cell_at(buf: songkhya, x: songkhya, y: songkhya) -> songkhya {
   jodi x >= rt_w(buf, 0) + rt_w(buf, 2) { ferot 0; }
   jodi y >= rt_w(buf, 1) + rt_w(buf, 3) { ferot 0; }
   dhoro idx: songkhya = (y - rt_w(buf, 1)) * rt_w(buf, 2) + (x - rt_w(buf, 0));
-  ferot rt_w(buf, 4) + idx * 5 * 8;
+  ferot rt_w(buf, 4) + idx * 6 * 8;
 }
 kaj rt_cell_append(rec: songkhya, p: songkhya, len: songkhya) -> songkhya {
   dhoro old_p: songkhya = rt_w(rec, 0);
@@ -2428,6 +2472,7 @@ kaj rt_buffer_set_ptr(buf: songkhya, x: songkhya, y: songkhya, p: songkhya, len:
           dhoro z4: songkhya = rt_wset(skip, 2, 0 - 1);
           dhoro z5: songkhya = rt_wset(skip, 3, 0 - 1);
           dhoro z6: songkhya = rt_wset(skip, 4, 0);
+          dhoro z8: songkhya = rt_wset(skip, 5, 0 - 1);
           dhoro z7: songkhya = rt_cell_apply_style(skip, style_buf);
         }
         cx = cx + wdt;
@@ -2467,9 +2512,14 @@ bastobayon Buffer {
     jodi rec == 0 { ferot 0; }
     ferot rt_w(rec, 4);
   }
+  kaj cell_underline_color(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot rt_w(rec, 5);
+  }
   // snapshot copy of one cell (default cell outside)
   kaj cell_at(&ami, x: songkhya, y: songkhya) -> Cell {
-    dhoro buf: songkhya = rt_buf(5);
+    dhoro buf: songkhya = rt_buf(6);
     dhoro z0: songkhya = rt_cell_reset(buf);
     dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
     jodi rec != 0 {
@@ -2477,6 +2527,7 @@ bastobayon Buffer {
       dhoro z2: songkhya = rt_wset(buf, 2, rt_w(rec, 2));
       dhoro z3: songkhya = rt_wset(buf, 3, rt_w(rec, 3));
       dhoro z4: songkhya = rt_wset(buf, 4, rt_w(rec, 4));
+      dhoro z5: songkhya = rt_wset(buf, 5, rt_w(rec, 5));
     }
     ferot Cell { st: buf };
   }
@@ -2545,7 +2596,7 @@ bastobayon Buffer {
     dhoro n: songkhya = rt_w(ami.st, 2) * rt_w(ami.st, 3);
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < n {
-      dhoro z: songkhya = rt_cell_reset(rt_w(ami.st, 4) + i * 5 * 8);
+      dhoro z: songkhya = rt_cell_reset(rt_w(ami.st, 4) + i * 6 * 8);
       i = i + 1;
     }
     ferot n;
@@ -2576,6 +2627,7 @@ bastobayon Buffer {
           jodi rt_w(a, 2) != rt_w(b, 2) { differ = sotto; }
           jodi rt_w(a, 3) != rt_w(b, 3) { differ = sotto; }
           jodi rt_w(a, 4) != rt_w(b, 4) { differ = sotto; }
+          jodi rt_w(a, 5) != rt_w(b, 5) { differ = sotto; }
         }
         jodi differ { count = count + 1; }
         xx = xx + 1;
@@ -2758,12 +2810,17 @@ kaj rat_chinho_block(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat
 //   0 text handle 1 wrap_on 2 wrap_trim 3 alignment
 //   4 scroll_y 5..7 style fg/bg/modifier
 //   8 block handle 9 has_block
-// Terminal layout (words):
-//   0 width 1 height 2 current buffer handle
+// Terminal layout (words, Step 8 viewport):
+//   0 term width 1 term height 2 current buffer handle
 //   3 previous buffer handle 4 frame count
+//   5 viewport kind 6 viewport x 7 viewport y
+//   8 viewport width 9 viewport height
+//   10 cursor x 11 cursor y 12 cursor state (0 hidden/
+//   none, 1 set) 13 inline height
 // Frame layout (words):
 //   0 buffer handle 1 x 2 y 3 width 4 height
-// Grapheme record (8 words):
+//   5 terminal handle (Step 8 cursor back-pointer)
+// Grapheme record (9 words):
 //   0 byte_p 1 byte_l 2 width 3 is_whitespace
 //   4 fg 5 bg 6 modifier 7 codepoint
 // Vec header (3 words): 0 records_p 1 count 2 capacity,
@@ -3379,12 +3436,36 @@ bastobayon Terminal {
   kaj frame(&ami) -> Frame {
     dhoro fst: songkhya = rtw_buf(8);
     dhoro a: songkhya = rtw_wset(fst, 0, rtw_w(ami.st, 2));
-    dhoro b: songkhya = rtw_wset(fst, 3, rtw_w(ami.st, 0));
-    dhoro c: songkhya = rtw_wset(fst, 4, rtw_w(ami.st, 1));
+    dhoro b: songkhya = rtw_wset(fst, 1, rtw_w(ami.st, 6));
+    dhoro c: songkhya = rtw_wset(fst, 2, rtw_w(ami.st, 7));
+    dhoro d: songkhya = rtw_wset(fst, 3, rtw_w(ami.st, 8));
+    dhoro e: songkhya = rtw_wset(fst, 4, rtw_w(ami.st, 9));
+    dhoro f: songkhya = rtw_wset(fst, 5, ami.st);
     ferot Frame { st: fst };
   }
+  // viewport area (upstream Terminal::area / get_frame area)
   kaj area(&ami) -> Rect {
-    ferot rat_rect_new(0, 0, rtw_w(ami.st, 0), rtw_w(ami.st, 1));
+    ferot rat_rect_new(rtw_w(ami.st, 6), rtw_w(ami.st, 7),
+      rtw_w(ami.st, 8), rtw_w(ami.st, 9));
+  }
+  kaj viewport_area(&ami) -> Rect { ferot ami.area(); }
+  kaj viewport_kind(&ami) -> songkhya { ferot rtw_w(ami.st, 5); }
+  // full terminal size (upstream Terminal::size)
+  kaj size(&ami) -> Size {
+    ferot rat_size_new(rtw_w(ami.st, 0), rtw_w(ami.st, 1));
+  }
+  kaj set_cursor_position(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 10, rtw_max(x, 0));
+    dhoro b: songkhya = rtw_wset(ami.st, 11, rtw_max(y, 0));
+    ferot rtw_wset(ami.st, 12, 1);
+  }
+  kaj hide_cursor(&ami) -> songkhya {
+    ferot rtw_wset(ami.st, 12, 0);
+  }
+  // set cursor, or (-1, -1) when none (upstream: hidden)
+  kaj cursor_position(&ami) -> Position {
+    jodi rtw_w(ami.st, 12) != 1 { ferot rat_position_new(0 - 1, 0 - 1); }
+    ferot rat_position_new(rtw_w(ami.st, 10), rtw_w(ami.st, 11));
   }
   kaj buffer(&ami) -> Buffer {
     ferot Buffer { st: rtw_w(ami.st, 2) };
@@ -3985,6 +4066,19 @@ bastobayon Frame {
   kaj set_string(&ami, x: songkhya, y: songkhya, text: &lekha, style: &Style) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
     ferot buf.set_string(x, y, text, style);
+  }
+  // upstream Frame::set_cursor_position: shown after draw
+  kaj set_cursor_position(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro tst: songkhya = rtw_w(ami.st, 5);
+    jodi tst == 0 { ferot 0; }
+    dhoro a: songkhya = rtw_wset(tst, 10, rtw_max(x, 0));
+    dhoro b: songkhya = rtw_wset(tst, 11, rtw_max(y, 0));
+    ferot rtw_wset(tst, 12, 1);
+  }
+  kaj hide_cursor(&ami) -> songkhya {
+    dhoro tst: songkhya = rtw_w(ami.st, 5);
+    jodi tst == 0 { ferot 0; }
+    ferot rtw_wset(tst, 12, 0);
   }
   // Step 2 widget renders go through the rat_* free fns:
   // their bastobayon blocks sit after Frame (RT1), and
@@ -4653,6 +4747,14 @@ kaj rtw_style_from(fg: songkhya, bg: songkhya, mods: songkhya) -> Style {
   jodi mods != 0 { dhoro c: songkhya = s.add_modifier(mods); }
   ferot s;
 }
+kaj rtw_style_from4(fg: songkhya, bg: songkhya, mods: songkhya,
+    underline: songkhya) -> Style {
+  dhoro bodlano s: Style = rtw_style_from(fg, bg, mods);
+  jodi underline != 0 - 1 {
+    dhoro d: songkhya = s.set_underline_color(underline);
+  }
+  ferot s;
+}
 kaj rtw_style_at(buf: songkhya, off: songkhya) -> Style {
   ferot rtw_style_from(rtw_w(buf, off), rtw_w(buf, off + 1), rtw_w(buf, off + 2));
 }
@@ -4748,7 +4850,8 @@ kaj rtw_is_space_cp(cp: songkhya) -> bul {
   ferot mittha;
 }
 
-// ---- grapheme vec (header 3 words, record stride 8) ----
+// ---- grapheme vec (header 3 words, record stride 9;
+// word 8 underline_color, Step 8) ----
 
 kaj rtw_vec_new() -> songkhya {
   ferot rtw_buf(3);
@@ -4759,21 +4862,21 @@ kaj rtw_vec_push(hdr: songkhya, rec: songkhya) -> songkhya {
   jodi n >= cap {
     dhoro bodlano ncap: songkhya = cap * 2;
     jodi ncap < 8 { ncap = 8; }
-    dhoro np: songkhya = rtw_buf(ncap * 8);
+    dhoro np: songkhya = rtw_buf(ncap * 9);
     dhoro op: songkhya = rtw_w(hdr, 0);
     jodi op != 0 {
-      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 64); } }
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 72); } }
     }
     dhoro z: songkhya = rtw_wset(hdr, 0, np);
     dhoro z2: songkhya = rtw_wset(hdr, 2, ncap);
   }
-  dhoro dst: songkhya = rtw_w(hdr, 0) + n * 64;
-  onirapod { dhoro c2: songkhya = memkopi(dst, rec, 64); }
+  dhoro dst: songkhya = rtw_w(hdr, 0) + n * 72;
+  onirapod { dhoro c2: songkhya = memkopi(dst, rec, 72); }
   dhoro z3: songkhya = rtw_wset(hdr, 1, n + 1);
   ferot n + 1;
 }
 kaj rtw_vec_rec(hdr: songkhya, i: songkhya) -> songkhya {
-  ferot rtw_w(hdr, 0) + i * 64;
+  ferot rtw_w(hdr, 0) + i * 72;
 }
 // append src[from..] to dst, then clear src
 kaj rtw_vec_drain(dst: songkhya, src: songkhya, from: songkhya) -> songkhya {
@@ -5119,7 +5222,7 @@ kaj rtw_line_graphemes(text_st: songkhya, line_i: songkhya, para_align: songkhya
       dhoro cp: songkhya = dec / 8;
       dhoro blen: songkhya = dec % 8;
       jodi rtw_is_control(cp) == mittha {
-        dhoro rec: songkhya = rtw_buf(8);
+        dhoro rec: songkhya = rtw_buf(9);
         dhoro r0: songkhya = rtw_wset(rec, 0, owned + i);
         dhoro r1: songkhya = rtw_wset(rec, 1, blen);
         dhoro r2: songkhya = rtw_wset(rec, 2, rat_char_width(cp));
@@ -5130,6 +5233,7 @@ kaj rtw_line_graphemes(text_st: songkhya, line_i: songkhya, para_align: songkhya
         dhoro r5: songkhya = rtw_wset(rec, 5, eff.bg_color());
         dhoro r6: songkhya = rtw_wset(rec, 6, eff.modifier());
         dhoro r7: songkhya = rtw_wset(rec, 7, cp);
+        dhoro r8: songkhya = rtw_wset(rec, 8, eff.underline_color());
         dhoro z: songkhya = rtw_vec_push(graphemes, rec);
       }
       i = i + blen;
@@ -5409,10 +5513,10 @@ kaj rtw_paragraph_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> son
       dhoro gn: songkhya = rtw_w(rec, 1);
       dhoro bodlano gi: songkhya = 0;
       jotokkhon gi < gn {
-        dhoro grec: songkhya = rtw_w(rec, 0) + gi * 64;
+        dhoro grec: songkhya = rtw_w(rec, 0) + gi * 72;
         dhoro gw: songkhya = rtw_w(grec, 2);
         jodi gw > 0 {
-          dhoro gstyle: Style = rtw_style_from(rtw_w(grec, 4), rtw_w(grec, 5), rtw_w(grec, 6));
+          dhoro gstyle: Style = rtw_style_from4(rtw_w(grec, 4), rtw_w(grec, 5), rtw_w(grec, 6), rtw_w(grec, 8));
           dhoro bodlano tmp: nijlekha = nijlekha_notun();
           dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
           jodi rtw_w(grec, 1) == 0 {
@@ -5428,7 +5532,7 @@ kaj rtw_paragraph_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> son
           jotokkhon marking == 1 {
             jodi gj >= gn { marking = 0; }
             jodi marking == 1 {
-              dhoro mrec: songkhya = rtw_w(rec, 0) + gj * 64;
+              dhoro mrec: songkhya = rtw_w(rec, 0) + gj * 72;
               jodi rtw_w(mrec, 2) == 0 {
                 dhoro mz: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(mrec, 0), rtw_w(mrec, 1));
                 gj = gj + 1;
@@ -5485,11 +5589,11 @@ kaj rat_clear_render(buf: &bodlano Buffer, area: &Rect) -> songkhya {
 
 // ---- ANSI diff ----
 
-// cell snapshot scratch (5 words): 0 symbol_p 1 symbol_l
-// 2 fg 3 bg 4 modifier. Outside the buffer area a cell
-// reads as an unstyled space.
+// cell snapshot scratch (6 words): 0 symbol_p 1 symbol_l
+// 2 fg 3 bg 4 modifier 5 underline_color. Outside the
+// buffer area a cell reads as an unstyled space.
 kaj rtw_cell_info(buf: &Buffer, x: songkhya, y: songkhya) -> songkhya {
-  dhoro out: songkhya = rtw_buf(5);
+  dhoro out: songkhya = rtw_buf(6);
   dhoro area: Rect = buf.area();
   dhoro bodlano inside: songkhya = 1;
   jodi x < area.x() { inside = 0; }
@@ -5501,6 +5605,7 @@ kaj rtw_cell_info(buf: &Buffer, x: songkhya, y: songkhya) -> songkhya {
     dhoro b: songkhya = rtw_wset(out, 1, 1);
     dhoro c: songkhya = rtw_wset(out, 2, 0 - 1);
     dhoro d: songkhya = rtw_wset(out, 3, 0 - 1);
+    dhoro e: songkhya = rtw_wset(out, 5, 0 - 1);
     ferot out;
   }
   dhoro bodlano tmp: nijlekha = nijlekha_notun();
@@ -5515,6 +5620,7 @@ kaj rtw_cell_info(buf: &Buffer, x: songkhya, y: songkhya) -> songkhya {
   dhoro c2: songkhya = rtw_wset(out, 2, buf.cell_fg(x, y));
   dhoro d2: songkhya = rtw_wset(out, 3, buf.cell_bg(x, y));
   dhoro e2: songkhya = rtw_wset(out, 4, buf.cell_modifier(x, y));
+  dhoro f2: songkhya = rtw_wset(out, 5, buf.cell_underline_color(x, y));
   ferot out;
 }
 kaj rtw_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
@@ -5536,19 +5642,22 @@ kaj rtw_sgr_mod(out: &bodlano nijlekha, mods: songkhya, bit: songkhya, code: son
 }
 // append ";<colour codes>"; unset (-1) appends nothing (the
 // leading reset already restored the default), RESET is
-// 39/49, named colours 30-37/90-97 fg and 40-47/100-107
-// bg, RGB 38;2;r;g;b, indexed 38;5;n (48 for bg).
+// 39/49 (59 underline, is_bg 2), named colours 30-37/90-97
+// fg and 40-47/100-107 bg (58;5;n underline), RGB
+// 38;2;r;g;b, indexed 38;5;n (48 bg, 58 underline).
 kaj rtw_sgr_color(out: &bodlano nijlekha, color: songkhya, is_bg: songkhya) -> songkhya {
   jodi color == 0 - 1 { ferot 0; }
   dhoro kind: songkhya = rat_color_kind(color);
   dhoro a: songkhya = rtw_jog(out, ";");
   jodi kind == RAT_COLOR_RESET {
     jodi is_bg == 1 { ferot rtw_jog_num(out, 49); }
+    jodi is_bg == 2 { ferot rtw_jog_num(out, 59); }
     ferot rtw_jog_num(out, 39);
   }
   jodi kind == RAT_COLOR_RGB {
     dhoro bodlano base: songkhya = 38;
     jodi is_bg == 1 { base = 48; }
+    jodi is_bg == 2 { base = 58; }
     dhoro b: songkhya = rtw_jog_num(out, base);
     dhoro c: songkhya = rtw_jog(out, ";2;");
     dhoro d: songkhya = rtw_jog_num(out, rat_color_r(color));
@@ -5560,9 +5669,15 @@ kaj rtw_sgr_color(out: &bodlano nijlekha, color: songkhya, is_bg: songkhya) -> s
   jodi kind == RAT_COLOR_INDEXED {
     dhoro bodlano base2: songkhya = 38;
     jodi is_bg == 1 { base2 = 48; }
+    jodi is_bg == 2 { base2 = 58; }
     dhoro b2: songkhya = rtw_jog_num(out, base2);
     dhoro c2: songkhya = rtw_jog(out, ";5;");
     ferot rtw_jog_num(out, rat_color_index(color));
+  }
+  jodi is_bg == 2 {
+    dhoro u1: songkhya = rtw_jog_num(out, 58);
+    dhoro u2: songkhya = rtw_jog(out, ";5;");
+    ferot rtw_jog_num(out, kind - 1);
   }
   dhoro bodlano code: songkhya = 30;
   jodi kind >= 1 {
@@ -5595,6 +5710,7 @@ kaj rat_ansi_diff(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkh
       jodi rtw_w(ci, 2) != rtw_w(pi, 2) { differ = 1; }
       jodi rtw_w(ci, 3) != rtw_w(pi, 3) { differ = 1; }
       jodi rtw_w(ci, 4) != rtw_w(pi, 4) { differ = 1; }
+      jodi rtw_w(ci, 5) != rtw_w(pi, 5) { differ = 1; }
       jodi differ == 1 {
         jodi rtw_w(ci, 1) > 0 {
           dhoro e1: bul = bait_jog(out, 27);
@@ -5617,6 +5733,7 @@ kaj rat_ansi_diff(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkh
           dhoro m9: songkhya = rtw_sgr_mod(out, mods, RAT_MOD_CROSSED_OUT, 9);
           dhoro c1: songkhya = rtw_sgr_color(out, rtw_w(ci, 2), 0);
           dhoro c2: songkhya = rtw_sgr_color(out, rtw_w(ci, 3), 1);
+          dhoro c3: songkhya = rtw_sgr_color(out, rtw_w(ci, 5), 2);
           dhoro g: songkhya = rtw_jog(out, "m");
           dhoro h: songkhya = rtw_jog_ptr(out, rtw_w(ci, 0), rtw_w(ci, 1));
           count = count + 1;
@@ -5641,7 +5758,7 @@ kaj rtw_buffer_clone(src: &Buffer) -> Buffer {
     jotokkhon x < area.right() {
       dhoro info: songkhya = rtw_cell_info(src, x, y);
       jodi rtw_w(info, 1) > 0 {
-        dhoro style: Style = rtw_style_from(rtw_w(info, 2), rtw_w(info, 3), rtw_w(info, 4));
+        dhoro style: Style = rtw_style_from4(rtw_w(info, 2), rtw_w(info, 3), rtw_w(info, 4), rtw_w(info, 5));
         dhoro bodlano tmp: nijlekha = nijlekha_notun();
         dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
         dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(info, 0), rtw_w(info, 1));
@@ -5659,14 +5776,62 @@ kaj rtw_buffer_clone(src: &Buffer) -> Buffer {
 // ---- Terminal (test backend) and Frame ----
 
 kaj rat_terminal_new_test(w: songkhya, h: songkhya) -> Terminal {
-  dhoro st: songkhya = rtw_buf(16);
-  dhoro a: songkhya = rtw_wset(st, 0, rtw_max(w, 0));
-  dhoro b: songkhya = rtw_wset(st, 1, rtw_max(h, 0));
-  dhoro cur: Buffer = rat_buffer_empty(rtw_max(w, 0), rtw_max(h, 0));
-  dhoro prev: Buffer = rat_buffer_empty(rtw_max(w, 0), rtw_max(h, 0));
+  ferot rat_terminal_new_viewport(RAT_VIEWPORT_FULLSCREEN, 0, 0, w, h);
+}
+// Terminal over the test backend with a viewport (Step 8).
+// Fullscreen: (0,0,w,h), term size w x h. Fixed: viewport
+// (x,y,w,h) verbatim, term size (x+w) x (y+h). Inline:
+// viewport (0,y,w,h) with h the inline height, term size
+// w x (y+h). Buffers are sized to the viewport rect with
+// its origin, so diff/draw coordinates stay absolute.
+kaj rat_terminal_new_viewport(kind: songkhya, x: songkhya,
+    y: songkhya, w: songkhya, h: songkhya) -> Terminal {
+  dhoro bodlano vx: songkhya = rtw_max(x, 0);
+  dhoro bodlano vy: songkhya = rtw_max(y, 0);
+  dhoro vw: songkhya = rtw_max(w, 0);
+  dhoro vh: songkhya = rtw_max(h, 0);
+  dhoro bodlano tw: songkhya = vw;
+  dhoro bodlano th: songkhya = vh;
+  jodi kind == RAT_VIEWPORT_FULLSCREEN { vx = 0; vy = 0; }
+  jodi kind == RAT_VIEWPORT_INLINE {
+    vx = 0;
+    tw = vw;
+    th = vy + vh;
+  }
+  jodi kind == RAT_VIEWPORT_FIXED {
+    tw = vx + vw;
+    th = vy + vh;
+  }
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_wset(st, 0, tw);
+  dhoro b: songkhya = rtw_wset(st, 1, th);
+  dhoro area: Rect = rat_rect_new(vx, vy, vw, vh);
+  dhoro cur: Buffer = rat_buffer_new(&area);
+  dhoro prev: Buffer = rat_buffer_new(&area);
   dhoro c: songkhya = rtw_wset(st, 2, cur.st);
   dhoro d: songkhya = rtw_wset(st, 3, prev.st);
+  dhoro e: songkhya = rtw_wset(st, 5, kind);
+  dhoro f: songkhya = rtw_wset(st, 6, vx);
+  dhoro g: songkhya = rtw_wset(st, 7, vy);
+  dhoro i: songkhya = rtw_wset(st, 8, vw);
+  dhoro j: songkhya = rtw_wset(st, 9, vh);
+  jodi kind == RAT_VIEWPORT_INLINE {
+    dhoro k: songkhya = rtw_wset(st, 13, vh);
+  }
   ferot Terminal { st: st };
+}
+kaj rat_terminal_viewport_area(term: &Terminal) -> Rect {
+  ferot term.area();
+}
+kaj rat_terminal_size(term: &Terminal) -> Size {
+  ferot term.size();
+}
+kaj rat_terminal_set_cursor_position(term: &Terminal,
+    x: songkhya, y: songkhya) -> songkhya {
+  ferot term.set_cursor_position(x, y);
+}
+kaj rat_terminal_hide_cursor(term: &Terminal) -> songkhya {
+  ferot term.hide_cursor();
 }
 
 // ---- Banglish + Bangla aliases for the public free fns ----
@@ -12791,7 +12956,8 @@ kaj rat_chart_anko(chart: &Chart, buf: &bodlano Buffer,
 // aliases for the public free fns are the coordinator's,
 // per the slice contract.
 //
-// CrosstermBackend layout (words): 0 fd (1 = stdout).
+// CrosstermBackend layout (words): 0 fd (1 = stdout)
+// 1 no_color flag (Step 8, probed from NO_COLOR).
 // Terminal layout reused: 0 w 1 h 2 cur.st 3 prev.st
 // 4 flush count (16 words allocated, as rat_terminal_
 // new_test).
@@ -12836,6 +13002,10 @@ bastobayon CrosstermBackend {
     // drop checker (CI 51258186046).
     ferot rtb_size_from_fd(rtw_w(ami.st, 0));
   }
+  kaj set_no_color(&ami, flag: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 1, flag);
+  }
+  kaj no_color(&ami) -> songkhya { ferot rtw_w(ami.st, 1); }
 }
 
 // ---- own libc FFI bindings (no libc package in the
@@ -12851,6 +13021,13 @@ bahir "C" {
   kaj cfmakeraw(termios: songkhya) -> songkhya;
   kaj ioctl(fd: c_int, request: songkhya, arg: songkhya) -> c_int;
   kaj write(fd: c_int, buf: songkhya, n: songkhya) -> songkhya;
+  kaj getenv(name: songkhya) -> songkhya;
+  kaj open(path: songkhya, flags: c_int, mode: c_int) -> c_int;
+  kaj close(fd: c_int) -> c_int;
+  kaj __errno_location() -> songkhya;
+  kaj sigaction(signum: c_int, act: songkhya, oldact: songkhya) -> c_int;
+  kaj pipe2(fds: songkhya, flags: c_int) -> c_int;
+  kaj raise(sig: c_int) -> c_int;
 }
 
 // ---- rtb_ internal helpers ----
@@ -12892,6 +13069,65 @@ kaj rtb_ioctl(fd: songkhya, request: songkhya, arg: songkhya) -> songkhya {
 kaj rtb_write(fd: songkhya, buf: songkhya, n: songkhya) -> songkhya {
   onirapod { ferot write(rupantor::<songkhya32>(fd), buf, n); }
 }
+kaj rtb_getenv(name: &lekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = lekha_thikana(name); }
+  onirapod { ferot getenv(p); }
+}
+kaj rtb_open(path: &lekha, flags: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = lekha_thikana(path); }
+  onirapod {
+    ferot rupantor::<songkhya>(open(p, rupantor::<songkhya32>(flags), 0));
+  }
+}
+kaj rtb_close(fd: songkhya) -> songkhya {
+  onirapod { ferot rupantor::<songkhya>(close(rupantor::<songkhya32>(fd))); }
+}
+// errno (Step 8): __errno_location i32, sign-extended
+kaj rtb_load_i32(p: songkhya, byte_off: songkhya) -> songkhya {
+  dhoro bodlano v: songkhya = 0;
+  onirapod {
+    v = poro8(p, byte_off) + poro8(p, byte_off + 1) * 256
+      + poro8(p, byte_off + 2) * 65536
+      + poro8(p, byte_off + 3) * 16777216;
+  }
+  jodi v >= 2147483648 { v = v - 4294967296; }
+  ferot v;
+}
+kaj rat_errno() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = __errno_location(); }
+  jodi p == 0 { ferot 0; }
+  ferot rtb_load_i32(p, 0);
+}
+kaj rat_set_errno(v: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  onirapod { p = __errno_location(); }
+  jodi p == 0 { ferot 0 - 1; }
+  dhoro bodlano u: songkhya = v;
+  jodi u < 0 { u = u + 4294967296; }
+  onirapod {
+    dhoro a: songkhya = lekho8(p, 0, u % 256);
+    dhoro b: songkhya = lekho8(p, 1, (u / 256) % 256);
+    dhoro c: songkhya = lekho8(p, 2, (u / 65536) % 256);
+    dhoro d: songkhya = lekho8(p, 3, (u / 16777216) % 256);
+  }
+  ferot v;
+}
+// NO_COLOR (crossterm 0.29 semantics): set and non-empty
+// disables colour; empty/unset does not. Crossterm
+// memoizes on first colour command; this backend probes
+// at construction and rat_backend_set_no_color overrides
+// (force_color_output equivalent), documented divergence.
+kaj rat_no_color_env() -> songkhya {
+  dhoro p: songkhya = rtb_getenv("NO_COLOR");
+  jodi p == 0 { ferot 0; }
+  dhoro bodlano first: songkhya = 0;
+  onirapod { first = poro8(p, 0); }
+  jodi first == 0 { ferot 0; }
+  ferot 1;
+}
 // append ESC + tail; returns bytes appended
 kaj rtb_esc(out: &bodlano nijlekha, tail: &lekha) -> songkhya {
   dhoro before: songkhya = nijlekha_doirgho(out);
@@ -12906,18 +13142,21 @@ kaj rtb_attr(out: &bodlano nijlekha, code: songkhya) -> songkhya {
   dhoro b: songkhya = rtw_jog_num(out, code);
   ferot rtw_jog(out, "m");
 }
-// append one SetColors parameter (no separator): Reset
-// 39/49, named 38;5;<kind-1>, RGB 38;2;r;g;b, indexed
-// 38;5;i (48 for bg). -1 (unset) never reaches here:
-// callers normalise it to Reset (0) first.
+// append one SetColors/SetUnderlineColor parameter (no
+// separator): Reset 39/49/59, named 38;5;<kind-1>, RGB
+// 38;2;r;g;b, indexed 38;5;i (48 bg, 58 underline when
+// is_bg == 2). -1 (unset) never reaches here: callers
+// normalise it to Reset (0) first.
 kaj rtb_color_param(out: &bodlano nijlekha, color: songkhya, is_bg: songkhya) -> songkhya {
   dhoro kind: songkhya = rat_color_kind(color);
   jodi kind == RAT_COLOR_RESET {
     jodi is_bg == 1 { ferot rtw_jog_num(out, 49); }
+    jodi is_bg == 2 { ferot rtw_jog_num(out, 59); }
     ferot rtw_jog_num(out, 39);
   }
   dhoro bodlano base: songkhya = 38;
   jodi is_bg == 1 { base = 48; }
+  jodi is_bg == 2 { base = 58; }
   jodi kind == RAT_COLOR_RGB {
     dhoro a: songkhya = rtw_jog_num(out, base);
     dhoro b: songkhya = rtw_jog(out, ";2;");
@@ -13041,6 +13280,7 @@ kaj rtb_size_probe(fd: songkhya) -> songkhya {
 sthayi bodlano rtb_raw_saved: songkhya = 0;
 sthayi bodlano rtb_raw_work: songkhya = 0;
 sthayi bodlano rtb_raw_enabled: songkhya = 0;
+sthayi bodlano rtb_raw_fd: songkhya = 0;
 
 kaj rtb_raw_saved_get() -> songkhya {
   onirapod { ferot rtb_raw_saved; }
@@ -13059,6 +13299,15 @@ kaj rtb_raw_enabled_get() -> songkhya {
 }
 kaj rtb_raw_enabled_set(v: songkhya) -> songkhya {
   onirapod { rtb_raw_enabled = v; ferot v; }
+}
+kaj rtb_raw_fd_get() -> songkhya {
+  onirapod { ferot rtb_raw_fd; }
+}
+kaj rtb_raw_fd_set(v: songkhya) -> songkhya {
+  onirapod { rtb_raw_fd = v; ferot v; }
+}
+kaj rat_raw_mode_fd() -> songkhya {
+  ferot rtb_raw_fd_get();
 }
 
 // pure cfmakeraw flag transforms (glibc), for tests
@@ -13085,7 +13334,7 @@ kaj rat_raw_mode_flags(iflag: songkhya, oflag: songkhya, cflag: songkhya, lflag:
 // 0 ok, -1 error; idempotent. Saves the fd 0 termios
 // once per enable, applies cfmakeraw to a copy, and
 // installs it with tcsetattr TCSANOW (0).
-kaj rat_raw_mode_enable() -> songkhya {
+kaj rtb_raw_mode_enable_fd(fd: songkhya) -> songkhya {
   jodi rtb_raw_enabled_get() == 1 { ferot 0; }
   dhoro bodlano saved: songkhya = rtb_raw_saved_get();
   dhoro bodlano work: songkhya = rtb_raw_work_get();
@@ -13099,11 +13348,32 @@ kaj rat_raw_mode_enable() -> songkhya {
     jodi work == 0 { ferot 0 - 1; }
     dhoro s2: songkhya = rtb_raw_work_set(work);
   }
-  jodi rtb_tcgetattr(0, saved) != 0 { ferot 0 - 1; }
+  jodi rtb_tcgetattr(fd, saved) != 0 { ferot 0 - 1; }
   dhoro c: songkhya = rtb_memkopi(work, saved, 60);
   dhoro r: songkhya = rtb_cfmakeraw(work);
-  jodi rtb_tcsetattr(0, 0, work) != 0 { ferot 0 - 1; }
+  jodi rtb_tcsetattr(fd, 0, work) != 0 { ferot 0 - 1; }
   dhoro s3: songkhya = rtb_raw_enabled_set(1);
+  dhoro s4: songkhya = rtb_raw_fd_set(fd);
+  ferot 0;
+}
+kaj rat_raw_mode_enable() -> songkhya {
+  ferot rtb_raw_mode_enable_fd(0);
+}
+// Step 8: raw mode on /dev/tty (O_RDWR|O_CLOEXEC =
+// 2|524288) instead of fd 0, for programs whose stdin
+// is redirected. The tty fd stays open while raw mode
+// is enabled and is closed by rat_raw_mode_disable.
+// -1 when there is no controlling terminal (ENXIO) or
+// the termios calls fail; rat_errno() says which.
+kaj rat_raw_mode_enable_tty() -> songkhya {
+  jodi rtb_raw_enabled_get() == 1 { ferot 0; }
+  dhoro fd: songkhya = rtb_open("/dev/tty", 524290);
+  jodi fd < 0 { ferot 0 - 1; }
+  dhoro rc: songkhya = rtb_raw_mode_enable_fd(fd);
+  jodi rc != 0 {
+    dhoro c: songkhya = rtb_close(fd);
+    ferot 0 - 1;
+  }
   ferot 0;
 }
 // restores the saved termios exactly; 0 when raw mode
@@ -13113,8 +13383,13 @@ kaj rat_raw_mode_disable() -> songkhya {
   jodi rtb_raw_enabled_get() != 1 { ferot 0; }
   dhoro saved: songkhya = rtb_raw_saved_get();
   jodi saved == 0 { ferot 0 - 1; }
-  jodi rtb_tcsetattr(0, 0, saved) != 0 { ferot 0 - 1; }
+  dhoro fd: songkhya = rtb_raw_fd_get();
+  jodi rtb_tcsetattr(fd, 0, saved) != 0 { ferot 0 - 1; }
   dhoro s: songkhya = rtb_raw_enabled_set(0);
+  jodi fd > 2 {
+    dhoro c: songkhya = rtb_close(fd);
+    dhoro s2: songkhya = rtb_raw_fd_set(0);
+  }
   ferot 0;
 }
 kaj rat_raw_mode_is_enabled() -> songkhya {
@@ -13136,23 +13411,43 @@ kaj rat_hide_cursor(out: &bodlano nijlekha) -> songkhya {
 kaj rat_show_cursor(out: &bodlano nijlekha) -> songkhya {
   ferot rtb_esc(out, "[?25h");
 }
-// crossterm EnableMouseCapture: 1000, 1002, 1003, 1006
+// crossterm EnableMouseCapture (0.29): 1000, 1002,
+// 1003, 1015 (RXVT), 1006 (SGR). Step 8 adds 1015,
+// which Step 5 missed; byte-scene verified.
 kaj rat_enable_mouse_capture(out: &bodlano nijlekha) -> songkhya {
   dhoro before: songkhya = nijlekha_doirgho(out);
   dhoro a: songkhya = rtb_esc(out, "[?1000h");
   dhoro b: songkhya = rtb_esc(out, "[?1002h");
   dhoro c: songkhya = rtb_esc(out, "[?1003h");
+  dhoro e: songkhya = rtb_esc(out, "[?1015h");
   dhoro d: songkhya = rtb_esc(out, "[?1006h");
   ferot nijlekha_doirgho(out) - before;
 }
-// crossterm DisableMouseCapture: reverse order, l-forms
+// crossterm DisableMouseCapture: exact reverse order
 kaj rat_disable_mouse_capture(out: &bodlano nijlekha) -> songkhya {
   dhoro before: songkhya = nijlekha_doirgho(out);
   dhoro a: songkhya = rtb_esc(out, "[?1006l");
+  dhoro e: songkhya = rtb_esc(out, "[?1015l");
   dhoro b: songkhya = rtb_esc(out, "[?1003l");
   dhoro c: songkhya = rtb_esc(out, "[?1002l");
   dhoro d: songkhya = rtb_esc(out, "[?1000l");
   ferot nijlekha_doirgho(out) - before;
+}
+// cursor position query (CPR): ESC[6n; the terminal
+// answers ESC[{row};{col}R on stdin (see
+// rat_cursor_position in the events section)
+kaj rat_cursor_position_query_to(out: &bodlano nijlekha) -> songkhya {
+  ferot rtb_esc(out, "[6n");
+}
+// crossterm Clear(ClearType): All 2J, AfterCursor J,
+// BeforeCursor 1J, CurrentLine 2K, UntilNewLine K
+kaj rat_backend_clear_region_to(kind: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi kind == RAT_CLEAR_AFTER_CURSOR { ferot rtb_esc(out, "[J"); }
+  jodi kind == RAT_CLEAR_BEFORE_CURSOR { ferot rtb_esc(out, "[1J"); }
+  jodi kind == RAT_CLEAR_CURRENT_LINE { ferot rtb_esc(out, "[2K"); }
+  jodi kind == RAT_CLEAR_UNTIL_NEW_LINE { ferot rtb_esc(out, "[K"); }
+  ferot rtb_esc(out, "[2J");
 }
 kaj rat_enable_bracketed_paste(out: &bodlano nijlekha) -> songkhya {
   ferot rtb_esc(out, "[?2004h");
@@ -13172,7 +13467,15 @@ kaj rat_disable_focus_tracking(out: &bodlano nijlekha) -> songkhya {
 kaj rat_backend_new() -> CrosstermBackend {
   dhoro st: songkhya = rtw_buf(4);
   dhoro a: songkhya = rtw_wset(st, 0, 1);
+  dhoro b: songkhya = rtw_wset(st, 1, rat_no_color_env());
   ferot CrosstermBackend { st: st };
+}
+kaj rat_backend_set_no_color(b: &CrosstermBackend,
+    flag: songkhya) -> songkhya {
+  ferot b.set_no_color(flag);
+}
+kaj rat_backend_no_color(b: &CrosstermBackend) -> songkhya {
+  ferot b.no_color();
 }
 
 // crossterm-faithful diff of prev -> cur appended to
@@ -13185,6 +13488,8 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
   dhoro bodlano count: songkhya = 0;
   dhoro bodlano cur_fg: songkhya = RAT_COLOR_RESET;
   dhoro bodlano cur_bg: songkhya = RAT_COLOR_RESET;
+  dhoro bodlano cur_underline: songkhya = RAT_COLOR_RESET;
+  dhoro no_color: songkhya = rtw_w(b.st, 1);
   dhoro bodlano cur_mod: songkhya = 0;
   dhoro bodlano cursor_known: songkhya = 0;
   dhoro bodlano cursor_x: songkhya = 0;
@@ -13203,6 +13508,10 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
       jodi pfg == 0 - 1 { pfg = RAT_COLOR_RESET; }
       dhoro bodlano pbg: songkhya = rtw_w(pi, 3);
       jodi pbg == 0 - 1 { pbg = RAT_COLOR_RESET; }
+      dhoro bodlano underline: songkhya = rtw_w(ci, 5);
+      jodi underline == 0 - 1 { underline = RAT_COLOR_RESET; }
+      dhoro bodlano p_underline: songkhya = rtw_w(pi, 5);
+      jodi p_underline == 0 - 1 { p_underline = RAT_COLOR_RESET; }
       dhoro mods: songkhya = rtw_w(ci, 4);
       dhoro bodlano differ: songkhya = 0;
       jodi rtw_ptr_eq(rtw_w(ci, 0), rtw_w(ci, 1), rtw_w(pi, 0), rtw_w(pi, 1)) == mittha {
@@ -13210,6 +13519,7 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
       }
       jodi fg != pfg { differ = 1; }
       jodi bg != pbg { differ = 1; }
+      jodi underline != p_underline { differ = 1; }
       jodi mods != rtw_w(pi, 4) { differ = 1; }
       jodi differ == 1 {
         jodi rtw_w(ci, 1) > 0 {
@@ -13237,15 +13547,34 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
             // params, even when only one changed
             // (oracle byte scene bytes-fg, CI
             // 51258458197: first red cell emits
-            // ESC[38;5;1;49m).
-            dhoro e: bul = bait_jog(out, 27);
-            dhoro a: songkhya = rtw_jog(out, "[");
-            dhoro p1: songkhya = rtb_color_param(out, fg, 0);
-            dhoro sep: songkhya = rtw_jog(out, ";");
-            dhoro p2: songkhya = rtb_color_param(out, bg, 1);
-            dhoro m: songkhya = rtw_jog(out, "m");
+            // ESC[38;5;1;49m). Under NO_COLOR crossterm
+            // degrades it to ESC[;m (both params empty).
+            jodi no_color == 1 {
+              dhoro e0: songkhya = rtb_esc(out, "[;m");
+            } nahole {
+              dhoro e: bul = bait_jog(out, 27);
+              dhoro a: songkhya = rtw_jog(out, "[");
+              dhoro p1: songkhya = rtb_color_param(out, fg, 0);
+              dhoro sep: songkhya = rtw_jog(out, ";");
+              dhoro p2: songkhya = rtb_color_param(out, bg, 1);
+              dhoro m: songkhya = rtw_jog(out, "m");
+            }
             cur_fg = fg;
             cur_bg = bg;
+          }
+          // SetUnderlineColor after fg/bg, before the
+          // symbol (crossterm CellWriter order); under
+          // NO_COLOR it degrades to ESC[m.
+          jodi underline != cur_underline {
+            jodi no_color == 1 {
+              dhoro u0: songkhya = rtb_esc(out, "[m");
+            } nahole {
+              dhoro ue: bul = bait_jog(out, 27);
+              dhoro ua: songkhya = rtw_jog(out, "[");
+              dhoro up: songkhya = rtb_color_param(out, underline, 2);
+              dhoro um: songkhya = rtw_jog(out, "m");
+            }
+            cur_underline = underline;
           }
           // print the symbol, then advance the cursor
           dhoro sym: songkhya = rtw_jog_ptr(out, rtw_w(ci, 0), rtw_w(ci, 1));
@@ -13266,10 +13595,17 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
     y = y + 1;
   }
   // CellWriter::reset, always: fg reset, bg reset,
-  // attribute reset
-  dhoro r1: songkhya = rtb_esc(out, "[39m");
-  dhoro r2: songkhya = rtb_esc(out, "[49m");
-  dhoro r3: songkhya = rtb_esc(out, "[59m");
+  // underline reset, attribute reset. Under NO_COLOR
+  // the three colour resets degrade to ESC[m each.
+  jodi no_color == 1 {
+    dhoro n1: songkhya = rtb_esc(out, "[m");
+    dhoro n2: songkhya = rtb_esc(out, "[m");
+    dhoro n3: songkhya = rtb_esc(out, "[m");
+  } nahole {
+    dhoro r1: songkhya = rtb_esc(out, "[39m");
+    dhoro r2: songkhya = rtb_esc(out, "[49m");
+    dhoro r3: songkhya = rtb_esc(out, "[59m");
+  }
   dhoro r4: songkhya = rtb_esc(out, "[0m");
   ferot count;
 }
@@ -13338,48 +13674,355 @@ kaj rat_backend_set_cursor_position_to(x: songkhya, y: songkhya, out: &bodlano n
 // Terminal sized from the backend (ioctl size, 80x24
 // fallback), both buffers sized to match
 kaj rat_terminal_new_crossterm() -> Terminal {
+  ferot rat_terminal_new_crossterm_viewport(
+    RAT_VIEWPORT_FULLSCREEN, 0, 0, 0, 0, 0 - 1);
+}
+// Step 8 viewport constructor over the crossterm
+// backend. Fullscreen: viewport = backend size.
+// Fixed: viewport (x,y,w,h) verbatim, no size query
+// (upstream), term size recorded as (x+w) x (y+h).
+// Inline: h is the inline height; cursor_row is the
+// cursor row the viewport anchors to (upstream queries
+// it with CPR; pass the rat_cursor_position result, or
+// -1 to anchor at row 0 without querying). Like
+// upstream, inline construction appends bare newlines
+// to stdout so the viewport fits: append =
+// saturating(h - 1 - (term_h - cursor_row - 1)) lines
+// beyond the space below the cursor, viewport height
+// clamps to term_h, row shifts up by the scroll.
+// Returns the terminal; append bytes go to fd 1.
+kaj rat_terminal_new_crossterm_viewport(kind: songkhya,
+    x: songkhya, y: songkhya, w: songkhya, h: songkhya,
+    cursor_row: songkhya) -> Terminal {
   dhoro b: CrosstermBackend = rat_backend_new();
   dhoro size: Size = rat_backend_size(&b);
-  dhoro st: songkhya = rtw_buf(16);
-  dhoro a: songkhya = rtw_wset(st, 0, size.width());
-  dhoro c: songkhya = rtw_wset(st, 1, size.height());
-  dhoro cur: Buffer = rat_buffer_empty(size.width(), size.height());
-  dhoro prev: Buffer = rat_buffer_empty(size.width(), size.height());
+  dhoro tw: songkhya = size.width();
+  dhoro th: songkhya = size.height();
+  dhoro bodlano vx: songkhya = 0;
+  dhoro bodlano vy: songkhya = 0;
+  dhoro bodlano vw: songkhya = tw;
+  dhoro bodlano vh: songkhya = th;
+  dhoro bodlano term_w: songkhya = tw;
+  dhoro bodlano term_h: songkhya = th;
+  jodi kind == RAT_VIEWPORT_FIXED {
+    vx = rtw_max(x, 0);
+    vy = rtw_max(y, 0);
+    vw = rtw_max(w, 0);
+    vh = rtw_max(h, 0);
+    term_w = vx + vw;
+    term_h = vy + vh;
+  }
+  jodi kind == RAT_VIEWPORT_INLINE {
+    dhoro want_h: songkhya = rtw_max(h, 0);
+    dhoro bodlano crow: songkhya = cursor_row;
+    jodi crow < 0 { crow = 0; }
+    jodi crow >= th { crow = rtw_max(th - 1, 0); }
+    // space below cursor incl. its row: th - crow rows;
+    // appends needed so h rows fit from crow
+    dhoro below: songkhya = th - crow;
+    dhoro bodlano append: songkhya = 0;
+    jodi want_h > below { append = want_h - below; }
+    jodi append > 0 {
+      dhoro bodlano nl: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano nl);
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < append {
+        dhoro a1: songkhya = rtw_jog(&bodlano nl, "\n");
+        i = i + 1;
+      }
+      dhoro rc: songkhya = rtb_write_all(1, &nl);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano nl);
+    }
+    vh = want_h;
+    jodi vh > th { vh = th; }
+    vy = crow - append;
+    jodi vy < 0 { vy = 0; }
+    vw = tw;
+    vx = 0;
+  }
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_wset(st, 0, term_w);
+  dhoro c: songkhya = rtw_wset(st, 1, term_h);
+  dhoro area: Rect = rat_rect_new(vx, vy, vw, vh);
+  dhoro cur: Buffer = rat_buffer_new(&area);
+  dhoro prev: Buffer = rat_buffer_new(&area);
   dhoro d: songkhya = rtw_wset(st, 2, cur.st);
   dhoro e: songkhya = rtw_wset(st, 3, prev.st);
+  dhoro f2: songkhya = rtw_wset(st, 5, kind);
+  dhoro g: songkhya = rtw_wset(st, 6, vx);
+  dhoro i2: songkhya = rtw_wset(st, 7, vy);
+  dhoro j: songkhya = rtw_wset(st, 8, vw);
+  dhoro k: songkhya = rtw_wset(st, 9, vh);
+  jodi kind == RAT_VIEWPORT_INLINE {
+    dhoro m: songkhya = rtw_wset(st, 13, rtw_max(h, 0));
+  }
   ferot Terminal { st: st };
 }
 
-// re-check the backend size; on change, resize w/h and
-// replace both buffers with fresh empty ones (upstream
-// Terminal::resize resets the buffers), return 1;
-// unchanged returns 0
+// Re-check the backend size (Step 8 viewport rules):
+// Fixed never autoresizes (upstream does not even
+// query). Fullscreen viewport follows the size.
+// Inline width follows, height stays the inline
+// height clamped to the new term height, row clamps
+// so the viewport fits (upstream re-queries the
+// cursor and appends lines; this port keeps the row
+// instead -- documented divergence). On any viewport
+// or term-size change both buffers are replaced fresh
+// (upstream resize resets), return 1; else 0.
 kaj rat_terminal_autoresize(term: &bodlano Terminal) -> songkhya {
+  jodi rtw_w(term.st, 5) == RAT_VIEWPORT_FIXED { ferot 0; }
   dhoro b: CrosstermBackend = rat_backend_new();
   dhoro size: Size = rat_backend_size(&b);
-  jodi size.width() == rtw_w(term.st, 0) {
-    jodi size.height() == rtw_w(term.st, 1) { ferot 0; }
+  dhoro tw: songkhya = size.width();
+  dhoro th: songkhya = size.height();
+  dhoro bodlano vx: songkhya = rtw_w(term.st, 6);
+  dhoro bodlano vy: songkhya = rtw_w(term.st, 7);
+  dhoro bodlano vw: songkhya = tw;
+  dhoro bodlano vh: songkhya = th;
+  jodi rtw_w(term.st, 5) == RAT_VIEWPORT_INLINE {
+    vh = rtw_w(term.st, 13);
+    jodi vh > th { vh = th; }
+    jodi vy + vh > th { vy = rtw_max(th - vh, 0); }
+    vx = 0;
+  } nahole {
+    vx = 0;
+    vy = 0;
   }
-  dhoro a: songkhya = rtw_wset(term.st, 0, size.width());
-  dhoro c: songkhya = rtw_wset(term.st, 1, size.height());
-  dhoro cur: Buffer = rat_buffer_empty(size.width(), size.height());
-  dhoro prev: Buffer = rat_buffer_empty(size.width(), size.height());
+  dhoro bodlano changed: songkhya = 0;
+  jodi tw != rtw_w(term.st, 0) { changed = 1; }
+  jodi th != rtw_w(term.st, 1) { changed = 1; }
+  jodi vx != rtw_w(term.st, 6) { changed = 1; }
+  jodi vy != rtw_w(term.st, 7) { changed = 1; }
+  jodi vw != rtw_w(term.st, 8) { changed = 1; }
+  jodi vh != rtw_w(term.st, 9) { changed = 1; }
+  jodi changed == 0 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(term.st, 0, tw);
+  dhoro c: songkhya = rtw_wset(term.st, 1, th);
+  dhoro area: Rect = rat_rect_new(vx, vy, vw, vh);
+  dhoro cur: Buffer = rat_buffer_new(&area);
+  dhoro prev: Buffer = rat_buffer_new(&area);
   dhoro d: songkhya = rtw_wset(term.st, 2, cur.st);
   dhoro e: songkhya = rtw_wset(term.st, 3, prev.st);
+  dhoro f: songkhya = rtw_wset(term.st, 6, vx);
+  dhoro g: songkhya = rtw_wset(term.st, 7, vy);
+  dhoro i: songkhya = rtw_wset(term.st, 8, vw);
+  dhoro j: songkhya = rtw_wset(term.st, 9, vh);
   ferot 1;
 }
 
+// Clear bytes for the viewport (Step 8): Fullscreen
+// ESC[2J; Inline MoveTo(origin) + ESC[J (erase to end
+// of screen, upstream); Fixed full-width ending at the
+// term bottom MoveTo + ESC[J, full-width otherwise
+// per-row MoveTo(0,y) + ESC[2K, else per-row spaces
+// over the viewport width. 0.30.2 Fixed-clear bytes
+// are not oracle-verified (see docs/PARITY.md).
+kaj rat_terminal_clear_crossterm_to(term: &Terminal,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro before: songkhya = nijlekha_doirgho(out);
+  dhoro kind: songkhya = rtw_w(term.st, 5);
+  dhoro vx: songkhya = rtw_w(term.st, 6);
+  dhoro vy: songkhya = rtw_w(term.st, 7);
+  dhoro vw: songkhya = rtw_w(term.st, 8);
+  dhoro vh: songkhya = rtw_w(term.st, 9);
+  jodi kind == RAT_VIEWPORT_FULLSCREEN {
+    dhoro a: songkhya = rat_backend_clear_region_to(RAT_CLEAR_ALL, out);
+    ferot nijlekha_doirgho(out) - before;
+  }
+  jodi kind == RAT_VIEWPORT_INLINE {
+    dhoro a: songkhya = rat_backend_set_cursor_position_to(vx, vy, out);
+    dhoro b: songkhya = rat_backend_clear_region_to(
+      RAT_CLEAR_AFTER_CURSOR, out);
+    ferot nijlekha_doirgho(out) - before;
+  }
+  dhoro full_width: songkhya = 0;
+  jodi vx == 0 {
+    jodi vw >= rtw_w(term.st, 0) { full_width = 1; }
+  }
+  jodi full_width == 1 {
+    jodi vy + vh >= rtw_w(term.st, 1) {
+      dhoro a: songkhya = rat_backend_set_cursor_position_to(vx, vy, out);
+      dhoro b: songkhya = rat_backend_clear_region_to(
+        RAT_CLEAR_AFTER_CURSOR, out);
+      ferot nijlekha_doirgho(out) - before;
+    }
+    dhoro bodlano y: songkhya = vy;
+    jotokkhon y < vy + vh {
+      dhoro a: songkhya = rat_backend_set_cursor_position_to(0, y, out);
+      dhoro b: songkhya = rat_backend_clear_region_to(
+        RAT_CLEAR_CURRENT_LINE, out);
+      y = y + 1;
+    }
+    ferot nijlekha_doirgho(out) - before;
+  }
+  dhoro bodlano y2: songkhya = vy;
+  jotokkhon y2 < vy + vh {
+    dhoro a: songkhya = rat_backend_set_cursor_position_to(vx, y2, out);
+    dhoro bodlano x: songkhya = 0;
+    jotokkhon x < vw {
+      dhoro sp: songkhya = rtw_jog(out, " ");
+      x = x + 1;
+    }
+    y2 = y2 + 1;
+  }
+  ferot nijlekha_doirgho(out) - before;
+}
+kaj rat_terminal_clear_crossterm(term: &Terminal,
+    b: &CrosstermBackend) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro n: songkhya = rat_terminal_clear_crossterm_to(term, &bodlano out);
+  dhoro rc: songkhya = rtb_write_all(rtb_backend_fd(b), &out);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  jodi rc != 0 { ferot 0 - 1; }
+  // upstream clear resets both buffers
+  dhoro bodlano cur: Buffer = Buffer { st: rtw_w(term.st, 2) };
+  dhoro bodlano prev: Buffer = Buffer { st: rtw_w(term.st, 3) };
+  dhoro r1: songkhya = cur.reset();
+  dhoro r2: songkhya = prev.reset();
+  ferot n;
+}
+
+// Scroll-region bytes (upstream scroll_region.rs):
+// ESC[{start+1};{end}r + ESC[{n}S (up) / ESC[{n}T
+// (down) + ESC[r. Amount 0 emits nothing.
+kaj rtb_scroll_region_to(start: songkhya, end: songkhya,
+    amount: songkhya, down: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi amount <= 0 { ferot 0; }
+  dhoro before: songkhya = nijlekha_doirgho(out);
+  dhoro e: bul = bait_jog(out, 27);
+  dhoro a: songkhya = rtw_jog(out, "[");
+  dhoro b: songkhya = rtw_jog_num(out, start + 1);
+  dhoro c: songkhya = rtw_jog(out, ";");
+  dhoro d: songkhya = rtw_jog_num(out, end);
+  dhoro f: songkhya = rtw_jog(out, "r");
+  dhoro e2: bul = bait_jog(out, 27);
+  dhoro g: songkhya = rtw_jog(out, "[");
+  dhoro h: songkhya = rtw_jog_num(out, amount);
+  jodi down == 1 {
+    dhoro i: songkhya = rtw_jog(out, "T");
+  } nahole {
+    dhoro i: songkhya = rtw_jog(out, "S");
+  }
+  dhoro j: songkhya = rtb_esc(out, "[r");
+  ferot nijlekha_doirgho(out) - before;
+}
+
+// insert_before (Step 8, inline only; no-op otherwise
+// or height <= 0, upstream): print `height` lines of
+// text above the inline viewport using scroll regions,
+// moving the viewport down where there is room below.
+// Text lines split on newline; missing lines are
+// blank, extra lines ignored. This is the upstream
+// scroll-region form; ratatui 0.30.2 without the
+// scrolling-regions feature used a move/clear fallback
+// whose bytes are not oracle-verified -- documented
+// divergence, cases pin this form.
+kaj rat_terminal_insert_before_to(term: &bodlano Terminal,
+    height: songkhya, text: &lekha,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi rtw_w(term.st, 5) != RAT_VIEWPORT_INLINE { ferot 0; }
+  jodi height <= 0 { ferot 0; }
+  dhoro before: songkhya = nijlekha_doirgho(out);
+  dhoro vy: songkhya = rtw_w(term.st, 7);
+  dhoro vh: songkhya = rtw_w(term.st, 9);
+  dhoro th: songkhya = rtw_w(term.st, 1);
+  dhoro below: songkhya = rtw_max(th - (vy + vh), 0);
+  dhoro bodlano move_down: songkhya = height;
+  jodi move_down > below { move_down = below; }
+  jodi move_down > 0 {
+    dhoro a: songkhya = rtb_scroll_region_to(vy, vy + vh + move_down,
+      move_down, 1, out);
+  }
+  dhoro rest: songkhya = height - move_down;
+  jodi rest > 0 {
+    dhoro b: songkhya = rtb_scroll_region_to(0, vy + move_down,
+      rest, 0, out);
+  }
+  // inserted lines land at vy+move_down-rest .. vy+move_down-1
+  dhoro top: songkhya = vy + move_down - rest;
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = lekha_thikana(text); }
+  dhoro len: songkhya = text.doirgho();
+  dhoro bodlano line_start: songkhya = 0;
+  dhoro bodlano li: songkhya = 0;
+  jotokkhon li < height {
+    dhoro mv: songkhya = rat_backend_set_cursor_position_to(
+      0, top + li, out);
+    dhoro bodlano line_end: songkhya = line_start;
+    jotokkhon line_end < len {
+      jodi rtw_b(ptr, line_end) == 10 { line_end = len + line_end; }
+      jodi line_end < len { line_end = line_end + 1; }
+    }
+    jodi line_end > len { line_end = line_end - len; }
+    jodi line_end > line_start {
+      dhoro z: songkhya = rtw_jog_ptr(out, ptr + line_start,
+        line_end - line_start);
+    }
+    line_start = line_end + 1;
+    li = li + 1;
+  }
+  dhoro bodlano new_vy: songkhya = vy + move_down;
+  dhoro s1: songkhya = rtw_wset(term.st, 7, new_vy);
+  // viewport moved: buffers keep content, origin shifts
+  dhoro area: Rect = rat_rect_new(rtw_w(term.st, 6), new_vy,
+    rtw_w(term.st, 8), vh);
+  dhoro cur: Buffer = rat_buffer_new(&area);
+  dhoro prev: Buffer = rat_buffer_new(&area);
+  dhoro s2: songkhya = rtw_wset(term.st, 2, cur.st);
+  dhoro s3: songkhya = rtw_wset(term.st, 3, prev.st);
+  ferot nijlekha_doirgho(out) - before;
+}
+kaj rat_terminal_insert_before(term: &bodlano Terminal,
+    b: &CrosstermBackend, height: songkhya,
+    text: &lekha) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro n: songkhya = rat_terminal_insert_before_to(
+    term, height, text, &bodlano out);
+  dhoro rc: songkhya = rtb_write_all(rtb_backend_fd(b), &out);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  jodi rc != 0 { ferot 0 - 1; }
+  ferot n;
+}
+
 // autoresize, draw the prev -> cur diff to the backend
-// fd, then clone cur into prev and count the flush
-// (the ansi_flush pattern); changed cell count, or -1
-// on write error (prev and the flush count then stay
-// untouched, so the next draw re-sends the frame)
+// fd, cursor hide/show per set cursor (upstream
+// try_draw: none hides, set shows + MoveTo), then clone
+// cur into prev and count the flush; changed cell
+// count, or -1 on write error (prev and the flush
+// count then stay untouched)
 kaj rat_terminal_draw_crossterm(term: &bodlano Terminal, b: &CrosstermBackend) -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro count: songkhya = rat_terminal_draw_crossterm_to(
+    term, b, &bodlano out);
+  jodi count < 0 {
+    dhoro f0: songkhya = nijlekha_mukto(&bodlano out);
+    ferot 0 - 1;
+  }
+  dhoro rc: songkhya = rtb_write_all(rtb_backend_fd(b), &out);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  jodi rc != 0 { ferot 0 - 1; }
+  ferot count;
+}
+// draw into out instead of the backend fd (byte scenes,
+// tests); same autoresize/cursor/swap semantics, the
+// caller owns writing. Count, never -1.
+kaj rat_terminal_draw_crossterm_to(term: &bodlano Terminal,
+    b: &CrosstermBackend, out: &bodlano nijlekha) -> songkhya {
   dhoro resized: songkhya = rat_terminal_autoresize(term);
   dhoro cur: Buffer = Buffer { st: rtw_w(term.st, 2) };
   dhoro prev: Buffer = Buffer { st: rtw_w(term.st, 3) };
-  dhoro count: songkhya = rat_backend_draw(b, &prev, &cur);
-  jodi count < 0 { ferot 0 - 1; }
+  dhoro count: songkhya = rat_backend_draw_to(b, &prev, &cur, out);
+  jodi rtw_w(term.st, 12) == 1 {
+    dhoro sh: songkhya = rat_show_cursor(out);
+    dhoro mv: songkhya = rat_backend_set_cursor_position_to(
+      rtw_w(term.st, 10), rtw_w(term.st, 11), out);
+  } nahole {
+    dhoro hd: songkhya = rat_hide_cursor(out);
+  }
   dhoro clone: Buffer = rtw_buffer_clone(&cur);
   dhoro a: songkhya = rtw_wset(term.st, 3, clone.st);
   dhoro c: songkhya = rtw_wset(term.st, 4, rtw_w(term.st, 4) + 1);
@@ -13462,6 +14105,11 @@ sthir RAT_EVENT_RESIZE: songkhya = 3;
 sthir RAT_EVENT_PASTE: songkhya = 4;
 sthir RAT_EVENT_FOCUS_GAINED: songkhya = 5;
 sthir RAT_EVENT_FOCUS_LOST: songkhya = 6;
+// Step 8: cursor position report ESC[{row};{col}R as
+// its own kind (crossterm keeps it internal; this port
+// surfaces it so rat_cursor_position can consume it).
+// x = col-1, y = row-1, width = col, height = row.
+sthir RAT_EVENT_CURSOR_POSITION: songkhya = 7;
 
 // ---- key codes (crossterm event::KeyCode) ----
 // RAT_KEY_CHAR carries the codepoint in ch, RAT_KEY_F
@@ -13486,6 +14134,47 @@ sthir RAT_KEY_DELETE: songkhya = 14;
 sthir RAT_KEY_INSERT: songkhya = 15;
 sthir RAT_KEY_F: songkhya = 16;
 sthir RAT_KEY_NULL: songkhya = 17;
+// Step 8 kitty functional / media / modifier keys
+// (crossterm KeyCode names, own codes 18..)
+sthir RAT_KEY_CAPS_LOCK: songkhya = 18;
+sthir RAT_KEY_SCROLL_LOCK: songkhya = 19;
+sthir RAT_KEY_NUM_LOCK: songkhya = 20;
+sthir RAT_KEY_PRINT_SCREEN: songkhya = 21;
+sthir RAT_KEY_PAUSE: songkhya = 22;
+sthir RAT_KEY_MENU: songkhya = 23;
+sthir RAT_KEY_KEYPAD_BEGIN: songkhya = 24;
+sthir RAT_KEY_MEDIA_PLAY: songkhya = 25;
+sthir RAT_KEY_MEDIA_PAUSE: songkhya = 26;
+sthir RAT_KEY_MEDIA_PLAY_PAUSE: songkhya = 27;
+sthir RAT_KEY_MEDIA_REVERSE: songkhya = 28;
+sthir RAT_KEY_MEDIA_STOP: songkhya = 29;
+sthir RAT_KEY_MEDIA_FAST_FORWARD: songkhya = 30;
+sthir RAT_KEY_MEDIA_REWIND: songkhya = 31;
+sthir RAT_KEY_MEDIA_TRACK_NEXT: songkhya = 32;
+sthir RAT_KEY_MEDIA_TRACK_PREVIOUS: songkhya = 33;
+sthir RAT_KEY_MEDIA_RECORD: songkhya = 34;
+sthir RAT_KEY_MEDIA_LOWER_VOLUME: songkhya = 35;
+sthir RAT_KEY_MEDIA_RAISE_VOLUME: songkhya = 36;
+sthir RAT_KEY_MEDIA_MUTE_VOLUME: songkhya = 37;
+sthir RAT_KEY_LEFT_SHIFT: songkhya = 38;
+sthir RAT_KEY_LEFT_CONTROL: songkhya = 39;
+sthir RAT_KEY_LEFT_ALT: songkhya = 40;
+sthir RAT_KEY_LEFT_SUPER: songkhya = 41;
+sthir RAT_KEY_LEFT_HYPER: songkhya = 42;
+sthir RAT_KEY_LEFT_META: songkhya = 43;
+sthir RAT_KEY_RIGHT_SHIFT: songkhya = 44;
+sthir RAT_KEY_RIGHT_CONTROL: songkhya = 45;
+sthir RAT_KEY_RIGHT_ALT: songkhya = 46;
+sthir RAT_KEY_RIGHT_SUPER: songkhya = 47;
+sthir RAT_KEY_RIGHT_HYPER: songkhya = 48;
+sthir RAT_KEY_RIGHT_META: songkhya = 49;
+sthir RAT_KEY_ISO_LEVEL3_SHIFT: songkhya = 50;
+sthir RAT_KEY_ISO_LEVEL5_SHIFT: songkhya = 51;
+// key state bits (crossterm KeyEventState), word 12
+sthir RAT_KEY_STATE_NONE: songkhya = 0;
+sthir RAT_KEY_STATE_KEYPAD: songkhya = 1;
+sthir RAT_KEY_STATE_CAPS_LOCK: songkhya = 2;
+sthir RAT_KEY_STATE_NUM_LOCK: songkhya = 4;
 
 // ---- key event kinds (crossterm KeyEventKind) ----
 sthir RAT_KEY_PRESS: songkhya = 0;
@@ -13511,14 +14200,16 @@ sthir RAT_MOUSE_SCROLL_LEFT: songkhya = 6;
 sthir RAT_MOUSE_SCROLL_RIGHT: songkhya = 7;
 
 // ---- mouse buttons (crossterm MouseButton + none) ----
-// NONE covers moved/scroll events, X10 release (the
-// button is not reported) and the extra back/forward
-// buttons (SGR bit 128), which this contract has no
-// code for.
+// NONE covers moved/scroll events. BACK/FORWARD
+// (button byte 128/129) are a documented extension:
+// crossterm 0.29 has no such buttons and drops those
+// reports; this port surfaces them.
 sthir RAT_MOUSE_LEFT: songkhya = 0;
 sthir RAT_MOUSE_MIDDLE: songkhya = 1;
 sthir RAT_MOUSE_RIGHT: songkhya = 2;
 sthir RAT_MOUSE_NONE: songkhya = 3;
+sthir RAT_MOUSE_BACK: songkhya = 4;
+sthir RAT_MOUSE_FORWARD: songkhya = 5;
 
 kathamo Event { gopon st: songkhya }
 kathamo EventParser { gopon st: songkhya }
@@ -13535,6 +14226,7 @@ bastobayon Event {
   kaj width(&ami) -> songkhya { ferot rtw_w(ami.st, 7); }
   kaj height(&ami) -> songkhya { ferot rtw_w(ami.st, 8); }
   kaj key_kind(&ami) -> songkhya { ferot rtw_w(ami.st, 9); }
+  kaj state(&ami) -> songkhya { ferot rtw_w(ami.st, 12); }
 }
 
 bastobayon EventParser {
@@ -13588,7 +14280,7 @@ kaj rte_clamp0(v: songkhya) -> songkhya {
 }
 // fresh zeroed event buffer, button = RAT_MOUSE_NONE
 kaj rte_ev_new() -> songkhya {
-  dhoro ev: songkhya = rtw_buf(12);
+  dhoro ev: songkhya = rtw_buf(16);
   dhoro z: songkhya = rtw_wset(ev, 6, RAT_MOUSE_NONE);
   ferot ev;
 }
@@ -13781,7 +14473,9 @@ kaj rte_try_plain(pst: songkhya, off: songkhya,
     ferot 1;
   }
   jodi b0 == 10 {
-    dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_ENTER, 0, extra_mods);
+    // raw-mode LF is Ctrl+J (crossterm); Enter is CR
+    dhoro mods: songkhya = rte_or(extra_mods, RAT_KEYMOD_CONTROL);
+    dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, 106, mods);
     ferot 1;
   }
   jodi b0 == 9 {
@@ -13793,7 +14487,9 @@ kaj rte_try_plain(pst: songkhya, off: songkhya,
     ferot 1;
   }
   jodi b0 == 8 {
-    dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_BACKSPACE, 0, extra_mods);
+    // BS byte is Ctrl+H in crossterm (Backspace is DEL)
+    dhoro mods: songkhya = rte_or(extra_mods, RAT_KEYMOD_CONTROL);
+    dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, 104, mods);
     ferot 1;
   }
   jodi b0 == 0 {
@@ -13810,9 +14506,9 @@ kaj rte_try_plain(pst: songkhya, off: songkhya,
   }
   jodi b0 >= 28 {
     jodi b0 <= 31 {
-      // 0x1c \  0x1d ]  0x1e ^  0x1f _
+      // crossterm: 0x1c..0x1f are Ctrl+'4'..'7'
       dhoro mods: songkhya = rte_or(extra_mods, RAT_KEYMOD_CONTROL);
-      dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, 64 + b0, mods);
+      dhoro z: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, 24 + b0, mods);
       ferot 1;
     }
   }
@@ -13826,7 +14522,15 @@ kaj rte_try_plain(pst: songkhya, off: songkhya,
   }
   dhoro d: songkhya = rte_utf8_at(pst, off);
   jodi d < 0 { ferot 0; }
-  dhoro z2: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, d / 8, extra_mods);
+  dhoro bodlano umods: songkhya = extra_mods;
+  // Latin-1 uppercase carries SHIFT (crossterm uses
+  // full Unicode is_uppercase; wider ranges not done)
+  jodi d / 8 >= 192 {
+    jodi d / 8 <= 222 {
+      jodi d / 8 != 215 { umods = rte_or(umods, RAT_KEYMOD_SHIFT); }
+    }
+  }
+  dhoro z2: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, d / 8, umods);
   ferot d % 8;
 }
 
@@ -13838,23 +14542,52 @@ kaj rte_try_plain(pst: songkhya, off: songkhya,
 // modifier mask is taken as reported (kitty sends the
 // unshifted codepoint plus SHIFT, so no SHIFT is
 // invented here, unlike plain bytes).
-kaj rte_cp_to_key(ev: songkhya, cp: songkhya, mods: songkhya,
-    key_kind: songkhya) -> songkhya {
+// Returns 1 with the event filled, 0 when the
+// codepoint is invalid (surrogate / out of range) and
+// the sequence must be dropped (crossterm Err).
+// state carries keypad/caps/num bits; shifted is the
+// kitty alternate shifted codepoint or -1: with SHIFT
+// held it replaces the key as Char(shifted) and SHIFT
+// clears (crossterm order: modifier-key forcing first,
+// alternate replacement after).
+kaj rte_cp_to_key2(ev: songkhya, cp: songkhya, mods: songkhya,
+    key_kind: songkhya, state: songkhya,
+    shifted: songkhya) -> songkhya {
+  jodi cp < 0 { ferot 0; }
+  jodi cp > 1114111 { ferot 0; }
+  jodi cp >= 55296 {
+    jodi cp <= 57343 { ferot 0; }
+  }
   dhoro bodlano code: songkhya = RAT_KEY_CHAR;
   dhoro bodlano ch: songkhya = cp;
-  jodi cp == 0 { code = RAT_KEY_NULL; ch = 0; }
+  dhoro bodlano m: songkhya = mods;
+  dhoro bodlano st: songkhya = state;
   jodi cp == 27 { code = RAT_KEY_ESC; ch = 0; }
   jodi cp == 13 { code = RAT_KEY_ENTER; ch = 0; }
-  jodi cp == 9 { code = RAT_KEY_TAB; ch = 0; }
+  jodi cp == 9 {
+    jodi (m & RAT_KEYMOD_SHIFT) != 0 {
+      code = RAT_KEY_BACKTAB; ch = 0;
+    } nahole {
+      code = RAT_KEY_TAB; ch = 0;
+    }
+  }
   jodi cp == 127 { code = RAT_KEY_BACKSPACE; ch = 0; }
-  jodi cp == 8 { code = RAT_KEY_BACKSPACE; ch = 0; }
+  jodi cp == 57358 { code = RAT_KEY_CAPS_LOCK; ch = 0; }
+  jodi cp == 57359 { code = RAT_KEY_SCROLL_LOCK; ch = 0; }
+  jodi cp == 57360 { code = RAT_KEY_NUM_LOCK; ch = 0; }
+  jodi cp == 57361 { code = RAT_KEY_PRINT_SCREEN; ch = 0; }
+  jodi cp == 57362 { code = RAT_KEY_PAUSE; ch = 0; }
+  jodi cp == 57363 { code = RAT_KEY_MENU; ch = 0; }
   jodi cp >= 57376 {
     jodi cp <= 57398 {
       code = RAT_KEY_F;
       ch = 13 + cp - 57376;
     }
   }
-  // keypad digits and punctuation read as their chars
+  // keypad: chars/keys as before, KEYPAD state set
+  jodi cp >= 57399 {
+    jodi cp <= 57427 { st = rte_or(st, RAT_KEY_STATE_KEYPAD); }
+  }
   jodi cp >= 57399 {
     jodi cp <= 57408 { code = RAT_KEY_CHAR; ch = 48 + cp - 57399; }
   }
@@ -13876,18 +14609,46 @@ kaj rte_cp_to_key(ev: songkhya, cp: songkhya, mods: songkhya,
   jodi cp == 57424 { code = RAT_KEY_END; ch = 0; }
   jodi cp == 57425 { code = RAT_KEY_INSERT; ch = 0; }
   jodi cp == 57426 { code = RAT_KEY_DELETE; ch = 0; }
-  // KP_BEGIN (57427), media keys (57428..57440),
-  // modifier keys (57441..57454) and the lock / menu
-  // keys (57358..57363) have no contract code
-  jodi cp >= 57427 {
-    jodi cp <= 57454 { code = RAT_KEY_NULL; ch = cp; }
+  jodi cp == 57427 { code = RAT_KEY_KEYPAD_BEGIN; ch = 0; }
+  // media 57428..57440 -> codes 25..37 in order
+  jodi cp >= 57428 {
+    jodi cp <= 57440 { code = 25 + cp - 57428; ch = 0; }
   }
-  jodi cp >= 57358 {
-    jodi cp <= 57363 { code = RAT_KEY_NULL; ch = cp; }
+  // modifier keys 57441..57454 -> codes 38..51, each
+  // forcing its modifier bit (IsoLevel forces none)
+  jodi cp >= 57441 {
+    jodi cp <= 57454 { code = 38 + cp - 57441; ch = 0; }
   }
-  dhoro z1: songkhya = rte_ev_key(ev, code, ch, mods);
+  jodi cp == 57441 { m = rte_or(m, RAT_KEYMOD_SHIFT); }
+  jodi cp == 57447 { m = rte_or(m, RAT_KEYMOD_SHIFT); }
+  jodi cp == 57442 { m = rte_or(m, RAT_KEYMOD_CONTROL); }
+  jodi cp == 57448 { m = rte_or(m, RAT_KEYMOD_CONTROL); }
+  jodi cp == 57443 { m = rte_or(m, RAT_KEYMOD_ALT); }
+  jodi cp == 57449 { m = rte_or(m, RAT_KEYMOD_ALT); }
+  jodi cp == 57444 { m = rte_or(m, RAT_KEYMOD_SUPER); }
+  jodi cp == 57450 { m = rte_or(m, RAT_KEYMOD_SUPER); }
+  jodi cp == 57445 { m = rte_or(m, RAT_KEYMOD_HYPER); }
+  jodi cp == 57451 { m = rte_or(m, RAT_KEYMOD_HYPER); }
+  jodi cp == 57446 { m = rte_or(m, RAT_KEYMOD_META); }
+  jodi cp == 57452 { m = rte_or(m, RAT_KEYMOD_META); }
+  // alternate shifted key replaces, SHIFT clears
+  jodi shifted >= 0 {
+    jodi (m & RAT_KEYMOD_SHIFT) != 0 {
+      jodi shifted <= 1114111 {
+        code = RAT_KEY_CHAR;
+        ch = shifted;
+        m = m - RAT_KEYMOD_SHIFT;
+      }
+    }
+  }
+  dhoro z1: songkhya = rte_ev_key(ev, code, ch, m);
   dhoro z2: songkhya = rtw_wset(ev, 9, key_kind);
+  dhoro z3: songkhya = rtw_wset(ev, 12, st);
   ferot 1;
+}
+kaj rte_cp_to_key(ev: songkhya, cp: songkhya, mods: songkhya,
+    key_kind: songkhya) -> songkhya {
+  ferot rte_cp_to_key2(ev, cp, mods, key_kind, 0, 0 - 1);
 }
 
 // ---- mouse (SGR 1006 and legacy X10 share the
@@ -13899,32 +14660,78 @@ kaj rte_cp_to_key(ev: songkhya, cp: songkhya, mods: songkhya,
 // RAT_MOUSE_NONE, the contract has no code for them).
 // x and y arrive 0-based. release is the SGR final
 // 'm', or the X10 button-bits-3 form.
+// crossterm 0.29 parse_cb, plus back/forward as a
+// documented extension. button_number =
+// (b & 3) | ((b & 0xC0) >> 4): 0/1/2 left/middle/
+// right, 3 release-or-move, 4..7 scroll up/down/left/
+// right, 8 back, 9 forward (extension; crossterm
+// drops 128+), 10/11 dropped. Drag bit 32: scroll
+// up/down + drag reads Moved, scroll left/right +
+// drag drops. SGR release final 'm' converts Down to
+// Up only (drag/scroll pass through). Returns 1 with
+// the event filled, 0 to drop the report.
 kaj rte_ev_mouse(ev: songkhya, b: songkhya, x: songkhya,
     y: songkhya, release: songkhya) -> songkhya {
+  jodi b < 0 { ferot 0; }
+  jodi b > 255 { ferot 0; }
   dhoro bodlano mods: songkhya = 0;
   jodi (b & 4) != 0 { mods = rte_or(mods, RAT_KEYMOD_SHIFT); }
   jodi (b & 8) != 0 { mods = rte_or(mods, RAT_KEYMOD_ALT); }
   jodi (b & 16) != 0 { mods = rte_or(mods, RAT_KEYMOD_CONTROL); }
-  dhoro bits: songkhya = b % 4;
-  dhoro bodlano button: songkhya = bits;
-  jodi bits == 3 { button = RAT_MOUSE_NONE; }
-  jodi (b & 128) != 0 { button = RAT_MOUSE_NONE; }
+  dhoro bn: songkhya = (b % 4) + (b & 192) / 16;
+  dhoro drag: songkhya = 0;
+  jodi (b & 32) != 0 { drag = 1; }
+  dhoro bodlano button: songkhya = RAT_MOUSE_NONE;
   dhoro bodlano code: songkhya = RAT_MOUSE_DOWN;
-  jodi (b & 64) != 0 {
-    button = RAT_MOUSE_NONE;
-    jodi bits == 0 { code = RAT_MOUSE_SCROLL_UP; }
-    jodi bits == 1 { code = RAT_MOUSE_SCROLL_DOWN; }
-    jodi bits == 2 { code = RAT_MOUSE_SCROLL_LEFT; }
-    jodi bits == 3 { code = RAT_MOUSE_SCROLL_RIGHT; }
-  } nahole jodi release != 0 {
-    code = RAT_MOUSE_UP;
-  } nahole jodi (b & 32) != 0 {
-    jodi bits == 3 {
-      code = RAT_MOUSE_MOVED;
-    } nahole {
+  jodi bn <= 2 {
+    button = bn;
+    jodi drag == 1 {
       code = RAT_MOUSE_DRAG;
+    } nahole jodi release != 0 {
+      code = RAT_MOUSE_UP;
     }
   }
+  jodi bn == 3 {
+    jodi drag == 1 {
+      code = RAT_MOUSE_MOVED;
+      button = RAT_MOUSE_NONE;
+    } nahole {
+      // legacy release and SGR 3M/3m: Up(Left)
+      code = RAT_MOUSE_UP;
+      button = RAT_MOUSE_LEFT;
+    }
+  }
+  jodi bn >= 4 {
+    jodi bn <= 7 {
+      jodi drag == 1 {
+        jodi bn <= 5 {
+          code = RAT_MOUSE_MOVED;
+        } nahole {
+          ferot 0;
+        }
+      } nahole {
+        jodi bn == 4 { code = RAT_MOUSE_SCROLL_UP; }
+        jodi bn == 5 { code = RAT_MOUSE_SCROLL_DOWN; }
+        jodi bn == 6 { code = RAT_MOUSE_SCROLL_LEFT; }
+        jodi bn == 7 { code = RAT_MOUSE_SCROLL_RIGHT; }
+      }
+      button = RAT_MOUSE_NONE;
+    }
+  }
+  jodi bn == 8 { button = RAT_MOUSE_BACK; }
+  jodi bn == 9 { button = RAT_MOUSE_FORWARD; }
+  jodi bn >= 8 {
+    jodi bn <= 9 {
+      jodi drag == 1 {
+        code = RAT_MOUSE_DRAG;
+      } nahole jodi release != 0 {
+        code = RAT_MOUSE_UP;
+      } nahole {
+        code = RAT_MOUSE_DOWN;
+      }
+    }
+  }
+  jodi bn >= 10 { ferot 0; }
   dhoro z1: songkhya = rtw_wset(ev, 0, RAT_EVENT_MOUSE);
   dhoro z2: songkhya = rtw_wset(ev, 1, code);
   dhoro z3: songkhya = rtw_wset(ev, 3, mods);
@@ -13999,235 +14806,26 @@ kaj rte_try_ss3(pst: songkhya, ev: songkhya) -> songkhya {
   dhoro bodlano ch: songkhya = 0;
   jodi f == 80 { code = RAT_KEY_F; ch = 1; }
   jodi f == 81 { code = RAT_KEY_F; ch = 2; }
-  jodi f == 82 { code = RAT_KEY_F; ch = 3; }
-  jodi f == 83 { code = RAT_KEY_F; ch = 4; }
-  jodi f == 65 { code = RAT_KEY_UP; }
-  jodi f == 66 { code = RAT_KEY_DOWN; }
-  jodi f == 67 { code = RAT_KEY_RIGHT; }
-  jodi f == 68 { code = RAT_KEY_LEFT; }
-  jodi f == 72 { code = RAT_KEY_HOME; }
-  jodi f == 70 { code = RAT_KEY_END; }
-  jodi code < 0 { ferot 0 - 3; }
-  dhoro z: songkhya = rte_ev_key(ev, code, ch, 0);
-  ferot 3;
-}
-
-// ---- CSI: ESC [ params intermediates final ----
-// Same return encoding as rte_try_ss3. Unknown or
-// unmodelled sequences (device attributes, mode
-// reports, intermediates, private markers other than
-// the SGR mouse '<') are consumed without an event,
-// so next() moves on to whatever follows. A parameter
-// run longer than 64 bytes with no final byte is
-// malformed and dropped the same way; a byte that can
-// appear in no CSI (control, ESC, >= 0x7f) ends the
-// sequence early: the ESC [ prefix is dropped and the
-// offending byte is reparsed as fresh input.
-kaj rte_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
-  dhoro len: songkhya = rte_len(pst);
-  dhoro bodlano i: songkhya = 2;
-  dhoro bodlano scanning: songkhya = 1;
-  jotokkhon scanning != 0 {
-    jodi i >= len {
-      jodi i - 2 > 64 { ferot 0 - i; }
-      ferot 0;
-    }
-    dhoro c: songkhya = rte_b(pst, i);
-    jodi c >= 48 {
-      jodi c <= 63 {
-        i = i + 1;
-      } nahole {
-        scanning = 0;
-      }
-    } nahole {
-      scanning = 0;
-    }
-  }
-  dhoro pe: songkhya = i;
-  dhoro bodlano intermediates: songkhya = 0;
-  scanning = 1;
-  jotokkhon scanning != 0 {
-    jodi i >= len { ferot 0; }
-    dhoro c2: songkhya = rte_b(pst, i);
-    jodi c2 >= 32 {
-      jodi c2 <= 47 {
-        intermediates = intermediates + 1;
-        i = i + 1;
-      } nahole {
-        scanning = 0;
-      }
-    } nahole {
-      scanning = 0;
-    }
-  }
-  dhoro f: songkhya = rte_b(pst, i);
-  jodi f < 64 { ferot 0 - i; }
-  jodi f > 126 { ferot 0 - i; }
-  dhoro total: songkhya = i + 1;
-  jodi intermediates > 0 { ferot 0 - total; }
-  // private marker: first parameter byte < = > ?
-  dhoro bodlano marker: songkhya = 0;
-  dhoro bodlano ps: songkhya = 2;
-  jodi pe > 2 {
-    dhoro m0: songkhya = rte_b(pst, 2);
-    jodi m0 >= 60 {
-      jodi m0 <= 63 {
-        marker = m0;
-        ps = 3;
-      }
-    }
-  }
-  dhoro p1: songkhya = rte_csi_param(pst, ps, pe, 0, 0);
-  dhoro p2: songkhya = rte_csi_param(pst, ps, pe, 1, 0);
-  dhoro p2sub: songkhya = rte_csi_param(pst, ps, pe, 1, 1);
-  dhoro p3: songkhya = rte_csi_param(pst, ps, pe, 2, 0);
-  dhoro mods: songkhya = rte_mods_of(p2);
-  dhoro key_kind: songkhya = rte_key_kind_of(p2sub);
-  // SGR mouse: ESC [ < b ; x ; y M/m (1-based coords)
-  jodi marker == 60 {
-    jodi f == 77 {
-      dhoro z: songkhya = rte_ev_mouse(ev, rte_clamp0(p1),
-        rte_clamp0(p2) - 1, rte_clamp0(p3) - 1, 0);
-      ferot total;
-    }
-    jodi f == 109 {
-      dhoro z: songkhya = rte_ev_mouse(ev, rte_clamp0(p1),
-        rte_clamp0(p2) - 1, rte_clamp0(p3) - 1, 1);
-      ferot total;
-    }
-    ferot 0 - total;
-  }
-  jodi marker != 0 { ferot 0 - total; }
-  // legacy X10 mouse: ESC [ M then 3 raw bytes, each
-  // value + 32; coordinates are 1-based
-  jodi f == 77 {
-    jodi p1 < 0 {
-      jodi len < 6 { ferot 0; }
-      dhoro xb: songkhya = rte_b(pst, 3) - 32;
-      dhoro xx: songkhya = rte_b(pst, 4) - 33;
-      dhoro xy: songkhya = rte_b(pst, 5) - 33;
-      dhoro bodlano rel: songkhya = 0;
-      jodi (xb % 4) == 3 {
-        jodi (xb & 64) == 0 {
-          jodi (xb & 32) == 0 { rel = 1; }
-        }
-      }
-      dhoro z: songkhya = rte_ev_mouse(ev, xb, xx, xy, rel);
-      ferot 6;
-    }
-    ferot 0 - total;
-  }
-  // focus in / out: ESC [ I, ESC [ O (no parameters)
-  jodi f == 73 {
-    jodi p1 < 0 {
-      dhoro z1: songkhya = rtw_wset(ev, 0, RAT_EVENT_FOCUS_GAINED);
-      ferot total;
-    }
-    ferot 0 - total;
-  }
-  jodi f == 79 {
-    jodi p1 < 0 {
-      dhoro z1: songkhya = rtw_wset(ev, 0, RAT_EVENT_FOCUS_LOST);
-      ferot total;
-    }
-    ferot 0 - total;
-  }
-  // kitty keyboard: ESC [ cp ; mods[:event] u
-  jodi f == 117 {
-    dhoro z: songkhya = rte_cp_to_key(ev, rte_clamp0(p1),
-      mods, key_kind);
-    ferot total;
-  }
-  // tilde keys: ESC [ code ; mods[:event] ~
-  jodi f == 126 {
-    jodi p1 == 200 {
-      // bracketed paste starts; the paste branch of
-      // rte_try_parse collects until ESC [ 201 ~
-      dhoro z1: songkhya = rtw_wset(pst, 3, 1);
-      dhoro z2: songkhya = rtw_wset(pst, 5, 0);
-      ferot 0 - total;
-    }
-    jodi p1 == 201 { ferot 0 - total; }
-    jodi p1 == 27 {
-      // xterm modifyOtherKeys: ESC [ 27 ; mods ; cp ~
-      dhoro z: songkhya = rte_cp_to_key(ev, rte_clamp0(p3),
-        mods, key_kind);
-      ferot total;
-    }
-    dhoro bodlano code: songkhya = 0 - 1;
-    dhoro bodlano ch: songkhya = 0;
-    jodi p1 == 1 { code = RAT_KEY_HOME; }
-    jodi p1 == 7 { code = RAT_KEY_HOME; }
-    jodi p1 == 2 { code = RAT_KEY_INSERT; }
-    jodi p1 == 3 { code = RAT_KEY_DELETE; }
-    jodi p1 == 4 { code = RAT_KEY_END; }
-    jodi p1 == 8 { code = RAT_KEY_END; }
-    jodi p1 == 5 { code = RAT_KEY_PAGE_UP; }
-    jodi p1 == 6 { code = RAT_KEY_PAGE_DOWN; }
-    jodi p1 == 11 { code = RAT_KEY_F; ch = 1; }
-    jodi p1 == 12 { code = RAT_KEY_F; ch = 2; }
-    jodi p1 == 13 { code = RAT_KEY_F; ch = 3; }
-    jodi p1 == 14 { code = RAT_KEY_F; ch = 4; }
-    jodi p1 == 15 { code = RAT_KEY_F; ch = 5; }
-    jodi p1 == 17 { code = RAT_KEY_F; ch = 6; }
-    jodi p1 == 18 { code = RAT_KEY_F; ch = 7; }
-    jodi p1 == 19 { code = RAT_KEY_F; ch = 8; }
-    jodi p1 == 20 { code = RAT_KEY_F; ch = 9; }
-    jodi p1 == 21 { code = RAT_KEY_F; ch = 10; }
-    jodi p1 == 23 { code = RAT_KEY_F; ch = 11; }
-    jodi p1 == 24 { code = RAT_KEY_F; ch = 12; }
-    jodi p1 == 25 { code = RAT_KEY_F; ch = 13; }
-    jodi p1 == 26 { code = RAT_KEY_F; ch = 14; }
-    jodi p1 == 28 { code = RAT_KEY_F; ch = 15; }
-    jodi p1 == 29 { code = RAT_KEY_F; ch = 16; }
-    jodi p1 == 31 { code = RAT_KEY_F; ch = 17; }
-    jodi p1 == 32 { code = RAT_KEY_F; ch = 18; }
-    jodi p1 == 33 { code = RAT_KEY_F; ch = 19; }
-    jodi p1 == 34 { code = RAT_KEY_F; ch = 20; }
-    jodi code < 0 { ferot 0 - total; }
-    dhoro z3: songkhya = rte_ev_key(ev, code, ch, mods);
-    dhoro z4: songkhya = rtw_wset(ev, 9, key_kind);
-    ferot total;
-  }
-  // letter finals: arrows, Home/End, BackTab, F1..F4.
-  // The first parameter is conventionally 1; the
-  // modifier parameter carries mods and event type.
-  dhoro bodlano lcode: songkhya = 0 - 1;
-  dhoro bodlano lch: songkhya = 0;
-  jodi f == 65 { lcode = RAT_KEY_UP; }
-  jodi f == 66 { lcode = RAT_KEY_DOWN; }
-  jodi f == 67 { lcode = RAT_KEY_RIGHT; }
-  jodi f == 68 { lcode = RAT_KEY_LEFT; }
-  jodi f == 72 { lcode = RAT_KEY_HOME; }
-  jodi f == 70 { lcode = RAT_KEY_END; }
-  jodi f == 90 { lcode = RAT_KEY_BACKTAB; }
-  jodi f == 80 { lcode = RAT_KEY_F; lch = 1; }
-  jodi f == 81 { lcode = RAT_KEY_F; lch = 2; }
-  jodi f == 83 { lcode = RAT_KEY_F; lch = 4; }
   jodi f == 82 {
-    // ESC [ R is F3, ESC [ 1 ; m R is modified F3,
-    // anything else is a cursor position report
-    // ESC [ row ; col R. A report for row 1, col
-    // 2..8 is byte-identical to modified F3 and reads
-    // as F3 (the crossterm ambiguity).
-    dhoro bodlano is_f3: songkhya = 0;
-    jodi p1 < 0 { is_f3 = 1; }
-    jodi p1 == 1 {
+    // Crossterm direction (Step 8): ESC [ ; m R is
+    // modified F3; ESC [ row ; col R is a cursor
+    // position report (so ESC [ 1 ; 5 R, byte-identical
+    // to modified F3, reads as CPR row 1 col 5, exactly
+    // as crossterm eats it); bare ESC [ R drops.
+    jodi p1 < 0 {
       jodi p2 >= 2 {
-        jodi p2 <= 8 {
-          jodi p3 < 0 { is_f3 = 1; }
-        }
+        lcode = RAT_KEY_F;
+        lch = 3;
+      } nahole {
+        ferot 0 - total;
       }
-    }
-    jodi is_f3 != 0 {
-      lcode = RAT_KEY_F;
-      lch = 3;
     } nahole {
+      jodi p2 < 0 { ferot 0 - total; }
       dhoro bodlano col: songkhya = p2;
       jodi col < 1 { col = 1; }
       dhoro bodlano row: songkhya = p1;
       jodi row < 1 { row = 1; }
-      dhoro z1: songkhya = rtw_wset(ev, 0, RAT_EVENT_NONE);
+      dhoro z1: songkhya = rtw_wset(ev, 0, RAT_EVENT_CURSOR_POSITION);
       dhoro z2: songkhya = rtw_wset(ev, 4, col - 1);
       dhoro z3: songkhya = rtw_wset(ev, 5, row - 1);
       dhoro z4: songkhya = rtw_wset(ev, 7, col);
@@ -14237,7 +14835,15 @@ kaj rte_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   }
   jodi lcode < 0 { ferot 0 - total; }
   dhoro bodlano lmods: songkhya = mods;
+  // modifier-letter fallback: ESC [ 5 A = Up+CONTROL
+  // (first parameter is the modifier parameter)
+  jodi p2 < 0 {
+    jodi p1 >= 2 {
+      jodi p1 <= 8 { lmods = rte_mods_of(p1); }
+    }
+  }
   jodi lcode == RAT_KEY_BACKTAB {
+    jodi p2 >= 0 { ferot 0 - total; }
     lmods = rte_or(lmods, RAT_KEYMOD_SHIFT);
   }
   dhoro z6: songkhya = rte_ev_key(ev, lcode, lch, lmods);
@@ -14439,8 +15045,7 @@ kaj rat_event_parser_feed(p: &bodlano EventParser,
 // next complete event, or RAT_EVENT_NONE when the
 // buffered bytes hold no complete event yet (an
 // incomplete sequence stays buffered). A cursor
-// position report returns RAT_EVENT_NONE with width
-// and height set; see the layout comment.
+// position report returns RAT_EVENT_CURSOR_POSITION.
 kaj rat_event_parser_next(p: &bodlano EventParser) -> Event {
   ferot rte_parser_next_st(p.st);
 }
@@ -14466,70 +15071,251 @@ kaj rat_event_text(ev: &Event, out: &bodlano nijlekha) -> songkhya {
   ferot rtw_jog_ptr(out, rtw_w(ev.st, 10), len);
 }
 
-// ---- stdin reader (poll(2) + read(2) on fd 0) ----
-// The reader owns a parser. Raw mode is slice A's job;
-// without it stdin is line-buffered by the tty driver
-// and keys arrive a line at a time. Extern calls go
-// through onirapod kaj wrappers, the pirbaba-libc /
-// slice A shape; c_int crosses as songkhya32.
+// ---- stdin reader (poll(2) + read(2), SIGWINCH) ----
+// Step 8 reader layout (words, 24 allocated):
+//   0 parser_st  1 fd  2 eof  3 queued event st
+//   4 has_queued  5 read scratch (4096)  6 pollfd buf
+//   (16 bytes: stdin + winch pipe)  7 revents
+//   8 last errno  9 resize pending (winch byte seen,
+//   Resize event not yet queued)  10..17 event ring
+//   (cursor-query bycatch)  18 ring head  19 ring count
+//   20 closed
+// SIGWINCH: sigaction with a plain onirapod handler
+// installed via fn_addr (pirbaba-libc precedent; fat
+// closures cannot cross to glibc, LC5). The handler
+// only write()s one byte to a self-pipe
+// (O_NONBLOCK|O_CLOEXEC); the reader polls stdin and
+// the pipe together, drains the pipe, probes the new
+// size and queues RAT_EVENT_RESIZE. Flags 0 (no
+// SA_RESTART): poll is never restarted anyway, and
+// EINTR on other calls stays visible. One global
+// pipe/handler per process; rat_winch_restore puts
+// back the saved oldact and closes the pipe.
+sthayi bodlano rte_winch_r: songkhya = 0 - 1;
+sthayi bodlano rte_winch_w: songkhya = 0 - 1;
+sthayi bodlano rte_winch_oldact: songkhya = 0;
+sthayi bodlano rte_winch_byte: songkhya = 0;
+kaj rte_winch_r_get() -> songkhya {
+  onirapod { ferot rte_winch_r; }
+}
+kaj rte_winch_w_get() -> songkhya {
+  onirapod { ferot rte_winch_w; }
+}
+onirapod kaj rte_winch_handler(sig: songkhya) -> songkhya {
+  dhoro bodlano w: songkhya = 0 - 1;
+  dhoro bodlano byte_buf: songkhya = 0;
+  onirapod { w = rte_winch_w; byte_buf = rte_winch_byte; }
+  jodi w >= 0 {
+    onirapod {
+      dhoro n: songkhya = write(rupantor::<songkhya32>(w), byte_buf, 1);
+    }
+  }
+  ferot 0;
+}
+// install SIGWINCH self-pipe; 0 ok (idempotent), -1
+// error (rat_errno says which)
+kaj rat_winch_install() -> songkhya {
+  jodi rte_winch_r_get() >= 0 { ferot 0; }
+  dhoro fds: songkhya = rtw_buf(1);
+  dhoro bodlano rc: songkhya = 0;
+  onirapod {
+    rc = rupantor::<songkhya>(pipe2(fds, rupantor::<songkhya32>(526336)));
+  }
+  jodi rc != 0 { ferot 0 - 1; }
+  dhoro rfd: songkhya = rtb_load_i32(fds, 0);
+  dhoro wfd: songkhya = rtb_load_i32(fds, 4);
+  dhoro byte_buf: songkhya = rtw_buf(1);
+  onirapod {
+    dhoro b0: songkhya = lekho8(byte_buf, 0, 1);
+    rte_winch_byte = byte_buf;
+    rte_winch_r = rfd;
+    rte_winch_w = wfd;
+  }
+  dhoro act: songkhya = rtw_buf(19);
+  dhoro oldact: songkhya = rtw_buf(19);
+  onirapod {
+    dhoro h: songkhya = rtw_wset(act, 0, fn_addr(rte_winch_handler));
+    rte_winch_oldact = oldact;
+    rc = rupantor::<songkhya>(sigaction(rupantor::<songkhya32>(28),
+      act, oldact));
+  }
+  jodi rc != 0 {
+    dhoro c1: songkhya = rtb_close(rfd);
+    dhoro c2: songkhya = rtb_close(wfd);
+    onirapod { rte_winch_r = 0 - 1; rte_winch_w = 0 - 1; }
+    ferot 0 - 1;
+  }
+  ferot 0;
+}
+// restore the previous SIGWINCH disposition and close
+// the self-pipe; 0 ok / was not installed, -1 error
+// raise(sig) to this process; 0 ok, -1 error
+kaj rat_raise_signal(sig: songkhya) -> songkhya {
+  onirapod {
+    ferot rupantor::<songkhya>(raise(rupantor::<songkhya32>(sig)));
+  }
+}
+kaj rat_winch_restore() -> songkhya {
+  jodi rte_winch_r_get() < 0 { ferot 0; }
+  dhoro bodlano oldact: songkhya = 0;
+  onirapod { oldact = rte_winch_oldact; }
+  dhoro bodlano rc: songkhya = 0;
+  jodi oldact != 0 {
+    onirapod {
+      rc = rupantor::<songkhya>(sigaction(rupantor::<songkhya32>(28),
+        oldact, 0));
+    }
+  }
+  dhoro c1: songkhya = rtb_close(rte_winch_r_get());
+  dhoro c2: songkhya = rtb_close(rte_winch_w_get());
+  onirapod {
+    rte_winch_r = 0 - 1;
+    rte_winch_w = 0 - 1;
+    rte_winch_oldact = 0;
+  }
+  jodi rc != 0 { ferot 0 - 1; }
+  ferot 0;
+}
+
 kaj rte_malloc(n: songkhya) -> songkhya {
   onirapod { ferot malloc(n); }
 }
-kaj rte_read_fd(buf: songkhya, n: songkhya) -> songkhya {
-  onirapod { ferot read(rupantor::<c_int>(0), buf, n); }
+kaj rte_read_fd2(fd: songkhya, buf: songkhya, n: songkhya) -> songkhya {
+  onirapod { ferot read(rupantor::<c_int>(fd), buf, n); }
 }
-kaj rte_poll_fd(pfd: songkhya,
+kaj rte_poll_fd2(pfd: songkhya, nfds: songkhya,
     timeout_ms: songkhya) -> songkhya {
   onirapod {
     ferot rupantor::<songkhya>(
-      poll(pfd, 1, rupantor::<c_int>(timeout_ms)));
+      poll(pfd, nfds, rupantor::<c_int>(timeout_ms)));
   }
 }
-kaj rte_reader_new_st() -> songkhya {
-  dhoro rst: songkhya = rtw_buf(8);
+kaj rte_reader_new_fd_st(fd: songkhya) -> songkhya {
+  dhoro rst: songkhya = rtw_buf(24);
   dhoro z1: songkhya = rtw_wset(rst, 0, rte_parser_new_st());
-  dhoro z2: songkhya = rtw_wset(rst, 5, rte_malloc(4096));
-  dhoro z3: songkhya = rtw_wset(rst, 6, rte_malloc(8));
+  dhoro z2: songkhya = rtw_wset(rst, 1, fd);
+  dhoro z5: songkhya = rtw_wset(rst, 5, rte_malloc(4096));
+  dhoro z6: songkhya = rtw_wset(rst, 6, rte_malloc(16));
+  dhoro wi: songkhya = rat_winch_install();
   ferot rst;
 }
-// one poll(2) on stdin. Returns 1 when stdin is
-// readable / hung up / in error (revents in word 7),
-// 0 on timeout, -1 on poll error. struct pollfd is
-// fd i32 at 0, events i16 at 4, revents i16 at 6;
-// POLLIN = 1. Any revents bit (POLLIN, POLLHUP,
-// POLLERR) leads to a read attempt, which is what
-// distinguishes data from EOF.
+kaj rte_reader_new_st() -> songkhya {
+  ferot rte_reader_new_fd_st(0);
+}
+// queue an event st in the bycatch ring (8 slots);
+// drops when full, returns 1 queued / 0 dropped
+kaj rte_reader_ring_push(rst: songkhya, ev_st: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_w(rst, 19);
+  jodi count >= 8 { ferot 0; }
+  dhoro slot: songkhya = (rtw_w(rst, 18) + count) % 8;
+  dhoro z1: songkhya = rtw_wset(rst, 10 + slot, ev_st);
+  dhoro z2: songkhya = rtw_wset(rst, 19, count + 1);
+  ferot 1;
+}
+kaj rte_reader_ring_pop(rst: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_w(rst, 19);
+  jodi count <= 0 { ferot 0; }
+  dhoro head: songkhya = rtw_w(rst, 18);
+  dhoro ev_st: songkhya = rtw_w(rst, 10 + head);
+  dhoro z1: songkhya = rtw_wset(rst, 10 + head, 0);
+  dhoro z2: songkhya = rtw_wset(rst, 18, (head + 1) % 8);
+  dhoro z3: songkhya = rtw_wset(rst, 19, count - 1);
+  ferot ev_st;
+}
+// drain winch pipe; 1 when at least one byte arrived
+kaj rte_winch_drain(rst: songkhya) -> songkhya {
+  dhoro rfd: songkhya = rte_winch_r_get();
+  jodi rfd < 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done == 0 {
+    dhoro n: songkhya = rte_read_fd2(rfd, rtw_w(rst, 5), 64);
+    jodi n > 0 { seen = 1; }
+    jodi n <= 0 { done = 1; }
+  }
+  ferot seen;
+}
+// winch byte seen -> queue Resize with probed size
+// (80x24 fallback off-tty) ahead of ring/parser via
+// the queued slot when free, else the ring
+kaj rte_reader_queue_resize(rst: songkhya) -> songkhya {
+  dhoro b: CrosstermBackend = rat_backend_new();
+  dhoro size: Size = rat_backend_size(&b);
+  dhoro ev: Event = rte_event_resize_st(size.width(), size.height());
+  jodi rtw_w(rst, 4) == 0 {
+    dhoro z1: songkhya = rtw_wset(rst, 3, ev.st);
+    dhoro z2: songkhya = rtw_wset(rst, 4, 1);
+    ferot 1;
+  }
+  ferot rte_reader_ring_push(rst, ev.st);
+}
+// one poll(2) on the reader fd + winch pipe. Returns
+// 1 readable (stdin data/hup/err or winch byte; winch
+// is drained and resize queued here), 0 timeout, -1
+// poll error (errno in word 8). pollfd: fd i32 @0,
+// events i16 @4, revents i16 @6, 8 bytes each.
 kaj rte_sys_poll(rst: songkhya, timeout_ms: songkhya) -> songkhya {
   dhoro pfd: songkhya = rtw_w(rst, 6);
   dhoro bodlano t: songkhya = timeout_ms;
   jodi t < 0 - 1 { t = 0 - 1; }
   jodi t > 2147483647 { t = 2147483647; }
+  dhoro fd: songkhya = rtw_w(rst, 1);
+  dhoro wfd: songkhya = rte_winch_r_get();
+  dhoro bodlano nfds: songkhya = 1;
+  jodi wfd >= 0 { nfds = 2; }
   onirapod {
-    dhoro w0: songkhya = lekho8(pfd, 0, 0);
-    dhoro w1: songkhya = lekho8(pfd, 1, 0);
-    dhoro w2: songkhya = lekho8(pfd, 2, 0);
-    dhoro w3: songkhya = lekho8(pfd, 3, 0);
+    dhoro w0: songkhya = lekho8(pfd, 0, fd % 256);
+    dhoro w1: songkhya = lekho8(pfd, 1, (fd / 256) % 256);
+    dhoro w2: songkhya = lekho8(pfd, 2, (fd / 65536) % 256);
+    dhoro w3: songkhya = lekho8(pfd, 3, (fd / 16777216) % 256);
     dhoro w4: songkhya = lekho8(pfd, 4, 1);
     dhoro w5: songkhya = lekho8(pfd, 5, 0);
     dhoro w6: songkhya = lekho8(pfd, 6, 0);
     dhoro w7: songkhya = lekho8(pfd, 7, 0);
+    jodi nfds == 2 {
+      dhoro x0: songkhya = lekho8(pfd, 8, wfd % 256);
+      dhoro x1: songkhya = lekho8(pfd, 9, (wfd / 256) % 256);
+      dhoro x2: songkhya = lekho8(pfd, 10, (wfd / 65536) % 256);
+      dhoro x3: songkhya = lekho8(pfd, 11, (wfd / 16777216) % 256);
+      dhoro x4: songkhya = lekho8(pfd, 12, 1);
+      dhoro x5: songkhya = lekho8(pfd, 13, 0);
+      dhoro x6: songkhya = lekho8(pfd, 14, 0);
+      dhoro x7: songkhya = lekho8(pfd, 15, 0);
+    }
   }
-  dhoro r: songkhya = rte_poll_fd(pfd, t);
-  jodi r < 0 { ferot 0 - 1; }
+  dhoro r: songkhya = rte_poll_fd2(pfd, nfds, t);
+  jodi r < 0 {
+    dhoro e: songkhya = rtw_wset(rst, 8, rat_errno());
+    // a winch byte may still be queued in the pipe
+    jodi rte_winch_drain(rst) == 1 {
+      dhoro q: songkhya = rte_reader_queue_resize(rst);
+      ferot 1;
+    }
+    ferot 0 - 1;
+  }
   jodi r == 0 { ferot 0; }
   dhoro bodlano rev: songkhya = 0;
-  onirapod { rev = poro8(pfd, 6) + poro8(pfd, 7) * 256; }
+  dhoro bodlano wrev: songkhya = 0;
+  onirapod {
+    rev = poro8(pfd, 6) + poro8(pfd, 7) * 256;
+    jodi nfds == 2 { wrev = poro8(pfd, 14) + poro8(pfd, 15) * 256; }
+  }
   dhoro z: songkhya = rtw_wset(rst, 7, rev);
-  ferot 1;
+  dhoro bodlano ready: songkhya = 0;
+  jodi rev != 0 { ready = 1; }
+  jodi wrev != 0 {
+    jodi rte_winch_drain(rst) == 1 {
+      dhoro q2: songkhya = rte_reader_queue_resize(rst);
+      ready = 1;
+    }
+  }
+  ferot ready;
 }
-// one read(2) into the parser. Returns bytes read.
-// Only a 0 return (real EOF) sets the eof flag; a
-// negative return is a read error (EINTR and friends,
-// no errno surface here) and must not latch EOF, or
-// the reader goes deaf for the rest of the process
-// (pty harness k phase, CI 51259018797).
+// one read(2) into the parser. Only 0 (real EOF) sets
+// eof; negative is an error (errno in word 8) and must
+// not latch EOF (pty harness k phase, CI 51259018797).
 kaj rte_reader_read_once(rst: songkhya) -> songkhya {
-  dhoro n: songkhya = rte_read_fd(rtw_w(rst, 5), 4096);
+  dhoro n: songkhya = rte_read_fd2(rtw_w(rst, 1), rtw_w(rst, 5), 4096);
   jodi n > 0 {
     dhoro f: songkhya = rte_feed_ptr(rtw_w(rst, 0),
       rtw_w(rst, 5), n);
@@ -14537,42 +15323,33 @@ kaj rte_reader_read_once(rst: songkhya) -> songkhya {
   }
   jodi n == 0 {
     dhoro z: songkhya = rtw_wset(rst, 2, 1);
+  } nahole {
+    dhoro e: songkhya = rtw_wset(rst, 8, rat_errno());
   }
   ferot n;
 }
-// queue a flushed lone Esc for read(); 1 when queued
 kaj rte_reader_queue_flush(rst: songkhya) -> songkhya {
   dhoro ev: Event = rte_flush_esc_st(rtw_w(rst, 0));
   jodi ev.kind() == RAT_EVENT_NONE { ferot 0; }
-  dhoro z1: songkhya = rtw_wset(rst, 3, ev.st);
-  dhoro z2: songkhya = rtw_wset(rst, 4, 1);
-  ferot 1;
+  jodi rtw_w(rst, 4) == 0 {
+    dhoro z1: songkhya = rtw_wset(rst, 3, ev.st);
+    dhoro z2: songkhya = rtw_wset(rst, 4, 1);
+    ferot 1;
+  }
+  ferot rte_reader_ring_push(rst, ev.st);
 }
-// ready check shared by poll and read: queued event,
-// complete buffered event, or a lone Esc at EOF
 kaj rte_reader_ready(rst: songkhya) -> songkhya {
   jodi rtw_w(rst, 4) != 0 { ferot 1; }
+  jodi rtw_w(rst, 19) > 0 { ferot 1; }
   jodi rte_parser_has_event(rtw_w(rst, 0)) != 0 { ferot 1; }
   jodi rtw_w(rst, 2) != 0 {
     ferot rte_reader_queue_flush(rst);
   }
   ferot 0;
 }
-// Poll semantics. 1: an event is ready (already
-// queued/buffered, or read from stdin during this
-// call). 0: timeout, EOF with nothing buffered, or
-// poll/read error. timeout_ms -1 blocks until an
-// event or EOF; a held lone ESC is flushed after a
-// 25 ms grace slice so the Esc key works while
-// blocking. A finite timeout waits at most twice the
-// given span: when the first wait delivers bytes that
-// are still an incomplete sequence, one more wait of
-// the same span runs before giving up, and a lone ESC
-// still held when a wait expires is flushed as the
-// Esc key (queued for read). timeout_ms 0 never
-// flushes: it only reports what is already complete,
-// so an ESC byte read a moment ago can still grow
-// into a sequence on the next poll.
+// Poll semantics as Step 5, plus: a SIGWINCH byte
+// makes poll ready with a queued Resize event, and
+// ring bycatch (cursor query) counts as ready.
 kaj rte_reader_poll_st(rst: songkhya,
     timeout_ms: songkhya) -> songkhya {
   jodi rte_reader_ready(rst) != 0 { ferot 1; }
@@ -14580,10 +15357,9 @@ kaj rte_reader_poll_st(rst: songkhya,
   jodi timeout_ms == 0 {
     dhoro r0: songkhya = rte_sys_poll(rst, 0);
     jodi r0 == 1 {
-      dhoro n0: songkhya = rte_reader_read_once(rst);
-    }
-    jodi r0 < 0 {
-      // poll error (EINTR): not EOF, do not latch
+      jodi rtw_w(rst, 7) != 0 {
+        dhoro n0: songkhya = rte_reader_read_once(rst);
+      }
     }
     ferot rte_reader_ready(rst);
   }
@@ -14595,40 +15371,35 @@ kaj rte_reader_poll_st(rst: songkhya,
         ferot rte_reader_queue_flush(rst);
       }
       jodi r1 < 0 {
-        // poll error (EINTR): not EOF, do not latch
         ferot rte_reader_ready(rst);
       }
-      dhoro n1: songkhya = rte_reader_read_once(rst);
+      jodi rtw_w(rst, 7) != 0 {
+        dhoro n1: songkhya = rte_reader_read_once(rst);
+      }
       jodi rte_reader_ready(rst) != 0 { ferot 1; }
       jodi rtw_w(rst, 2) != 0 { ferot 0; }
       attempt = attempt + 1;
     }
     ferot 0;
   }
-  // blocking: timeout_ms < 0
   dhoro bodlano done: songkhya = 0;
   jotokkhon done == 0 {
     dhoro bodlano slice: songkhya = 0 - 1;
     jodi rte_lone_esc(rtw_w(rst, 0)) != 0 { slice = 25; }
     dhoro r2: songkhya = rte_sys_poll(rst, slice);
     jodi r2 == 0 {
-      // only the 25 ms Esc grace slice can time out
       ferot rte_reader_queue_flush(rst);
     }
-    jodi r2 < 0 {
-      // poll error (EINTR): retry, never latch EOF
-      dhoro z2: songkhya = 0;
-    } nahole {
-      dhoro n2: songkhya = rte_reader_read_once(rst);
+    jodi r2 > 0 {
+      jodi rtw_w(rst, 7) != 0 {
+        dhoro n2: songkhya = rte_reader_read_once(rst);
+      }
     }
     jodi rte_reader_ready(rst) != 0 { ferot 1; }
     jodi rtw_w(rst, 2) != 0 { done = 1; }
   }
   ferot 0;
 }
-// block until a complete event; RAT_EVENT_NONE (width
-// and height 0) on EOF / read error, with any partial
-// sequence left buffered in the parser
 kaj rte_reader_read_st(rst: songkhya) -> Event {
   dhoro bodlano done: songkhya = 0;
   dhoro bodlano result: Event = rte_ev_none();
@@ -14638,16 +15409,16 @@ kaj rte_reader_read_st(rst: songkhya) -> Event {
       dhoro z1: songkhya = rtw_wset(rst, 3, 0);
       dhoro z2: songkhya = rtw_wset(rst, 4, 0);
       done = 1;
+    } nahole jodi rtw_w(rst, 19) > 0 {
+      result = Event { st: rte_reader_ring_pop(rst) };
+      done = 1;
     } nahole jodi rte_parser_has_event(rtw_w(rst, 0)) != 0 {
       result = rte_parser_next_st(rtw_w(rst, 0));
       done = 1;
     } nahole {
       dhoro r: songkhya = rte_reader_poll_st(rst, 0 - 1);
       jodi r == 0 {
-        // EOF / error and nothing complete buffered
-        jodi rte_parser_has_event(rtw_w(rst, 0)) == 0 {
-          jodi rtw_w(rst, 4) == 0 { done = 1; }
-        }
+        jodi rte_reader_ready(rst) == 0 { done = 1; }
       }
     }
   }
@@ -14670,7 +15441,107 @@ kaj rat_event_reader_poll(r: &bodlano EventReader,
 kaj rat_event_reader_read(r: &bodlano EventReader) -> Event {
   ferot rte_reader_read_st(r.st);
 }
-
+// reader on /dev/tty (O_RDWR|O_CLOEXEC) instead of
+// stdin; a reader with fd -1 (eof set) when there is
+// no controlling terminal, rat_errno() says why
+kaj rat_event_reader_new_tty() -> EventReader {
+  dhoro fd: songkhya = rtb_open("/dev/tty", 524290);
+  jodi fd < 0 {
+    dhoro rst: songkhya = rte_reader_new_fd_st(0 - 1);
+    dhoro z: songkhya = rtw_wset(rst, 2, 1);
+    ferot EventReader { st: rst };
+  }
+  ferot EventReader { st: rte_reader_new_fd_st(fd) };
+}
+// close a tty reader's fd (stdin readers: no-op);
+// SIGWINCH stays installed process-wide until
+// rat_winch_restore. Returns 0.
+kaj rat_event_reader_close(r: &bodlano EventReader) -> songkhya {
+  dhoro fd: songkhya = rtw_w(r.st, 1);
+  jodi fd > 2 {
+    dhoro c: songkhya = rtb_close(fd);
+    dhoro z: songkhya = rtw_wset(r.st, 1, 0 - 1);
+    dhoro z2: songkhya = rtw_wset(r.st, 2, 1);
+  }
+  dhoro z3: songkhya = rtw_wset(r.st, 20, 1);
+  ferot 0;
+}
+// last poll/read errno captured by this reader, 0 none
+kaj rat_event_reader_errno(r: &EventReader) -> songkhya {
+  ferot rtw_w(r.st, 8);
+}
+// Cursor position get (Step 8): write ESC[6n to fd 1,
+// wait up to timeout_ms (10 ms slices; timeout <= 0
+// means one immediate check after the query) for the
+// CPR reply, queueing any other events in the reader
+// ring for later read. Returns Position (x, y)
+// 0-based, or (-1, -1) on timeout/EOF. Crossterm
+// blocks 2000 ms and queues non-cursor events the
+// same way; its reply can also be consumed stale by a
+// later call, here a queued CPR in the ring/parser is
+// honoured first.
+kaj rat_cursor_position(r: &bodlano EventReader,
+    timeout_ms: songkhya) -> Position {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro q: songkhya = rat_cursor_position_query_to(&bodlano out);
+  dhoro rc: songkhya = rtb_write_all(1, &out);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  dhoro bodlano waited: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  dhoro bodlano result: Position = rat_position_new(0 - 1, 0 - 1);
+  jotokkhon done == 0 {
+    // drain queued/parser events (not the ring: ring
+    // entries are bycatch already set aside)
+    dhoro bodlano draining: songkhya = 1;
+    jotokkhon draining != 0 {
+      dhoro bodlano have: songkhya = 0;
+      jodi rtw_w(r.st, 4) != 0 { have = 1; }
+      jodi rte_parser_has_event(rtw_w(r.st, 0)) != 0 { have = 1; }
+      jodi have == 0 {
+        draining = 0;
+      } nahole {
+        dhoro bodlano ev: Event = rte_ev_none();
+        jodi rtw_w(r.st, 4) != 0 {
+          ev = Event { st: rtw_w(r.st, 3) };
+          dhoro z1: songkhya = rtw_wset(r.st, 3, 0);
+          dhoro z2: songkhya = rtw_wset(r.st, 4, 0);
+        } nahole {
+          ev = rte_parser_next_st(rtw_w(r.st, 0));
+        }
+        jodi ev.kind() == RAT_EVENT_CURSOR_POSITION {
+          result = rat_position_new(ev.x(), ev.y());
+          done = 1;
+          draining = 0;
+        } nahole jodi ev.kind() == RAT_EVENT_NONE {
+          draining = 0;
+        } nahole {
+          dhoro pushed: songkhya = rte_reader_ring_push(r.st, ev.st);
+        }
+      }
+    }
+    jodi done == 0 {
+      jodi waited >= timeout_ms {
+        done = 1;
+      } nahole jodi rtw_w(r.st, 2) != 0 {
+        done = 1;
+      } nahole {
+        dhoro bodlano slice: songkhya = 10;
+        jodi timeout_ms - waited < slice {
+          slice = timeout_ms - waited;
+        }
+        dhoro pr: songkhya = rte_sys_poll(r.st, slice);
+        waited = waited + slice;
+        jodi pr == 1 {
+          jodi rtw_w(r.st, 7) != 0 {
+            dhoro n: songkhya = rte_reader_read_once(r.st);
+          }
+        }
+      }
+    }
+  }
+  ferot result;
+}
 // ---- backend + event aliases (Banglish + Bangla) ----
 // Type and method names stay English, as in Step 1.
 kaj rat_kacha_mode_pataka(iflag: songkhya, oflag: songkhya,
@@ -15851,4 +16722,180 @@ kaj rat_tarikh_leap_bachhor(year: songkhya) -> songkhya {
 }
 কাজ রাট_তারিখ_লিপ_বছর(year: songkhya) -> songkhya {
   ferot rat_date_is_leap_year(year);
+}
+
+// ---- Step 8 aliases (Banglish + Bangla, 1:1:1) ----
+kaj rat_terminal_notun_viewport(kind: songkhya, x: songkhya,
+    y: songkhya, w: songkhya, h: songkhya) -> Terminal {
+  ferot rat_terminal_new_viewport(kind, x, y, w, h);
+}
+কাজ রাট_টার্মিনাল_নতুন_ভিউপোর্ট(kind: songkhya, x: songkhya,
+    y: songkhya, w: songkhya, h: songkhya) -> Terminal {
+  ferot rat_terminal_new_viewport(kind, x, y, w, h);
+}
+kaj rat_terminal_viewport_elaka(term: &Terminal) -> Rect {
+  ferot rat_terminal_viewport_area(term);
+}
+কাজ রাট_টার্মিনাল_ভিউপোর্ট_এলাকা(term: &Terminal) -> Rect {
+  ferot rat_terminal_viewport_area(term);
+}
+kaj rat_terminal_akar(term: &Terminal) -> Size {
+  ferot rat_terminal_size(term);
+}
+কাজ রাট_টার্মিনাল_আকার(term: &Terminal) -> Size {
+  ferot rat_terminal_size(term);
+}
+kaj rat_terminal_cursor_obosthan_bosao(term: &Terminal,
+    x: songkhya, y: songkhya) -> songkhya {
+  ferot rat_terminal_set_cursor_position(term, x, y);
+}
+কাজ রাট_টার্মিনাল_কার্সর_অবস্থান_বসাও(term: &Terminal,
+    x: songkhya, y: songkhya) -> songkhya {
+  ferot rat_terminal_set_cursor_position(term, x, y);
+}
+kaj rat_terminal_cursor_lukao(term: &Terminal) -> songkhya {
+  ferot rat_terminal_hide_cursor(term);
+}
+কাজ রাট_টার্মিনাল_কার্সর_লুকাও(term: &Terminal) -> songkhya {
+  ferot rat_terminal_hide_cursor(term);
+}
+kaj rat_bhul_sankhya() -> songkhya { ferot rat_errno(); }
+কাজ রাট_ভুল_সংখ্যা() -> songkhya { ferot rat_errno(); }
+kaj rat_bhul_sankhya_bosao(v: songkhya) -> songkhya {
+  ferot rat_set_errno(v);
+}
+কাজ রাট_ভুল_সংখ্যা_বসাও(v: songkhya) -> songkhya {
+  ferot rat_set_errno(v);
+}
+kaj rat_rong_bondho_poribesh() -> songkhya {
+  ferot rat_no_color_env();
+}
+কাজ রাট_রং_বন্ধ_পরিবেশ() -> songkhya { ferot rat_no_color_env(); }
+kaj rat_kacha_mode_fd() -> songkhya { ferot rat_raw_mode_fd(); }
+কাজ রাট_কাঁচা_মোড_এফডি() -> songkhya { ferot rat_raw_mode_fd(); }
+kaj rat_kacha_mode_chalu_tty() -> songkhya {
+  ferot rat_raw_mode_enable_tty();
+}
+কাজ রাট_কাঁচা_মোড_চালু_টিটিওয়াই() -> songkhya {
+  ferot rat_raw_mode_enable_tty();
+}
+kaj rat_cursor_obosthan_jiggasha(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_cursor_position_query_to(out);
+}
+কাজ রাট_কার্সর_অবস্থান_জিজ্ঞাসা(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_cursor_position_query_to(out);
+}
+kaj rat_backend_elaka_porishkar(kind: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_backend_clear_region_to(kind, out);
+}
+কাজ রাট_ব্যাকএন্ড_এলাকা_পরিষ্কার(kind: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_backend_clear_region_to(kind, out);
+}
+kaj rat_backend_rong_bondho_bosao(b: &CrosstermBackend,
+    flag: songkhya) -> songkhya {
+  ferot rat_backend_set_no_color(b, flag);
+}
+কাজ রাট_ব্যাকএন্ড_রং_বন্ধ_বসাও(b: &CrosstermBackend,
+    flag: songkhya) -> songkhya {
+  ferot rat_backend_set_no_color(b, flag);
+}
+kaj rat_backend_rong_bondho(b: &CrosstermBackend) -> songkhya {
+  ferot rat_backend_no_color(b);
+}
+কাজ রাট_ব্যাকএন্ড_রং_বন্ধ(b: &CrosstermBackend) -> songkhya {
+  ferot rat_backend_no_color(b);
+}
+kaj rat_terminal_notun_crossterm_viewport(kind: songkhya,
+    x: songkhya, y: songkhya, w: songkhya, h: songkhya,
+    cursor_row: songkhya) -> Terminal {
+  ferot rat_terminal_new_crossterm_viewport(kind, x, y, w, h, cursor_row);
+}
+কাজ রাট_টার্মিনাল_নতুন_ক্রসটার্ম_ভিউপোর্ট(kind: songkhya,
+    x: songkhya, y: songkhya, w: songkhya, h: songkhya,
+    cursor_row: songkhya) -> Terminal {
+  ferot rat_terminal_new_crossterm_viewport(kind, x, y, w, h, cursor_row);
+}
+kaj rat_terminal_porishkar_crossterm_dike(term: &Terminal,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_clear_crossterm_to(term, out);
+}
+কাজ রাট_টার্মিনাল_পরিষ্কার_ক্রসটার্ম_দিকে(term: &Terminal,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_clear_crossterm_to(term, out);
+}
+kaj rat_terminal_porishkar_crossterm(term: &Terminal,
+    b: &CrosstermBackend) -> songkhya {
+  ferot rat_terminal_clear_crossterm(term, b);
+}
+কাজ রাট_টার্মিনাল_পরিষ্কার_ক্রসটার্ম(term: &Terminal,
+    b: &CrosstermBackend) -> songkhya {
+  ferot rat_terminal_clear_crossterm(term, b);
+}
+kaj rat_terminal_age_dhukao_dike(term: &bodlano Terminal,
+    height: songkhya, text: &lekha,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_insert_before_to(term, height, text, out);
+}
+কাজ রাট_টার্মিনাল_আগে_ঢোকাও_দিকে(term: &bodlano Terminal,
+    height: songkhya, text: &lekha,
+    out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_insert_before_to(term, height, text, out);
+}
+kaj rat_terminal_age_dhukao(term: &bodlano Terminal,
+    b: &CrosstermBackend, height: songkhya,
+    text: &lekha) -> songkhya {
+  ferot rat_terminal_insert_before(term, b, height, text);
+}
+কাজ রাট_টার্মিনাল_আগে_ঢোকাও(term: &bodlano Terminal,
+    b: &CrosstermBackend, height: songkhya,
+    text: &lekha) -> songkhya {
+  ferot rat_terminal_insert_before(term, b, height, text);
+}
+kaj rat_akar_bodl_bosao() -> songkhya { ferot rat_winch_install(); }
+কাজ রাট_আকার_বদল_বসাও() -> songkhya { ferot rat_winch_install(); }
+kaj rat_akar_bodl_ferot() -> songkhya { ferot rat_winch_restore(); }
+কাজ রাট_আকার_বদল_ফেরত() -> songkhya { ferot rat_winch_restore(); }
+kaj rat_ghotona_poruya_notun_tty() -> EventReader {
+  ferot rat_event_reader_new_tty();
+}
+কাজ রাট_ঘটনা_পড়ুয়া_নতুন_টিটিওয়াই() -> EventReader {
+  ferot rat_event_reader_new_tty();
+}
+kaj rat_ghotona_poruya_bondho(r: &bodlano EventReader) -> songkhya {
+  ferot rat_event_reader_close(r);
+}
+কাজ রাট_ঘটনা_পড়ুয়া_বন্ধ(r: &bodlano EventReader) -> songkhya {
+  ferot rat_event_reader_close(r);
+}
+kaj rat_ghotona_poruya_bhul(r: &EventReader) -> songkhya {
+  ferot rat_event_reader_errno(r);
+}
+কাজ রাট_ঘটনা_পড়ুয়া_ভুল(r: &EventReader) -> songkhya {
+  ferot rat_event_reader_errno(r);
+}
+kaj rat_cursor_obosthan(r: &bodlano EventReader,
+    timeout_ms: songkhya) -> Position {
+  ferot rat_cursor_position(r, timeout_ms);
+}
+কাজ রাট_কার্সর_অবস্থান(r: &bodlano EventReader,
+    timeout_ms: songkhya) -> Position {
+  ferot rat_cursor_position(r, timeout_ms);
+}
+
+kaj rat_terminal_anko_crossterm_dike(term: &bodlano Terminal,
+    b: &CrosstermBackend, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_draw_crossterm_to(term, b, out);
+}
+কাজ রাট_টার্মিনাল_আঁকো_ক্রসটার্ম_দিকে(term: &bodlano Terminal,
+    b: &CrosstermBackend, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_draw_crossterm_to(term, b, out);
+}
+
+kaj rat_sanket_pathao(sig: songkhya) -> songkhya {
+  ferot rat_raise_signal(sig);
+}
+কাজ রাট_সংকেত_পাঠাও(sig: songkhya) -> songkhya {
+  ferot rat_raise_signal(sig);
 }
