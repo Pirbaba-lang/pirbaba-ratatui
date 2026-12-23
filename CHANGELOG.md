@@ -38,7 +38,7 @@ termwiz 0.23.3, on released Pirbaba 0.13.1.
   termwiz input parser (plain chars with no SHIFT,
   Ctrl letters, Alt prefix, ESC ESC as Escape +
   ALT, arrows/F/tilde keys, SGR mouse with 1-based
-  wire coordinates and release button 0, bracketed
+  wire coordinates and release/motion/wheel button RAT_MOUSE_NONE, bracketed
   paste, CSI-u, modifyOtherKeys, unsupported
   sequences resync). 69 new English free fns, each
   with Banglish + Bangla aliases (584 total per

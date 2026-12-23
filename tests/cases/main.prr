@@ -11764,18 +11764,28 @@ kaj cases_termina() -> songkhya {
 // cursor, scroll, title, append) append nothing to the
 // nijlekha; flush_to emits. First flush is a repaint:
 // hide ESC[?25l, clear ESC[H ESC[2J, CRLF-separated
-// lines (trailing default spaces trimmed), grouped
-// reset ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m, then
-// rapid ESC[6m / italic ESC[3m / strike ESC[9m, then
-// fg/bg (palette classic, indexed 38;5;n / 48;5;n,
-// RGB 38:2::r:g:b at truecolor, degraded to ESC[39m
-// below it, no colour sequences at mono / NO_COLOR),
-// cursor absolute at the end (0,0 is ESC[H) and show
-// ESC[?12l ESC[?25h when visible. Later flushes replay
-// queued changes as a delta (per cell cup + attrs +
-// symbol, attr dedup) unless the queue exceeds
-// 3 + 1.2 * w * h, which repaints. Scroll is the csr
-// pair ESC[{s+1};{e}r ESC[{amt}S/T ESC[1;{rows}r.
+// lines (trailing default spaces trimmed). Attribute
+// runs coalesce into a pending set: the grouped reset
+// ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m (then rapid
+// ESC[6m / italic ESC[3m / strike ESC[9m) emits only
+// when the modifier bits differ from the renderer's
+// current bits, then fg/bg only when changed (palette
+// 0..15 classic even when Indexed, 16..255 as
+// 38;5;n / 48;5;n, RGB 38:2::r:g:b at truecolor,
+// degraded to ESC[39m / ESC[49m below it, no colour
+// sequences at mono / NO_COLOR). The cursor trailer
+// is the mirror cursor (after the last drawn text,
+// unless set_cursor_position queues after the draw),
+// then show ESC[?12l ESC[?25h when visible; a trailing
+// AllAttributes run left pending by trimmed default
+// spaces flushes after that trailer, at render end.
+// Later flushes replay queued changes as a delta (per
+// cell cup + attrs + symbol, attr dedup, no cursor
+// trailer) unless the queued change count (11 per
+// drawn cell) exceeds 3 + 1.2 * w * h, which
+// repaints. Scroll is the csr pair
+// ESC[{s+1};{e}r ESC[{amt}S/T ESC[1;{rows}r, also
+// with no cursor trailer in the delta flush.
 // No tty is touched: sized backends on fd 1 with
 // explicit colour level / NO_COLOR, bytes captured
 // with flush_to, raw mode only asserted not-enabled.
@@ -11983,9 +11993,13 @@ kaj cases_termwiz() -> songkhya {
 
   // first flush repaint, plain text, cursor hidden by
   // queue so no show trailer: hide 6 + clear 7 +
-  // ESC(B 3 + ESC[0m 4 + "hi" 2 + ESC[H 3 = 25. The
-  // two trailing default spaces are trimmed. draw_to
-  // queues and appends nothing, returns the cell diff.
+  // "hi" 2 + ESC[1;3H 6 = 21. No grouped reset: the
+  // run attributes equal the threaded start, so no
+  // AllAttributes is queued and the modifier bits are
+  // unchanged. The two trailing default spaces are
+  // trimmed; the cursor trailer is the mirror cursor
+  // after the drawn text, (2, 0). draw_to queues and
+  // appends nothing, returns the cell diff.
   dhoro bodlano b_plain: TermwizBackend = twz_backend(4, 1);
   z = rat_termwiz_hide_cursor_to(&b_plain, &bodlano out);
   dhoro bodlano buf_hi: Buffer = rat_buffer_empty(4, 1);
@@ -11999,11 +12013,10 @@ kaj cases_termwiz() -> songkhya {
     nijlekha_doirgho(&out), 0);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_text(&bodlano exp, "hi");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;3H");
   t = t + 1; p = p + eq_num("termwiz repaint plain bytes",
-    rat_termwiz_flush_to(&b_plain, &bodlano out), 25);
+    rat_termwiz_flush_to(&b_plain, &bodlano out), 21);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint plain",
     &out, &exp);
   // empty diff queues nothing
@@ -12016,8 +12029,12 @@ kaj cases_termwiz() -> songkhya {
 
   // repaint red "hi", cursor visible by default: the
   // demo/consumer byte count. hide 6 + clear 7 +
-  // ESC(B 3 + ESC[0m 4 + ESC[31m 5 + "hi" 2 +
-  // ESC[H 3 + ESC[?12l 6 + ESC[?25h 6 = 42
+  // ESC[31m 5 + "hi" 2 + ESC[1;3H 6 + ESC[?12l 6 +
+  // ESC[?25h 6 + ESC[39m 5 = 43. Modifier bits are
+  // unchanged, so no grouped reset; the trimmed
+  // trailing default run leaves an AllAttributes
+  // pending that flushes ESC[39m at render end,
+  // after the cursor and show trailer.
   dhoro bodlano b_red: TermwizBackend = twz_backend(4, 1);
   dhoro bodlano buf_red: Buffer = rat_buffer_empty(4, 1);
   z = buf_red.set_string(0, 0, "hi", &red);
@@ -12027,24 +12044,28 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[31m");
   z = backend_exp_text(&bodlano exp, "hi");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;3H");
   z = backend_exp_esc(&bodlano exp, "[?12l");
   z = backend_exp_esc(&bodlano exp, "[?25h");
+  z = backend_exp_esc(&bodlano exp, "[39m");
   t = t + 1; p = p + eq_num("termwiz repaint red bytes",
-    rat_termwiz_flush_to(&b_red, &bodlano out), 42);
+    rat_termwiz_flush_to(&b_red, &bodlano out), 43);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint red",
     &out, &exp);
 
   // repaint two lines: CRLF separation, second line
-  // red, cursor queued to (2, 1) so the trailer is
-  // ESC[2;3H and the mirror agrees
+  // red, cursor queued to (2, 1) after the draw (the
+  // Terminal order; queued before the draw, the drawn
+  // text would advance the mirror cursor past it, as
+  // upstream Surface does) so the trailer is ESC[2;3H
+  // and the mirror agrees. No grouped reset on either
+  // line (modifier bits unchanged); the trimmed
+  // trailing default run on line two flushes ESC[39m
+  // after the cursor trailer.
   dhoro bodlano b_two: TermwizBackend = twz_backend(3, 2);
   z = rat_termwiz_hide_cursor_to(&b_two, &bodlano out);
-  z = rat_termwiz_set_cursor_position_to(&b_two, 2, 1,
-    &bodlano out);
   dhoro bodlano buf_two: Buffer = rat_buffer_empty(3, 2);
   z = buf_two.set_string(0, 0, "ab", &plain);
   z = buf_two.set_string(0, 1, "c", &red);
@@ -12053,15 +12074,16 @@ kaj cases_termwiz() -> songkhya {
   t = t + 1; p = p + eq_num("termwiz two line count",
     rat_termwiz_draw_to(&b_two, &prev_two, &buf_two,
       &bodlano out), 3);
+  z = rat_termwiz_set_cursor_position_to(&b_two, 2, 1,
+    &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_text(&bodlano exp, "ab");
   z = twz_exp_crlf(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[31m");
   z = backend_exp_text(&bodlano exp, "c");
   z = backend_exp_esc(&bodlano exp, "[2;3H");
+  z = backend_exp_esc(&bodlano exp, "[39m");
   z = rat_termwiz_flush_to(&b_two, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint two lines",
     &out, &exp);
@@ -12082,9 +12104,8 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_text(&bodlano exp, "x");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;2H");
   z = backend_exp_esc(&bodlano exp, "[?12l");
   z = backend_exp_esc(&bodlano exp, "[?25h");
   z = rat_termwiz_flush_to(&b_show, &bodlano out);
@@ -12092,9 +12113,15 @@ kaj cases_termwiz() -> songkhya {
     &out, &exp);
 
   // grouped modifier order in the reset group
-  // (bold, dim, underlined, reversed, slow blink,
-  // hidden), then rapid / italic / crossed-out as
-  // their own sequences after the group
+  // (bold, underlined, reversed, slow blink, hidden),
+  // then italic / crossed-out as their own sequences
+  // after the group. Bold wins over dim and slow
+  // blink wins over rapid blink in the draw
+  // translation (single Intensity / Blink upstream),
+  // so neither dim nor rapid appears. The trimmed
+  // trailing default space leaves an AllAttributes
+  // pending whose modifier bits differ, flushing the
+  // grouped reset ESC(B ESC[0m after the cursor.
   dhoro bodlano b_mods: TermwizBackend = twz_backend(2, 1);
   z = rat_termwiz_hide_cursor_to(&b_mods, &bodlano out);
   dhoro bodlano many: Style = rat_style_new();
@@ -12116,12 +12143,12 @@ kaj cases_termwiz() -> songkhya {
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "(B");
-  z = backend_exp_esc(&bodlano exp, "[0;1;2;4;7;5;8m");
-  z = backend_exp_esc(&bodlano exp, "[6m");
+  z = backend_exp_esc(&bodlano exp, "[0;1;4;7;5;8m");
   z = backend_exp_esc(&bodlano exp, "[3m");
   z = backend_exp_esc(&bodlano exp, "[9m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;2H");
+  z = twz_exp_reset(&bodlano exp);
   z = rat_termwiz_flush_to(&b_mods, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint mods",
     &out, &exp);
@@ -12149,23 +12176,26 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[38;5;200m");
   z = backend_exp_esc(&bodlano exp, "[48;5;201m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[38:2::10:20:30m");
   z = backend_exp_esc(&bodlano exp, "[48:2::1:2:3m");
   z = backend_exp_text(&bodlano exp, "b");
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[91m");
   z = backend_exp_esc(&bodlano exp, "[44m");
   z = backend_exp_text(&bodlano exp, "c");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;4H");
+  z = backend_exp_esc(&bodlano exp, "[39m");
+  z = backend_exp_esc(&bodlano exp, "[49m");
   z = rat_termwiz_flush_to(&b_col, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint colours",
     &out, &exp);
-  // indexed below 16 still uses the 38;5;n form
+  // indexed below 16 renders through setaf as the
+  // classic palette sequence, not 38;5;n (the colour
+  // conversion stays Indexed; only rendering is
+  // classic). Trailing default pending flushes
+  // ESC[39m after the cursor.
   dhoro bodlano b_idx1: TermwizBackend = twz_backend(2, 1);
   z = rat_termwiz_hide_cursor_to(&b_idx1, &bodlano out);
   dhoro bodlano st_idx1: Style = rat_style_new();
@@ -12178,10 +12208,10 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
-  z = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  z = backend_exp_esc(&bodlano exp, "[31m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;2H");
+  z = backend_exp_esc(&bodlano exp, "[39m");
   z = rat_termwiz_flush_to(&b_idx1, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint indexed 1",
     &out, &exp);
@@ -12200,12 +12230,11 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_text(&bodlano exp, "a");
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[41m");
   z = backend_exp_text(&bodlano exp, " ");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;3H");
+  z = backend_exp_esc(&bodlano exp, "[49m");
   z = rat_termwiz_flush_to(&b_trail, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz repaint styled space",
     &out, &exp);
@@ -12224,19 +12253,21 @@ kaj cases_termwiz() -> songkhya {
     &bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[39m");
   z = backend_exp_esc(&bodlano exp, "[49m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[38;5;200m");
   z = backend_exp_esc(&bodlano exp, "[48;5;201m");
   z = backend_exp_text(&bodlano exp, "b");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;3H");
+  z = backend_exp_esc(&bodlano exp, "[39m");
+  z = backend_exp_esc(&bodlano exp, "[49m");
   z = rat_termwiz_flush_to(&b_deg, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz rgb degraded 256",
     &out, &exp);
-  // mono: no colour sequences, modifiers still group
+  // mono: no colour sequences, modifiers still group;
+  // the trailing default pending flushes the grouped
+  // reset after the cursor, still with no colour
   dhoro bodlano b_mono: TermwizBackend = twz_backend(2, 1);
   z = rat_termwiz_set_color_level(&b_mono, 0);
   z = rat_termwiz_hide_cursor_to(&b_mono, &bodlano out);
@@ -12254,7 +12285,8 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_esc(&bodlano exp, "(B");
   z = backend_exp_esc(&bodlano exp, "[0;1m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;2H");
+  z = twz_exp_reset(&bodlano exp);
   z = rat_termwiz_flush_to(&b_mono, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz mono no colour",
     &out, &exp);
@@ -12288,25 +12320,30 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_esc(&bodlano exp, "(B");
   z = backend_exp_esc(&bodlano exp, "[0;4m");
   z = backend_exp_text(&bodlano exp, "a");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;2H");
+  z = twz_exp_reset(&bodlano exp);
   z = rat_termwiz_flush_to(&b_ul, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz underline colour silent",
     &out, &exp);
 
   // delta flush: queued cell changes replay per cell
   // as cup + attrs + symbol (cup before attr bytes),
-  // attr dedup across the two red cells, cursor
-  // absolute trailer, no show while hidden
-  dhoro bodlano b_delta: TermwizBackend = twz_backend(6, 2);
+  // attr dedup across the two bold red cells, and no
+  // cursor trailer (the delta replays the queued log
+  // only). The surface is 6x4 so the threshold
+  // 3 + trunc(1.2 * 24) = 31 stays above the
+  // 2 cells * 11 changes = 22 queued; at 6x2 the
+  // threshold is 17 and this flush would repaint.
+  dhoro bodlano b_delta: TermwizBackend = twz_backend(6, 4);
   z = rat_termwiz_hide_cursor_to(&b_delta, &bodlano out);
-  dhoro bodlano buf_d0: Buffer = rat_buffer_empty(6, 2);
+  dhoro bodlano buf_d0: Buffer = rat_buffer_empty(6, 4);
   z = buf_d0.set_string(0, 0, "ab", &plain);
-  dhoro bodlano prev_d0: Buffer = rat_buffer_empty(6, 2);
+  dhoro bodlano prev_d0: Buffer = rat_buffer_empty(6, 4);
   z = nijlekha_khali(&bodlano out);
   z = rat_termwiz_draw_to(&b_delta, &prev_d0, &buf_d0,
     &bodlano out);
   z = rat_termwiz_flush_to(&b_delta, &bodlano out);
-  dhoro bodlano buf_d1: Buffer = rat_buffer_empty(6, 2);
+  dhoro bodlano buf_d1: Buffer = rat_buffer_empty(6, 4);
   z = buf_d1.set_string(0, 0, "ab", &plain);
   z = buf_d1.set_string(2, 1, "xy", &st_boldred);
   z = nijlekha_khali(&bodlano out);
@@ -12323,14 +12360,15 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_text(&bodlano exp, "x");
   z = backend_exp_esc(&bodlano exp, "[2;4H");
   z = backend_exp_text(&bodlano exp, "y");
-  z = backend_exp_esc(&bodlano exp, "[H");
   z = rat_termwiz_flush_to(&b_delta, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz delta seq",
     &out, &exp);
 
-  // repaint threshold: 2x1 repaints when the queue
-  // exceeds 3 + 1.2 * 2 = 5.4, so three alternating
-  // 2-cell draws (6 queued changes) repaint "cd"
+  // repaint threshold: 2x1 repaints when the queued
+  // change count exceeds 3 + trunc(1.2 * 2) = 5, so
+  // three alternating 2-cell draws (6 cells * 11
+  // changes = 66 queued) repaint "cd"; the mirror
+  // cursor sits past the last drawn cell at (2, 0)
   dhoro bodlano b_thr: TermwizBackend = twz_backend(2, 1);
   z = rat_termwiz_hide_cursor_to(&b_thr, &bodlano out);
   dhoro bodlano buf_ab: Buffer = rat_buffer_empty(2, 1);
@@ -12351,11 +12389,10 @@ kaj cases_termwiz() -> songkhya {
   z = nijlekha_khali(&bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = twz_exp_repaint_head(&bodlano exp);
-  z = twz_exp_reset(&bodlano exp);
   z = backend_exp_text(&bodlano exp, "cd");
-  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[1;3H");
   t = t + 1; p = p + eq_num("termwiz threshold repaint bytes",
-    rat_termwiz_flush_to(&b_thr, &bodlano out), 25);
+    rat_termwiz_flush_to(&b_thr, &bodlano out), 21);
   t = t + 1; p = p + backend_eq_buf("termwiz threshold repaint",
     &out, &exp);
 
@@ -12409,7 +12446,8 @@ kaj cases_termwiz() -> songkhya {
 
   // scroll regions replay in the delta flush as the
   // csr pair around ESC[{amt}S / ESC[{amt}T, reset
-  // to the full surface height
+  // to the full surface height, with no cursor
+  // trailer (delta replays the queued log only)
   dhoro bodlano b_scr: TermwizBackend = twz_backend(4, 3);
   z = rat_termwiz_hide_cursor_to(&b_scr, &bodlano out);
   dhoro bodlano buf_scr: Buffer = rat_buffer_empty(4, 3);
@@ -12428,7 +12466,6 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_esc(&bodlano exp, "[1;2r");
   z = backend_exp_esc(&bodlano exp, "[1S");
   z = backend_exp_esc(&bodlano exp, "[1;3r");
-  z = backend_exp_esc(&bodlano exp, "[H");
   z = rat_termwiz_flush_to(&b_scr, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz scroll up seq",
     &out, &exp);
@@ -12441,7 +12478,6 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_esc(&bodlano exp, "[2;3r");
   z = backend_exp_esc(&bodlano exp, "[2T");
   z = backend_exp_esc(&bodlano exp, "[1;3r");
-  z = backend_exp_esc(&bodlano exp, "[H");
   z = rat_termwiz_flush_to(&b_scr, &bodlano out);
   t = t + 1; p = p + backend_eq_buf("termwiz scroll down seq",
     &out, &exp);
@@ -12640,8 +12676,11 @@ kaj cases_termwiz() -> songkhya {
     RAT_KEY_CHAR, 99, RAT_KEYMOD_CONTROL);
   t = t + 4; p = p + twz_byte_key("twz ctrl a", 1,
     RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
-  t = t + 4; p = p + twz_byte_key("twz ctrl space", 0,
-    RAT_KEY_CHAR, 32, RAT_KEYMOD_CONTROL);
+  // NUL has no keymap entry upstream, so it falls
+  // through to Char('\0') with no modifiers, not the
+  // crossterm Char(' ') + CONTROL shape
+  t = t + 4; p = p + twz_byte_key("twz nul char", 0,
+    RAT_KEY_CHAR, 0, 0);
   // ESC + key is Alt, still no SHIFT for uppercase
   t = t + 4; p = p + twz_esc_key("twz alt a", "a",
     RAT_KEY_CHAR, 97, RAT_KEYMOD_ALT);
@@ -12730,12 +12769,16 @@ kaj cases_termwiz() -> songkhya {
     "[27;5;97~", RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
   t = t + 4; p = p + twz_esc_key("twz mok shift A",
     "[27;2;65~", RAT_KEY_CHAR, 65, RAT_KEYMOD_SHIFT);
-  // SGR mouse: wire coordinates stay 1-based, release
-  // keeps button 0 (Left), wheel and drag shapes
+  // SGR mouse: wire coordinates stay 1-based. The
+  // button word follows upstream MouseButtons mapped
+  // into the shared model: press / drag carry the
+  // button, release / motion / wheel carry
+  // RAT_MOUSE_NONE (upstream NONE; the shared NONE
+  // value is 3, not 0, which reads as Left here)
   t = t + 6; p = p + twz_esc_mouse("twz sgr press",
     "[<0;10;5M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 10, 5, 0);
   t = t + 6; p = p + twz_esc_mouse("twz sgr release",
-    "[<0;10;5m", RAT_MOUSE_UP, RAT_MOUSE_LEFT, 10, 5, 0);
+    "[<0;10;5m", RAT_MOUSE_UP, RAT_MOUSE_NONE, 10, 5, 0);
   t = t + 6; p = p + twz_esc_mouse("twz sgr right",
     "[<2;3;4M", RAT_MOUSE_DOWN, RAT_MOUSE_RIGHT, 3, 4, 0);
   t = t + 6; p = p + twz_esc_mouse("twz sgr middle",

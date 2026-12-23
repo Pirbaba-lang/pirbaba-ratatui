@@ -1815,7 +1815,8 @@ in SS3 and tilde form, Insert/Delete/PageUp/
 PageDown tilde keys, kitty CSI-u and
 modifyOtherKeys (both parse), SGR mouse with
 1-based wire coordinates kept as-is and release
-keeping button 0 (Left), drag/moved/wheel shapes,
+carrying RAT_MOUSE_NONE (upstream MouseButtons::NONE),
+drag keeps its button, moved/wheel shapes,
 bracketed paste text via `rat_event_text`;
 unsupported sequences are RAT_EVENT_UNSUPPORTED
 (8) and parsing resyncs on the following bytes.

@@ -216,9 +216,10 @@ kaj mul() -> songkhya {
   dhoro q5d: songkhya = print_num(nijlekha_doirgho(&tna_out));
   // Step 15 surface: termwiz first-flush repaint byte
   // length for the same red "hi" on a sized 4x1
-  // surface (hide 6 + clear 7 + grouped reset 7 +
-  // fg ESC[31m 5 + text 2 + cursor ESC[H 3 + show
-  // ESC[?12l ESC[?25h 12 = 42), queued with draw_to
+  // surface (hide 6 + clear 7 + fg ESC[31m 5 +
+  // text 2 + cursor ESC[1;3H 6 + show ESC[?12l
+  // ESC[?25h 12 + trailing ESC[39m 5 = 43), queued
+  // with draw_to
   // and captured with flush_to; level pinned.
   dhoro bodlano twz_backend: TermwizBackend =
     rat_termwiz_new_sized(1, 4, 1);

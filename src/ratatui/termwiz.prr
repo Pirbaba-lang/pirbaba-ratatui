@@ -255,8 +255,10 @@
 // plain handling is local here); Ctrl bytes 1..26
 // are Char(lowercase) + CONTROL except 8 / 127
 // Backspace, 9 Tab and 10 / 13 Enter; ESC alone is
-// Escape; NUL and 0x1c..0x1f are Char(byte) +
-// CONTROL. ESC + key is Alt on that key; ESC ESC is
+// Escape; NUL and 0x1c..0x1f have no keymap entry
+// upstream and fall through to Char(byte) with no
+// modifiers (NUL is Char('\0'), not Char(' ') +
+// CONTROL). ESC + key is Alt on that key; ESC ESC is
 // Escape + ALT consuming both bytes. CSI / SS3
 // arrows, Home and End (SS3 arrows are the same
 // codes as CSI arrows here; upstream distinguishes
@@ -273,17 +275,24 @@
 // CSI-u for ASCII codepoints only, modifyOtherKeys
 // CSI 27;mod;c~, SGR mouse only (ESC[<b;x;yM/m;
 // coordinates are stored as the 1-based wire values,
-// not converted to 0-based, and release / motion
-// reports carry button word 0 for "none", both
-// documented divergences from the shared model's
-// other parsers; button bits are masked to the low
-// two bits, modifiers come from the shift / alt /
-// ctrl bits, wheel reports are scroll events), and
-// bracketed paste 200~ / 201~. Unknown sequences
-// decompose: Alt-[ (or Alt-O) is emitted first and
-// the following bytes reparse as separate events,
-// which is how upstream's parser surfaces sequences
-// it does not recognise as keys. A lone ESC is held
+// not converted to 0-based, a documented divergence
+// from the shared model's other parsers; the button
+// word follows upstream MouseButtons mapped into
+// the shared model, so press / drag carry the button
+// and release / motion / wheel reports (wheel
+// release included) carry RAT_MOUSE_NONE, the shared
+// "none" value, not upstream's numeric NONE 0, which
+// reads as Left in the shared model; button bits are
+// masked to the low two bits, modifiers come from
+// the shift / alt / ctrl bits, wheel reports are
+// scroll events), and bracketed paste 200~ / 201~.
+// Unknown complete CSI / SS3 sequences are
+// RAT_EVENT_UNSUPPORTED with the raw bytes, consuming
+// the whole sequence so parsing resyncs on the
+// following bytes (the documented contract here;
+// upstream decomposes them into Alt-[ / Alt-O plus
+// the following bytes as separate events, a
+// documented divergence). A lone ESC is held
 // until rat_termwiz_event_parser_flush_esc (the
 // shared contract here; upstream resolves it by read
 // size, documented divergence). No resize, focus or
@@ -2337,8 +2346,10 @@ kaj rat_terminal_draw_termwiz(term: &bodlano Terminal,
 // consumed without an event (bracketed paste
 // start), 0 incomplete (a lone ESC is held for
 // rat_termwiz_event_parser_flush_esc). Unknown
-// sequences decompose into Alt-[ / Alt-O plus the
-// following bytes reparsing as separate events.
+// complete CSI / SS3 sequences are
+// RAT_EVENT_UNSUPPORTED events with the raw bytes in
+// the text words, consuming the whole sequence so
+// parsing resyncs on the following bytes.
 
 kaj rtwz_ev_unsupported(pst: songkhya, ev: songkhya,
     n: songkhya) -> songkhya {
@@ -2360,7 +2371,9 @@ kaj rtwz_ev_unsupported(pst: songkhya, ev: songkhya,
 // incomplete. Termwiz shapes: no SHIFT is invented
 // for uppercase, 8 / 127 Backspace, 9 Tab, 10 / 13
 // Enter, ESC Escape, Ctrl bytes 1..26 Char(lower) +
-// CONTROL, NUL / 0x1c..0x1f Char(byte) + CONTROL.
+// CONTROL, NUL / 0x1c..0x1f Char(byte) with no
+// modifiers added (no upstream keymap entry; the
+// Alt prefix in mods still applies).
 kaj rtwz_try_plain(pst: songkhya, off: songkhya,
     mods: songkhya, ev: songkhya) -> songkhya {
   dhoro len: songkhya = rte_len(pst);
@@ -2395,8 +2408,8 @@ kaj rtwz_try_plain(pst: songkhya, off: songkhya,
     ferot off + 1;
   }
   jodi b0 == 0 {
-    dhoro m: songkhya = rte_or(mods, RAT_KEYMOD_CONTROL);
-    dhoro z6: songkhya = rte_ev_key(ev, RAT_KEY_CHAR, 0, m);
+    dhoro z6: songkhya =
+      rte_ev_key(ev, RAT_KEY_CHAR, 0, mods);
     ferot off + 1;
   }
   jodi b0 >= 1 {
@@ -2409,9 +2422,8 @@ kaj rtwz_try_plain(pst: songkhya, off: songkhya,
   }
   jodi b0 >= 28 {
     jodi b0 <= 31 {
-      dhoro m3: songkhya = rte_or(mods, RAT_KEYMOD_CONTROL);
       dhoro z8: songkhya =
-        rte_ev_key(ev, RAT_KEY_CHAR, b0, m3);
+        rte_ev_key(ev, RAT_KEY_CHAR, b0, mods);
       ferot off + 1;
     }
   }
@@ -2439,13 +2451,6 @@ kaj rtwz_try_plain(pst: songkhya, off: songkhya,
   dhoro z10: songkhya =
     rte_ev_key(ev, RAT_KEY_CHAR, dec / 8, mods);
   ferot off + dec % 8;
-}
-// unknown sequence decomposition: Alt + the intro
-// byte, consuming ESC and that byte only
-kaj rtwz_alt_intro(ev: songkhya, byte: songkhya) -> songkhya {
-  dhoro z: songkhya =
-    rte_ev_key(ev, RAT_KEY_CHAR, byte, RAT_KEYMOD_ALT);
-  ferot 2;
 }
 // modifier mask for CSI 1;mod forms over params
 // [ps, pe): -1 when the parameter shape is not a
@@ -2520,8 +2525,12 @@ kaj rtwz_ascii_key(ev: songkhya, cp: songkhya,
   ferot rte_ev_key(ev, RAT_KEY_CHAR, cp, mods);
 }
 // SGR mouse report: coordinates stored as the
-// 1-based wire values, release / motion button
-// word 0, button bits masked to the low two bits
+// 1-based wire values, button bits masked to the low
+// two bits. Press / drag carry the button; release,
+// motion with no button, the legacy button-bits-3
+// release and wheel reports (release included) carry
+// RAT_MOUSE_NONE, mapping upstream MouseButtons::NONE
+// into the shared model (whose NONE is not 0).
 kaj rtwz_mouse(ev: songkhya, b: songkhya, x: songkhya,
     y: songkhya, release: songkhya) -> songkhya {
   dhoro bodlano mods: songkhya = 0;
@@ -2538,24 +2547,24 @@ kaj rtwz_mouse(ev: songkhya, b: songkhya, x: songkhya,
   dhoro bodlano kind: songkhya = RAT_MOUSE_DOWN;
   dhoro bodlano button: songkhya = button_bits;
   jodi wheel != 0 {
-    button = 0;
+    button = RAT_MOUSE_NONE;
     jodi button_bits == 0 { kind = RAT_MOUSE_SCROLL_UP; }
     jodi button_bits == 1 { kind = RAT_MOUSE_SCROLL_DOWN; }
     jodi button_bits == 2 { kind = RAT_MOUSE_SCROLL_LEFT; }
     jodi button_bits == 3 { kind = RAT_MOUSE_SCROLL_RIGHT; }
   } nahole jodi release != 0 {
     kind = RAT_MOUSE_UP;
-    button = 0;
+    button = RAT_MOUSE_NONE;
   } nahole jodi motion != 0 {
-    button = 0;
     jodi button_bits == 3 {
       kind = RAT_MOUSE_MOVED;
+      button = RAT_MOUSE_NONE;
     } nahole {
       kind = RAT_MOUSE_DRAG;
     }
   } nahole jodi button_bits == 3 {
     kind = RAT_MOUSE_UP;
-    button = 0;
+    button = RAT_MOUSE_NONE;
   }
   dhoro z0: songkhya = rtw_wset(ev, 0, RAT_EVENT_MOUSE);
   dhoro z1: songkhya = rtw_wset(ev, 1, kind);
@@ -2576,19 +2585,27 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   dhoro bodlano inter_count: songkhya = 0;
   dhoro bodlano final: songkhya = 0 - 1;
   dhoro bodlano malformed: songkhya = 0;
+  dhoro bodlano malformed_at: songkhya = 0;
   jotokkhon j < len {
     jodi final < 0 {
       jodi malformed == 0 {
         dhoro c: songkhya = rte_b(pst, j);
         jodi c >= 48 {
           jodi c <= 63 {
-            jodi param_end >= 0 { malformed = 1; }
+            jodi param_end >= 0 {
+              malformed = 1;
+              malformed_at = j;
+            }
             jodi malformed == 0 { j = j + 1; }
           } nahole jodi c >= 64 {
             jodi c <= 126 { final = c; }
-            jodi c > 126 { malformed = 1; }
+            jodi c > 126 {
+              malformed = 1;
+              malformed_at = j;
+            }
           } nahole {
             malformed = 1;
+            malformed_at = j;
           }
         } nahole jodi c >= 32 {
           jodi c <= 47 {
@@ -2598,16 +2615,23 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
             j = j + 1;
           } nahole {
             malformed = 1;
+            malformed_at = j;
           }
         } nahole {
           malformed = 1;
+          malformed_at = j;
         }
       }
     }
     jodi final >= 0 { j = len; }
     jodi malformed != 0 { j = len; }
   }
-  jodi malformed != 0 { ferot rtwz_alt_intro(ev, 91); }
+  // a malformed byte ends the sequence before it:
+  // the CSI prefix is Unsupported and parsing resyncs
+  // at that byte
+  jodi malformed != 0 {
+    ferot rtwz_ev_unsupported(pst, ev, malformed_at);
+  }
   jodi final < 0 { ferot 0; }
   dhoro bodlano end: songkhya = j - 1;
   // j was forced to len above; recompute end from
@@ -2628,22 +2652,34 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   dhoro marker: songkhya = rte_b(pst, 2);
   // SGR mouse ESC[<b;x;yM/m
   jodi marker == 60 {
-    jodi inter_count != 0 { ferot rtwz_alt_intro(ev, 91); }
+    jodi inter_count != 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro bodlano release: songkhya = 0 - 1;
     jodi final == 77 { release = 0; }
     jodi final == 109 { release = 1; }
-    jodi release < 0 { ferot rtwz_alt_intro(ev, 91); }
+    jodi release < 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro mb: songkhya = rte_csi_param(pst, 3, pe, 0, 0);
     dhoro mx: songkhya = rte_csi_param(pst, 3, pe, 1, 0);
     dhoro my: songkhya = rte_csi_param(pst, 3, pe, 2, 0);
-    jodi mb < 0 { ferot rtwz_alt_intro(ev, 91); }
-    jodi mx < 0 { ferot rtwz_alt_intro(ev, 91); }
-    jodi my < 0 { ferot rtwz_alt_intro(ev, 91); }
+    jodi mb < 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
+    jodi mx < 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
+    jodi my < 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro mz: songkhya = rtwz_mouse(ev, mb, mx, my, release);
     ferot total;
   }
   jodi marker >= 60 {
-    jodi marker <= 63 { ferot rtwz_alt_intro(ev, 91); }
+    jodi marker <= 63 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
   }
   // tilde keys, paste, modifyOtherKeys
   jodi final == 126 {
@@ -2655,9 +2691,13 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
         suffix_mods =
           rte_or(RAT_KEYMOD_SHIFT, RAT_KEYMOD_CONTROL);
       }
-      jodi suffix_mods == 0 { ferot rtwz_alt_intro(ev, 91); }
+      jodi suffix_mods == 0 {
+        ferot rtwz_ev_unsupported(pst, ev, total);
+      }
     }
-    jodi inter_count > 1 { ferot rtwz_alt_intro(ev, 91); }
+    jodi inter_count > 1 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro p0: songkhya = rte_csi_param(pst, 2, pe, 0, 0);
     dhoro p1: songkhya = rte_csi_param(pst, 2, pe, 1, 0);
     dhoro p2: songkhya = rte_csi_param(pst, 2, pe, 2, 0);
@@ -2669,13 +2709,19 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
           ferot 0 - total;
         }
       }
-      ferot rtwz_alt_intro(ev, 91);
+      ferot rtwz_ev_unsupported(pst, ev, total);
     }
     jodi p0 == 27 {
       // modifyOtherKeys CSI 27;mod;c~
-      jodi p1 < 0 { ferot rtwz_alt_intro(ev, 91); }
-      jodi p2 < 0 { ferot rtwz_alt_intro(ev, 91); }
-      jodi p2 > 127 { ferot rtwz_alt_intro(ev, 91); }
+      jodi p1 < 0 {
+        ferot rtwz_ev_unsupported(pst, ev, total);
+      }
+      jodi p2 < 0 {
+        ferot rtwz_ev_unsupported(pst, ev, total);
+      }
+      jodi p2 > 127 {
+        ferot rtwz_ev_unsupported(pst, ev, total);
+      }
       dhoro mods27: songkhya =
         rte_or(rte_mods_of(p1), suffix_mods);
       dhoro kz: songkhya = rtwz_ascii_key(ev, p2, mods27);
@@ -2683,24 +2729,32 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
     }
     dhoro out: songkhya = rtw_buf(2);
     jodi rtwz_tilde_code(p0, out) == 0 {
-      ferot rtwz_alt_intro(ev, 91);
+      ferot rtwz_ev_unsupported(pst, ev, total);
     }
     dhoro bodlano mods_t: songkhya = suffix_mods;
     jodi p1 >= 0 {
       mods_t = rte_or(mods_t, rte_mods_of(p1));
     }
-    jodi p2 >= 0 { ferot rtwz_alt_intro(ev, 91); }
+    jodi p2 >= 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro kz2: songkhya = rte_ev_key(ev, rtw_w(out, 0),
       rtw_w(out, 1), mods_t);
     ferot total;
   }
-  jodi inter_count != 0 { ferot rtwz_alt_intro(ev, 91); }
+  jodi inter_count != 0 {
+    ferot rtwz_ev_unsupported(pst, ev, total);
+  }
   // CSI-u, ASCII codepoints only
   jodi final == 117 {
     dhoro cp: songkhya = rte_csi_param(pst, 2, pe, 0, 0);
     dhoro mp: songkhya = rte_csi_param(pst, 2, pe, 1, 0);
-    jodi cp < 0 { ferot rtwz_alt_intro(ev, 91); }
-    jodi cp > 127 { ferot rtwz_alt_intro(ev, 91); }
+    jodi cp < 0 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
+    jodi cp > 127 {
+      ferot rtwz_ev_unsupported(pst, ev, total);
+    }
     dhoro bodlano mods_u: songkhya = 0;
     jodi mp >= 0 { mods_u = rte_mods_of(mp); }
     dhoro kz3: songkhya = rtwz_ascii_key(ev, cp, mods_u);
@@ -2709,7 +2763,9 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   // rxvt CSI a..d shift-arrows, no parameters
   jodi final >= 97 {
     jodi final <= 100 {
-      jodi pe != 2 { ferot rtwz_alt_intro(ev, 91); }
+      jodi pe != 2 {
+        ferot rtwz_ev_unsupported(pst, ev, total);
+      }
       dhoro bodlano code_a: songkhya = RAT_KEY_UP;
       jodi final == 98 { code_a = RAT_KEY_DOWN; }
       jodi final == 99 { code_a = RAT_KEY_RIGHT; }
@@ -2734,9 +2790,13 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   jodi final == 82 { code = RAT_KEY_F; fnum = 3; }
   jodi final == 83 { code = RAT_KEY_F; fnum = 4; }
   jodi final == 90 { code = RAT_KEY_BACKTAB; }
-  jodi code < 0 { ferot rtwz_alt_intro(ev, 91); }
+  jodi code < 0 {
+    ferot rtwz_ev_unsupported(pst, ev, total);
+  }
   dhoro bodlano mods_c: songkhya = rtwz_csi_mods(pst, 2, pe);
-  jodi mods_c < 0 { ferot rtwz_alt_intro(ev, 91); }
+  jodi mods_c < 0 {
+    ferot rtwz_ev_unsupported(pst, ev, total);
+  }
   jodi final == 90 {
     mods_c = rte_or(mods_c, RAT_KEYMOD_SHIFT);
   }
@@ -2745,7 +2805,8 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
 }
 // SS3: arrows / Home / End (same codes as CSI; the
 // Application* distinction is not modelled), F1..F4,
-// rxvt a..d ctrl-arrows; anything else decomposes
+// rxvt a..d ctrl-arrows; anything else is Unsupported
+// consuming all three bytes
 kaj rtwz_try_ss3(pst: songkhya, ev: songkhya) -> songkhya {
   dhoro len: songkhya = rte_len(pst);
   jodi len < 3 { ferot 0; }
@@ -2771,7 +2832,9 @@ kaj rtwz_try_ss3(pst: songkhya, ev: songkhya) -> songkhya {
       jodi b2 == 100 { code = RAT_KEY_LEFT; }
     }
   }
-  jodi code < 0 { ferot rtwz_alt_intro(ev, 79); }
+  jodi code < 0 {
+    ferot rtwz_ev_unsupported(pst, ev, 3);
+  }
   dhoro z: songkhya = rte_ev_key(ev, code, fnum, mods);
   ferot 3;
 }
