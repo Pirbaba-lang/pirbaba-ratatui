@@ -390,9 +390,9 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = fill_len.set_flex(RAT_FLEX_LEGACY);
   z = fill_len.split(&area100);
   t = t + 1; p = p + eq_num("flex legacy fill0 len x0", fill_len.rect_at(0).x(), 0);
-  t = t + 1; p = p + eq_num("flex legacy fill0 len w0", fill_len.rect_at(0).width(), 80);
-  t = t + 1; p = p + eq_num("flex legacy fill0 len x1", fill_len.rect_at(1).x(), 80);
-  t = t + 1; p = p + eq_num("flex legacy fill0 len w1", fill_len.rect_at(1).width(), 20);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len w0", fill_len.rect_at(0).width(), 90);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len x1", fill_len.rect_at(1).x(), 90);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len w1", fill_len.rect_at(1).width(), 10);
   dhoro bodlano fill_fill_pct: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = fill_fill_pct.add_fill(0);
   z = fill_fill_pct.add_fill(0);

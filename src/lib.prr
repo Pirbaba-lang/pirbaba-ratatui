@@ -894,8 +894,13 @@ bastobayon Margin {
 // feasible set; objective differs only where equality
 // itself must be violated).
 //
-// Strengths (upstream strengths module, scaled 1e-6):
-// spacer equality / Min>= / Max<= 100, Length 10,
+// Strengths (upstream strengths module, scaled 1e-6,
+// with the REQUIRED-derived spacer tier kept above
+// the STRONG-derived Min/Max tier, as kasuari's
+// symbolic strength hierarchy orders them: a flat
+// 100 = 100 lets segments overlap to cheat Min>=):
+// spacer equality/min/fixed 1000, Min>= / Max<= 100,
+// Length 10,
 // Percentage 1, Ratio 0.1, Min== / Max== 0.01,
 // Fill/Min grow 0.001, grow/proportionality 0.0001,
 // spacer grow 0.00001, all-segment-equal 0.000001,
@@ -1085,17 +1090,20 @@ kaj rt_lp_negate_row(lp: songkhya, src: songkhya,
 // segment). A creation-order epsilon on the error
 // weight reproduces that vertex choice without
 // overturning genuine strength differences: the
-// per-rank step is 1.5e-7 relative, far below the
-// smallest strength ratio (10x) and below the
-// all-segment-equal term it must not defeat.
+// per-rank step is max(weight, 1) * 5e-9 absolute,
+// far below the smallest strength ratio (10x) and
+// below the all-segment-equal term it must not
+// defeat (that term decides Length shrink splits).
 kaj rt_lp_err_cost(lp: songkhya, var: songkhya,
     weight: doshomik64) -> doshomik64 {
   dhoro n: songkhya = rt_w(lp, 0);
   dhoro rank: songkhya = var - 2 * n;
   dhoro rank_f: doshomik64 = rupantor::<doshomik64>(1000 - rank);
-  dhoro eps: doshomik64 = rank_f * 0.00000015;
-  dhoro factor: doshomik64 = 1.0 + eps;
-  dhoro scaled: doshomik64 = weight * factor;
+  dhoro bodlano base: doshomik64 = weight;
+  jodi base < 1.0 { base = 1.0; }
+  dhoro step: doshomik64 = base * 0.000000005;
+  dhoro eps: doshomik64 = rank_f * step;
+  dhoro scaled: doshomik64 = weight + eps;
   ferot 0.0 - scaled;
 }
 kaj rt_lp_row_end(lp: songkhya) -> songkhya {
@@ -1174,7 +1182,7 @@ kaj rt_lp_spacer_pairs(lp: songkhya, lo: songkhya,
     jodi pair_all == 0 { b_hi = a + 1; }
     jotokkhon b <= b_hi {
       jodi b <= hi {
-        dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 100.0);
+        dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
         dhoro z1: songkhya = rt_lp_spacer_terms(lp, a, 1.0);
         dhoro z2: songkhya = rt_lp_spacer_terms(lp, b, 0.0 - 1.0);
         dhoro z3: songkhya = rt_lp_row_end(lp);
@@ -1193,7 +1201,7 @@ kaj rt_lp_spacer_min_grow(lp: songkhya, lo: songkhya,
   dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
   dhoro bodlano j: songkhya = lo;
   jotokkhon j <= hi {
-    dhoro z0: songkhya = rt_lp_row_begin(lp, 2, spacing_f, 100.0);
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 2, spacing_f, 1000.0);
     dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
     dhoro z2: songkhya = rt_lp_row_end(lp);
     dhoro z3: songkhya = rt_lp_row_begin(lp, 0, extent_f, 0.00001);
@@ -1209,7 +1217,7 @@ kaj rt_lp_middle_fixed(lp: songkhya) -> songkhya {
   dhoro spacing_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 3));
   dhoro bodlano j: songkhya = 1;
   jotokkhon j < n {
-    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, spacing_f, 100.0);
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, spacing_f, 1000.0);
     dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
     dhoro z2: songkhya = rt_lp_row_end(lp);
     j = j + 1;
@@ -1244,11 +1252,11 @@ kaj rt_lp_flex_constraints(lp: songkhya) -> songkhya {
     }
     dhoro a: songkhya = rt_lp_spacer_pairs(lp, 1, n - 1);
     // first middle spacer is double the first and last
-    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 100.0);
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
     dhoro z1: songkhya = rt_lp_spacer_terms(lp, 1, 1.0);
     dhoro z2: songkhya = rt_lp_spacer_terms(lp, 0, 0.0 - 2.0);
     dhoro z3: songkhya = rt_lp_row_end(lp);
-    dhoro z4: songkhya = rt_lp_row_begin(lp, 0, 0.0, 100.0);
+    dhoro z4: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
     dhoro z5: songkhya = rt_lp_spacer_terms(lp, 1, 1.0);
     dhoro z6: songkhya = rt_lp_spacer_terms(lp, n, 0.0 - 2.0);
     dhoro z7: songkhya = rt_lp_row_end(lp);
@@ -1277,7 +1285,7 @@ kaj rt_lp_flex_constraints(lp: songkhya) -> songkhya {
     dhoro a: songkhya = rt_lp_middle_fixed(lp);
     dhoro b: songkhya = rt_lp_spacer_grow(lp, 0);
     dhoro c: songkhya = rt_lp_spacer_grow(lp, n);
-    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 100.0);
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
     dhoro z1: songkhya = rt_lp_spacer_terms(lp, 0, 1.0);
     dhoro z2: songkhya = rt_lp_spacer_terms(lp, n, 0.0 - 1.0);
     dhoro z3: songkhya = rt_lp_row_end(lp);
