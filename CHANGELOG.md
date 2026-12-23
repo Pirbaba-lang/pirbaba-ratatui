@@ -55,6 +55,19 @@ pairs with), on released Pirbaba 0.13.1.
   surface unchanged; RT7 still blocks prebuilt).
   Not 1.0, no API freeze, no registry publish
   (RT7 blocks prebuilt).
+- Proven (CI 51290643049 on ac58fd4, Pirbaba
+  0.13.1): pirbaba-ratatui job green — run_tests
+  29/29, cases 2986/2986 (2751 + 235 termion);
+  differential exact except the known degenerate
+  layout record (scenes 89/89, byte scenes 20/20 in
+  both NO_COLOR modes, serde 103/103 + both
+  roundtrips 103/103, layout 1819/1820 on
+  f0-fam34 seq 137 alone, oracle vertex flip, see
+  docs/PARITY.md); pty harness PASS in both
+  crossterm and termion modes. Earlier reds:
+  51290074412 (RT14 drop-check, both jobs),
+  51290370567 (oracle E0046, scrolling-regions
+  feature unification).
 
 ## 0.12.0
 
