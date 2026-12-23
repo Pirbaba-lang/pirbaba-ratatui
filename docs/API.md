@@ -1,6 +1,6 @@
 # API reference
 
-pirbaba-ratatui 0.7.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.9.0, mirroring ratatui 0.30.2 core
 (including Flex layout) and the
 List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
@@ -92,8 +92,19 @@ reusing).
 - Border symbol positions: `RAT_SYM_TOP_LEFT`,
   `RAT_SYM_TOP_RIGHT`, `RAT_SYM_BOTTOM_LEFT`,
   `RAT_SYM_BOTTOM_RIGHT`, `RAT_SYM_HORIZONTAL`,
-  `RAT_SYM_VERTICAL` (plus any `RAT_SYM_BLOCK_*` subset
-  the library exposes)
+  `RAT_SYM_VERTICAL`, plus per-side
+  `RAT_SYM_VERTICAL_LEFT` (6), `RAT_SYM_VERTICAL_RIGHT`
+  (7), `RAT_SYM_HORIZONTAL_TOP` (8),
+  `RAT_SYM_HORIZONTAL_BOTTOM` (9)
+- Shade symbol levels: `RAT_SYM_SHADE_EMPTY` (0),
+  `RAT_SYM_SHADE_LIGHT` (1), `RAT_SYM_SHADE_MEDIUM`
+  (2), `RAT_SYM_SHADE_DARK` (3), `RAT_SYM_SHADE_FULL`
+  (4)
+- Block title positions: `RAT_TITLE_TOP` (0),
+  `RAT_TITLE_BOTTOM` (1); custom border set kind
+  `RAT_BORDER_TYPE_CUSTOM` (4, set only by
+  `border_set_glyph`; passing it to `border_type` is
+  rejected). Each with Banglish + Bangla spellings.
 
 ## Color
 
@@ -105,6 +116,14 @@ kind (0..16); RGB and indexed colors pack their payload.
 - `rat_color_indexed(i) -> songkhya`
 - `rat_color_kind(c)`, `rat_color_r(c)`, `rat_color_g(c)`,
   `rat_color_b(c)`, `rat_color_index(c)`
+- `rat_color_parse(&lekha) -> songkhya`: upstream
+  `Color::from_str`; named colors (case-insensitive,
+  spaces/`-`/`_` ignored, bright/grey/silver aliases),
+  `#RRGGBB`, indexed `0`..`255`; `-2` when upstream
+  would reject the string (distinct from unset `-1`).
+  `rat_color_parse_ok(&lekha) -> bul` is the boolean
+  form. `rgb(1,2,3)` and CSS names are rejected, as
+  upstream.
 
 Unset fg/bg in a Style or Cell is `-1`, distinct from
 `RAT_COLOR_RESET` (0).
@@ -169,6 +188,16 @@ adjacent-pair chains.
   modifiers are added, its subtracted modifiers removed
 - `has_fg() -> bul`, `has_bg() -> bul`, `fg_color()`,
   `bg_color()` (-1 when unset), `modifier()`
+- Stylize shorthands (copy-returning, original
+  unchanged): `rat_style_fg/bg/reset/add_modifier/
+  remove_modifier/bold/dim/italic/underlined/
+  slow_blink/rapid_blink/reversed/hidden/crossed_out
+  (&Style, ...) -> Style`, and the same set as
+  `rat_span_*`, `rat_line_*`, `rat_text_*`. Span also
+  has named-color shorthands `rat_span_red`,
+  `rat_span_on_blue`, ... (sixteen colors, fg and
+  `on_` bg). Line/Text shorthands set the line/text
+  style, not the inner spans.
 
 ## Text
 
@@ -189,6 +218,17 @@ adjacent-pair chains.
   ranges, 1 otherwise
 - `rat_str_width(&lekha) -> songkhya`: UTF-8 decoded
   cell width; an invalid byte counts 1 and advances 1
+- `rat_text_style(&Text) -> Style`,
+  `rat_text_set_style(&bodlano Text, &Style)` (stored
+  and readable; the Paragraph renderer does not yet
+  apply it to the whole area)
+- Masked: `rat_masked_value(value, mask,
+  &bodlano nijlekha) -> bul`, `rat_masked_width`,
+  `rat_masked_span(value, mask) -> Span`,
+  `rat_masked_text(value, mask) -> Text`. The mask is
+  the first codepoint of `mask` (`*` when empty);
+  the masked form repeats it once per codepoint of
+  `value`; the original value is not retained.
 
 ## Buffer and Cell
 
@@ -215,6 +255,27 @@ adjacent-pair chains.
   `set_symbol(&lekha)`, `fg()`, `bg()`, `modifier()`,
   `reset()`
 - `rat_border_symbol(border_type, position, &bodlano nijlekha) -> bul`
+  (per-side positions 6-9 read the preset side glyph)
+- `rat_buffer_with_lines(&Text) -> Buffer`: height =
+  line count, width = widest line, area at (0,0)
+- `rat_buffer_filled(&Rect, &Cell) -> Buffer`: every
+  cell a copy of the given cell
+- `rat_buffer_resize(&bodlano Buffer, &Rect) -> 1`:
+  upstream flat truncate/extend; a width change
+  reflows cells row-major, it is not a top-left crop
+- `rat_buffer_merge(&bodlano Buffer, &Buffer) -> 1`:
+  area becomes the union; other's cells (including
+  reset cells) overwrite
+- `rat_buffer_diff_len(prev, next)`,
+  `rat_buffer_diff_nth_x/y(prev, next, n)` (-1 out of
+  range), `rat_buffer_diff_nth_cell(prev, next, n)
+  -> Cell`: upstream-shaped diff updates (skip cells
+  never emitted, wide-glyph invalidation, unset ==
+  Reset). `diff_count` remains the symmetric
+  union-area count.
+- `rat_symbol_shade(level, &bodlano nijlekha) -> bul`:
+  shade glyph for level 0..4, appends nothing and
+  returns mittha out of range
 
 ## Widgets
 
@@ -222,17 +283,37 @@ Block:
 
 - `rat_block_new() -> Block`
 - Builder-style setters (mutate, return 1):
-  `borders(bits)`, `border_type(t)`, `title(&lekha)`,
-  `title_alignment(a)`, `padding(left, right, top, bottom)`,
+  `borders(bits)`, `border_type(t)`,
+  `title_alignment(a)` (default alignment),
+  `title_position(RAT_TITLE_TOP|RAT_TITLE_BOTTOM)`
+  (default position; unknown values return 0,
+  unchanged), `padding(left, right, top, bottom)`,
   `style(&Style)`, `border_style(&Style)`,
-  `title_style(&Style)`
+  `title_style(&Style)` (all titles)
+- `title(&lekha) -> count` appends a title at the
+  default position/alignment; `title_top` /
+  `title_bottom` pin the row; `title_aligned(&lekha, a)`
+  / `title_top_aligned` / `title_bottom_aligned` give
+  a title its own alignment (upstream aligned Line);
+  `title_styled(&lekha, &Style)` / `title_top_styled`
+  / `title_bottom_styled` give it its own style,
+  patched over `title_style`; `title_count()`
+- `border_set_glyph(position, &lekha)`: custom border
+  set one glyph per call (RAT_SYM_* corner/per-side
+  positions; RAT_SYM_HORIZONTAL/VERTICAL set both
+  sides); first call starts from the current preset;
+  `border_type(preset)` overwrites it,
+  `border_type(RAT_BORDER_TYPE_CUSTOM)` is rejected;
+  `get_border_type()`
 - `inner(&Rect) -> Rect`: area inside borders, title
-  row, and padding (a top title consumes the top row
-  even without a top border, as upstream)
+  rows, and padding (a title consumes its row even
+  without a border on that side, as upstream)
 - `render(&bodlano Buffer, &Rect)`: fills the area
   style, draws borders (corners only where both
-  adjacent borders are present), then the title on the
-  top row inside the side borders, truncated to fit
+  adjacent borders are present), then the titles on
+  their rows inside the side borders, truncated to
+  fit (left group, then center, then right, upstream
+  overlap order)
 
 Paragraph:
 
@@ -240,8 +321,12 @@ Paragraph:
   `rat_paragraph_from_text(&Text) -> Paragraph`
 - Setters: `wrap(trim: bul)` (word wrap on/off plus
   trim of leading whitespace on wrapped lines),
-  `alignment(a)`, `scroll(y)` (skips wrapped lines),
-  `style(&Style)`, `block(&Block)`
+  `alignment(a)`, `scroll(y)` vertical (skips wrapped
+  lines), `scroll_xy(y, x)` upstream `scroll((y, x))`,
+  `scroll_x(x)`, `get_scroll_y()`, `get_scroll_x()`
+  (x applies only without wrap and only to
+  left-aligned lines, as upstream; negatives clamp
+  to 0), `style(&Style)`, `block(&Block)`
 - `render(&bodlano Buffer, &Rect)`,
   `line_count(width) -> songkhya`
 - Without wrap, lines are clipped to the width and
@@ -300,6 +385,8 @@ mutates the state's offset/selection clamp in place.
   `push_text(&lekha) -> count`, `item_count()`,
   `block(&Block)`, `style(&Style)`,
   `highlight_style(&Style)`, `highlight_symbol(&lekha)`,
+  `highlight_symbol_line(&Line)` (styled symbol; the
+  plain setter clears it), `highlight_symbol_width()`,
   `repeat_highlight_symbol(bul)`,
   `highlight_spacing(kind)`, `direction(kind)`,
   `scroll_padding(n)`, `render(&bodlano Buffer, &Rect)`,
@@ -314,9 +401,8 @@ mutates the state's offset/selection clamp in place.
 - `rat_list_render(&List, &bodlano Buffer, &Rect)`,
   `rat_list_render_stateful(&List, &bodlano Buffer,
   &Rect, &ListState)`
-- The highlight symbol is plain text (upstream accepts
-  a styled Line); styles keep only the effective
-  modifier mask (sub_modifier is not retained).
+- Styles keep only the effective modifier mask
+  (sub_modifier is not retained).
 
 ## Table
 
@@ -340,6 +426,12 @@ type aliases, CL1).
   `add_width_ratio(num, den)`, `add_width_min(n)`,
   `add_width_max(n)`, `add_width_fill(n)` (each returns
   the width count; no widths = equal columns),
+  `widths_begin() -> 0` (bulk replace step: empties
+  the widths, refill with `add_width_*` /
+  `widths_push(kind, a, b) -> count`; unknown kind
+  returns 0, unchanged), `widths_count()`,
+  `width_kind_at(i)` / `width_a_at(i)` /
+  `width_b_at(i)` (-1 out of range),
   `column_spacing(n)` (default 1), `flex()`,
   `set_flex(mode)` (default `RAT_FLEX_START`, upstream
   Table default), `block(&Block)`,
@@ -372,26 +464,38 @@ type aliases, CL1).
 - `rat_tabs_new() -> Tabs`; methods
   `push_title(&lekha) -> count`,
   `push_line(&Line) -> count` (styled titles),
-  `title_count()`, `select(i)` (-1 = none, an extension;
+  `titles_begin()` / `titles_end()` (bulk replace:
+  begin empties, push refills, end applies the
+  upstream selection rule — empty -> none, clamp,
+  none -> first; forgetting `titles_end` leaves the
+  selection unclamped), `title_count()`, `width()`
+  (titles + dividers + paddings, no block; no
+  width_cjk), `select(i)` (-1 = none, an extension;
   upstream takes an index or None), `selected()`,
   `block(&Block)`, `style(&Style)`,
   `highlight_style(&Style)` (default reversed),
   `divider(&lekha)` (default the vertical line glyph),
-  `padding(left, right)`, `padding_left(&lekha)`,
-  `padding_right(&lekha)` (default one space each),
-  `render(&bodlano Buffer, &Rect)`
+  `divider_span(&Span)` (styled divider; the plain
+  setter clears the style), `padding(left, right)`,
+  `padding_left(&lekha)`, `padding_right(&lekha)`
+  (default one space each), `padding_line(&Line,
+  &Line)`, `padding_left_line(&Line)`,
+  `padding_right_line(&Line)` (styled padding, plain
+  setters clear it), `render(&bodlano Buffer, &Rect)`
 - `rat_tabs_render(&Tabs, &bodlano Buffer, &Rect)`
 - The first pushed title selects index 0 if nothing is
-  selected. Divider and padding are plain text
-  (upstream accepts styled Span/Line). Highlight covers
-  the title cells only, as upstream.
+  selected. Highlight covers the title cells only, as
+  upstream.
 
 ## Scrollbar
 
 - `rat_scrollbar_new(orientation) -> Scrollbar`
   (double-line symbol set for the orientation);
   methods `orientation(kind)` (resets symbols),
-  `symbols(set_kind)`, `thumb_symbol(&lekha)`,
+  `symbols(set_kind)`,
+  `orientation_and_symbol(kind, set_kind)` (validates
+  both first; removed parts stay removed),
+  `get_orientation()`, `thumb_symbol(&lekha)`,
   `track_symbol(&lekha)`, `begin_symbol(&lekha)`,
   `end_symbol(&lekha)`, `no_track()`, `no_begin()`,
   `no_end()`, `thumb_style(&Style)`,
@@ -534,6 +638,9 @@ whole symbol in one cell.
   `SparklineBar::style`), `push_absent() -> count`
   (upstream a `None` data item),
   `push_absent_styled(&Style) -> count`,
+  `data_begin()` / `push_bar(&SparklineBar) -> count`
+  (bulk replace; the bar is copied in) / `bar_at(i)
+  -> SparklineBar` (absent out of range),
   `clear_data() -> 0`, `data_count()`,
   `value_at(i)` (-1 absent or out of range),
   `is_absent(i) -> bul`, `max(v)`, `clear_max()`,
@@ -549,6 +656,12 @@ whole symbol in one cell.
   `block(&Block)`, `render(&bodlano Buffer, &Rect)`
 - `rat_sparkline_render(&Sparkline, &bodlano Buffer,
   &Rect)`; `Frame.render_sparkline(&Sparkline, &Rect)`
+- `SparklineBar`: `rat_sparkline_bar_new(v)`,
+  `rat_sparkline_bar_absent()`,
+  `rat_sparkline_bar_styled(v, &Style)`; methods
+  `style(&Style)`, `clear_style()`, `value()`,
+  `is_absent() -> bul`, `has_style() -> bul`,
+  `get_style() -> Style`
 - Aliases: `rat_sparkline_notun`,
   `রাট_স্পার্কলাইন_নতুন`, `rat_sparkline_anko`,
   `রাট_স্পার্কলাইন_লেখা_করো`
@@ -589,8 +702,12 @@ whole symbol in one cell.
 |---|---|---|---|
 | `rat_bar_new(value) -> Bar` | `rat_bar_notun` | `রাট_বার_নতুন` | `Bar::new` |
 | `rat_bar_with_label(label, value) -> Bar` | `rat_bar_label_soho` | `রাট_বার_লেবেল_সহ` | `Bar::with_label` |
+| `rat_bar_with_label_line(&Line, value) -> Bar` | `rat_bar_line_label_soho` | `রাট_বার_লাইন_লেবেল_সহ` | `Bar::with_label` |
 | `rat_bar_group_new() -> BarGroup` | `rat_bar_group_notun` | `রাট_বার_গ্রুপ_নতুন` | `BarGroup::default` |
+| `rat_bar_group_with_label(label) -> BarGroup` | `rat_bar_group_label_soho` | `রাট_বার_গ্রুপ_লেবেল_সহ` | `BarGroup::with_label` |
+| `rat_bar_group_with_label_line(&Line) -> BarGroup` | `rat_bar_group_line_label_soho` | `রাট_বার_গ্রুপ_লাইন_লেবেল_সহ` | `BarGroup::with_label` |
 | `rat_bar_chart_new() -> BarChart` | `rat_bar_chart_notun` | `রাট_বার_চার্ট_নতুন` | `BarChart::default` |
+| `rat_bar_chart_horizontal() -> BarChart` | `rat_bar_chart_anubhumik` | `রাট_বার_চার্ট_আনুভূমিক` | `BarChart::horizontal` |
 | `rat_bar_chart_render(chart, buf, area) -> songkhya` | `rat_bar_chart_anko` | `রাট_বার_চার্ট_লেখা_করো` | `Widget::render` |
 
 `rat_bar_chart_render` returns 0 when the area clipped
@@ -607,7 +724,8 @@ explicit max, all styles unset.
 | Method | Upstream | Notes |
 |---|---|---|
 | `value(v)` / `get_value()` | `Bar::value` | clamps to 0..10^12 |
-| `label(text)` | `Bar::label` | plain text; the style an upstream label `Line` would carry is `label_style` |
+| `label(text)` | `Bar::label` | plain text; clears any label Line |
+| `label_line(&Line)` / `label_width()` | `Bar::label` | styled label Line; `label_style` patches under it |
 | `text_value(text)` | `Bar::text_value` | shown instead of the formatted value; empty is a real value (suppresses the horizontal paint) |
 | `style(s)` | `Bar::style` | patched over the chart `bar_style` |
 | `value_style(s)` | `Bar::value_style` | patched over the chart `value_style` |
@@ -619,8 +737,10 @@ explicit max, all styles unset.
 |---|---|---|
 | `push_bar(&Bar) -> count` | `BarGroup::new/bars` | bar copied in |
 | `bar_count()` | — | |
-| `label(text)` | `BarGroup::label` | plain text |
-| `label_alignment(a)` | label `Line` alignment | unknown normalises to left (upstream default) |
+| `label(text)` | `BarGroup::label` | plain text; clears any label Line |
+| `label_line(&Line)` / `label_width()` | `BarGroup::label` | styled label Line; alignment syncs from the Line |
+| `bars_begin()` | `BarGroup::bars` | bulk replace step: empties, refill with `push_bar` |
+| `label_alignment(a)` | label `Line` alignment | unknown normalises to left (upstream default); later call overrides the Line alignment |
 | `style(s)` | label `Line` style | patched over the chart `label_style` for the group label |
 
 ### BarChart methods
@@ -638,7 +758,9 @@ explicit max, all styles unset.
 | `bar_gap(n)` / `group_gap(n)` | same | clamp 0..65535 |
 | `direction(kind)` | `BarChart::direction` | `RAT_DIR_*`; unknown normalises to vertical |
 | `max(v)` | `BarChart::max` | value that reaches full length; larger caps; without it the data maximum is used, floored at 1 either way, so `max(0)` acts as `max(1)`; clamps 0..10^12 |
-| `bar_set(kind)` | `BarChart::bar_set` | `RAT_BAR_SET_*`; unknown returns 0, chart unchanged |
+| `bar_set(kind)` | `BarChart::bar_set` | preset sets rewrite all nine glyphs; `RAT_BAR_SET_CUSTOM`/unknown returns 0, chart unchanged |
+| `bar_set_custom_glyph(level, glyph)` / `get_bar_set()` | `BarChart::bar_set` | custom set one glyph per call, starting from the current preset |
+| `groups_begin()` | `BarChart::data` | bulk replace step: empties, refill with `push_group` |
 | `render(buf, area)` | `Widget::render` | same as `rat_bar_chart_render` |
 
 ### Render semantics
@@ -680,12 +802,11 @@ explicit max, all styles unset.
 
 ### Not modelled
 
-Custom `bar::Set` glyph strings (only the two named
-sets), span-level label styling (one style per label),
-`BarChart::new/vertical/horizontal/grouped` bulk
-constructors and `data(&[(&str, u64)])` (build groups
-and `push_group`), clearing an explicit max back to
-auto, `Styled`/`Stylize` sugar.
+`BarChart::new/vertical/grouped` bulk constructors
+and `data(&[(&str, u64)])` (build groups and
+`push_group`; `groups_begin`/`bars_begin` are the
+bulk replace steps), clearing an explicit max back
+to auto.
 
 ## Canvas
 
@@ -868,6 +989,7 @@ block in `src/lib.prr`). Dataset markers are the
 | `rat_axis_new() -> Axis` | `rat_axis_notun` | `রাট_অক্ষ_নতুন` | `Axis::default` |
 | `rat_dataset_new() -> Dataset` | `rat_dataset_notun` | `রাট_ডেটাসেট_নতুন` | `Dataset::default` |
 | `rat_chart_new() -> Chart` | `rat_chart_notun` | `রাট_চার্ট_নতুন` | `Chart::new(vec![])` |
+| `rat_chart_default() -> Chart` | `rat_chart_sadharon` | `রাট_চার্ট_সাধারণ` | `Chart::default` |
 | `rat_chart_render(chart, buf, area) -> songkhya` | `rat_chart_anko` | `রাট_চার্ট_লেখা_করো` | `Widget::render` |
 
 `rat_chart_render` returns 0 when the area clipped
@@ -877,7 +999,10 @@ area)` is the frame fragment. Defaults are upstream
 `Chart::new`: no block, default axes (bounds `[0, 0]`,
 no labels or titles), blank style, legend at
 top-right, hidden-legend constraints `Ratio(1, 4)` for
-both width and height.
+both width and height. `rat_chart_default` is
+upstream `Chart::default`: no legend, hidden-legend
+constraints `Percentage(100)` for both (datasets can
+still be pushed, where upstream cannot).
 
 ### Axis methods
 
@@ -914,6 +1039,7 @@ both width and height.
 | `style(s)` | `Chart::style` | whole clipped area before the block; its bg is the canvas background |
 | `legend_position(kind)` | `Chart::legend_position` | `RAT_LEGEND_*`; `RAT_LEGEND_NONE` hides; unknown returns 0, unchanged |
 | `hidden_legend_constraints(w_kind, w_a, w_b, h_kind, h_a, h_b)` | same | two `RAT_CON_*` constraints (width, height); unknown kind returns 0, unchanged |
+| `get_legend_position()`, `hidden_legend_width_kind/a/b()`, `hidden_legend_height_kind/a/b()` | — | extension getters |
 | `render(buf, area)` | `Widget::render` | same as `rat_chart_render` |
 
 `hidden_legend_constraints` encodes each upstream

@@ -1189,6 +1189,341 @@ kaj scene_calendar_feb_2015() -> songkhya {
   ferot print_scene("calendar-feb-2015", &buf);
 }
 
+kaj scene_buffer_filled_merge() -> songkhya {
+  dhoro bodlano hash: Cell = rat_cell_new();
+  dhoro c1: songkhya = hash.set_symbol("#");
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 6, 3);
+  dhoro bodlano buf: Buffer = rat_buffer_filled(&area, &hash);
+  dhoro bodlano inner_area: Rect = rat_rect_new(2, 1, 2, 1);
+  dhoro bodlano inner: Buffer = rat_buffer_new(&inner_area);
+  dhoro bodlano style: Style = rat_style_new();
+  dhoro nx: songkhya = inner.set_string(2, 1, "OK", &style);
+  dhoro m: songkhya = rat_buffer_merge(&bodlano buf, &inner);
+  ferot print_scene("buffer-filled-merge", &buf);
+}
+kaj scene_buffer_resize_flat() -> songkhya {
+  dhoro bodlano text: Text = rat_text_from("abcd\nefgh");
+  dhoro bodlano buf: Buffer = rat_buffer_with_lines(&text);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 3, 3);
+  dhoro r: songkhya = rat_buffer_resize(&bodlano buf, &area);
+  ferot print_scene("buffer-resize-flat", &buf);
+}
+kaj scene_buffer_merge_offset() -> songkhya {
+  dhoro bodlano one_cell: Cell = rat_cell_new();
+  dhoro c1: songkhya = one_cell.set_symbol("1");
+  dhoro bodlano two_cell: Cell = rat_cell_new();
+  dhoro c2: songkhya = two_cell.set_symbol("2");
+  dhoro bodlano area_a: Rect = rat_rect_new(0, 0, 2, 2);
+  dhoro bodlano area_b: Rect = rat_rect_new(2, 2, 2, 2);
+  dhoro bodlano buf: Buffer = rat_buffer_filled(&area_a, &one_cell);
+  dhoro bodlano other: Buffer = rat_buffer_filled(&area_b, &two_cell);
+  dhoro m: songkhya = rat_buffer_merge(&bodlano buf, &other);
+  ferot print_scene("buffer-merge-offset", &buf);
+}
+kaj scene_masked_shade() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(14, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 14, 4);
+  dhoro bodlano masked: Span = rat_masked_span("hunter2", "•");
+  dhoro bodlano masked_line: Line = rat_line_new();
+  dhoro p1: songkhya = masked_line.push_span(&masked);
+  dhoro bodlano shade_out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano shade_out);
+  dhoro bodlano level: songkhya = 0;
+  jotokkhon level <= 4 {
+    dhoro ok: bul = rat_symbol_shade(level, &bodlano shade_out);
+    level = level + 1;
+  }
+  dhoro bodlano shade_span: Span = rat_span_new(nijlekha_lekha(&shade_out));
+  dhoro bodlano shade_line: Line = rat_line_new();
+  dhoro p2: songkhya = shade_line.push_span(&shade_span);
+  dhoro bodlano text: Text = rat_text_new();
+  dhoro p3: songkhya = text.push_line(&masked_line);
+  dhoro p4: songkhya = text.push_line(&shade_line);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("PIN");
+  dhoro bodlano para: Paragraph = rat_paragraph_from_text(&text);
+  dhoro b3: songkhya = para.block(&block);
+  dhoro r: songkhya = para.render(&bodlano buf, &area);
+  ferot print_scene("masked-shade", &buf);
+}
+
+kaj scene_block_bottom_title() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 5);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Top");
+  dhoro b3: songkhya = block.title_bottom("Bottom");
+  dhoro b4: songkhya = block.title_bottom_aligned("End", RAT_ALIGN_RIGHT);
+  dhoro r: songkhya = block.render(&bodlano buf, &area);
+  ferot print_scene("block-bottom-title", &buf);
+}
+kaj scene_block_multi_titles() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(30, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 30, 5);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Left");
+  dhoro b3: songkhya = block.title_aligned("Center", RAT_ALIGN_CENTER);
+  dhoro b4: songkhya = block.title_aligned("Right", RAT_ALIGN_RIGHT);
+  dhoro b5: songkhya = block.title("Again");
+  dhoro b6: songkhya = block.title_bottom("BotL");
+  dhoro b7: songkhya = block.title_bottom_aligned("BotC", RAT_ALIGN_CENTER);
+  dhoro r: songkhya = block.render(&bodlano buf, &area);
+  ferot print_scene("block-multi-titles", &buf);
+}
+kaj scene_block_titles_truncated() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title_aligned("ABCDEFGH", RAT_ALIGN_CENTER);
+  dhoro b3: songkhya = block.title_aligned("IJKLMNOP", RAT_ALIGN_CENTER);
+  dhoro b4: songkhya = block.title_aligned("XY", RAT_ALIGN_RIGHT);
+  dhoro b5: songkhya = block.title_aligned("ZW", RAT_ALIGN_RIGHT);
+  dhoro b6: songkhya = block.title_bottom("LongBottomTitle");
+  dhoro b7: songkhya = block.title_bottom("Second");
+  dhoro r: songkhya = block.render(&bodlano buf, &area);
+  ferot print_scene("block-titles-truncated", &buf);
+}
+kaj scene_block_custom_border() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.border_set_glyph(RAT_SYM_TOP_LEFT, "#");
+  dhoro b3: songkhya = block.border_set_glyph(RAT_SYM_TOP_RIGHT, "#");
+  dhoro b4: songkhya = block.border_set_glyph(RAT_SYM_BOTTOM_LEFT, "#");
+  dhoro b5: songkhya = block.border_set_glyph(RAT_SYM_BOTTOM_RIGHT, "#");
+  dhoro b6: songkhya = block.border_set_glyph(RAT_SYM_VERTICAL_LEFT, "<");
+  dhoro b7: songkhya = block.border_set_glyph(RAT_SYM_VERTICAL_RIGHT, ">");
+  dhoro b8: songkhya = block.border_set_glyph(RAT_SYM_HORIZONTAL_TOP, "=");
+  dhoro b9: songkhya = block.border_set_glyph(RAT_SYM_HORIZONTAL_BOTTOM, "=");
+  dhoro ba: songkhya = block.title("Hi");
+  dhoro r: songkhya = block.render(&bodlano buf, &area);
+  ferot print_scene("block-custom-border", &buf);
+}
+kaj scene_paragraph_hscroll() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("alpha beta gamma delta\nsecond line here ok\nshort");
+  dhoro s: songkhya = para.scroll_xy(0, 6);
+  dhoro r: songkhya = para.render(&bodlano buf, &area);
+  ferot print_scene("paragraph-hscroll", &buf);
+}
+kaj scene_paragraph_hscroll_wrap() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("alpha beta gamma delta epsilon");
+  dhoro w: songkhya = para.wrap(sotto);
+  dhoro s: songkhya = para.scroll_xy(0, 6);
+  dhoro r: songkhya = para.render(&bodlano buf, &area);
+  ferot print_scene("paragraph-hscroll-wrap", &buf);
+}
+
+kaj scene_tabs_styled_divider() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(28, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 28, 3);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Tabs");
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro c1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  dhoro c2: songkhya = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano tabs: Tabs = rat_tabs_new();
+  dhoro t0: songkhya = tabs.titles_begin();
+  dhoro p1: songkhya = tabs.push_title("One");
+  dhoro p2: songkhya = tabs.push_title("Two");
+  dhoro p3: songkhya = tabs.push_title("Three");
+  dhoro t1: songkhya = tabs.titles_end();
+  dhoro s1: songkhya = tabs.select(1);
+  dhoro bodlano div_span: Span = rat_span_styled("--", &red);
+  dhoro d1: songkhya = tabs.divider_span(&div_span);
+  dhoro bodlano left_line: Line = rat_line_new();
+  dhoro bodlano left_span: Span = rat_span_styled("<", &red);
+  dhoro l1: songkhya = left_line.push_span(&left_span);
+  dhoro bodlano right_line: Line = rat_line_new();
+  dhoro bodlano right_span: Span = rat_span_styled(">", &green);
+  dhoro l2: songkhya = right_line.push_span(&right_span);
+  dhoro d2: songkhya = tabs.padding_line(&left_line, &right_line);
+  dhoro b3: songkhya = tabs.block(&block);
+  dhoro r: songkhya = tabs.render(&bodlano buf, &area);
+  ferot print_scene("tabs-styled-divider", &buf);
+}
+kaj scene_list_styled_highlight() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Fruit");
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro c1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  dhoro c2: songkhya = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano hl_line: Line = rat_line_new();
+  dhoro bodlano hl_a: Span = rat_span_styled(">", &red);
+  dhoro bodlano hl_b: Span = rat_span_styled(">", &green);
+  dhoro bodlano hl_c: Span = rat_span_new(" ");
+  dhoro l1: songkhya = hl_line.push_span(&hl_a);
+  dhoro l2: songkhya = hl_line.push_span(&hl_b);
+  dhoro l3: songkhya = hl_line.push_span(&hl_c);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro p1: songkhya = list.push_text("Apple");
+  dhoro p2: songkhya = list.push_text("Banana");
+  dhoro p3: songkhya = list.push_text("Cherry");
+  dhoro p4: songkhya = list.push_text("Date");
+  dhoro s1: songkhya = list.highlight_symbol_line(&hl_line);
+  dhoro bodlano hl: Style = rat_style_new();
+  dhoro c3: songkhya = hl.fg(rat_color_named(RAT_COLOR_YELLOW));
+  dhoro c4: songkhya = hl.add_modifier(RAT_MOD_BOLD);
+  dhoro s2: songkhya = list.highlight_style(&hl);
+  dhoro b3: songkhya = list.block(&block);
+  dhoro bodlano state: ListState = rat_list_state_new();
+  dhoro s3: songkhya = state.select(1);
+  dhoro r: songkhya = list.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("list-styled-highlight", &buf);
+}
+kaj scene_barchart_styled_labels() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(26, 9);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 26, 9);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro c1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  dhoro c2: songkhya = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano jan_line: Line = rat_line_new();
+  dhoro bodlano jan_a: Span = rat_span_styled("Ja", &red);
+  dhoro bodlano jan_b: Span = rat_span_styled("n", &green);
+  dhoro l1: songkhya = jan_line.push_span(&jan_a);
+  dhoro l2: songkhya = jan_line.push_span(&jan_b);
+  dhoro bodlano feb_line: Line = rat_line_new();
+  dhoro bodlano feb_a: Span = rat_span_styled("Fe", &green);
+  dhoro bodlano feb_b: Span = rat_span_styled("b", &red);
+  dhoro l3: songkhya = feb_line.push_span(&feb_a);
+  dhoro l4: songkhya = feb_line.push_span(&feb_b);
+  dhoro bodlano bar1: Bar = rat_bar_with_label_line(&jan_line, 10);
+  dhoro bodlano bar2: Bar = rat_bar_with_label_line(&feb_line, 20);
+  dhoro bodlano bar3: Bar = rat_bar_with_label("Mar", 15);
+  dhoro bodlano grp_line: Line = rat_line_new();
+  dhoro bodlano grp_span: Span = rat_span_styled("2026", &red);
+  dhoro l5: songkhya = grp_line.push_span(&grp_span);
+  dhoro l6: songkhya = grp_line.set_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano grp: BarGroup = rat_bar_group_with_label_line(&grp_line);
+  dhoro g1: songkhya = grp.push_bar(&bar1);
+  dhoro g2: songkhya = grp.push_bar(&bar2);
+  dhoro g3: songkhya = grp.push_bar(&bar3);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro w1: songkhya = chart.bar_width(3);
+  dhoro w2: songkhya = chart.bar_gap(1);
+  dhoro g4: songkhya = chart.push_group(&grp);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-styled-labels", &buf);
+}
+kaj scene_barchart_custom_barset() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 4);
+  dhoro bodlano grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano v: songkhya = 0;
+  jotokkhon v <= 8 {
+    dhoro bodlano bar: Bar = rat_bar_new(v);
+    dhoro t1: songkhya = bar.text_value("");
+    dhoro g1: songkhya = grp.push_bar(&bar);
+    v = v + 1;
+  }
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro w1: songkhya = chart.bar_width(1);
+  dhoro w2: songkhya = chart.bar_gap(1);
+  dhoro w3: songkhya = chart.max(8);
+  dhoro s0: songkhya = chart.bar_set_custom_glyph(0, ".");
+  dhoro s1: songkhya = chart.bar_set_custom_glyph(1, "1");
+  dhoro s2: songkhya = chart.bar_set_custom_glyph(2, "2");
+  dhoro s3: songkhya = chart.bar_set_custom_glyph(3, "3");
+  dhoro s4: songkhya = chart.bar_set_custom_glyph(4, "4");
+  dhoro s5: songkhya = chart.bar_set_custom_glyph(5, "5");
+  dhoro s6: songkhya = chart.bar_set_custom_glyph(6, "6");
+  dhoro s7: songkhya = chart.bar_set_custom_glyph(7, "7");
+  dhoro s8: songkhya = chart.bar_set_custom_glyph(8, "@");
+  dhoro g9: songkhya = chart.push_group(&grp);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-custom-barset", &buf);
+}
+kaj scene_table_widths_bulk() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(28, 7);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 28, 7);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Widths");
+  dhoro bodlano header: Row = rat_row_new();
+  dhoro h1: songkhya = header.push_text("Name");
+  dhoro h2: songkhya = header.push_text("Kind");
+  dhoro h3: songkhya = header.push_text("Note");
+  dhoro bodlano row1: Row = rat_row_new();
+  dhoro a1: songkhya = row1.push_text("alpha");
+  dhoro a2: songkhya = row1.push_text("one");
+  dhoro a3: songkhya = row1.push_text("first");
+  dhoro bodlano row2: Row = rat_row_new();
+  dhoro a4: songkhya = row2.push_text("beta");
+  dhoro a5: songkhya = row2.push_text("two");
+  dhoro a6: songkhya = row2.push_text("second");
+  dhoro bodlano row3: Row = rat_row_new();
+  dhoro a7: songkhya = row3.push_text("gamma");
+  dhoro a8: songkhya = row3.push_text("three");
+  dhoro a9: songkhya = row3.push_text("third");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro w0: songkhya = table.add_width_fill(1);
+  dhoro w1: songkhya = table.widths_begin();
+  dhoro w2: songkhya = table.widths_push(RAT_CON_LENGTH, 6, 0);
+  dhoro w3: songkhya = table.widths_push(RAT_CON_RATIO, 1, 2);
+  dhoro w4: songkhya = table.widths_push(RAT_CON_FILL, 1, 0);
+  dhoro t1: songkhya = table.header(&header);
+  dhoro t2: songkhya = table.push_row(&row1);
+  dhoro t3: songkhya = table.push_row(&row2);
+  dhoro t4: songkhya = table.push_row(&row3);
+  dhoro t5: songkhya = table.highlight_symbol(">> ");
+  dhoro b3: songkhya = table.block(&block);
+  dhoro bodlano state: TableState = rat_table_state_new();
+  dhoro t6: songkhya = state.select(1);
+  dhoro r: songkhya = table.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("table-widths-bulk", &buf);
+}
+kaj scene_sparkline_bars() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 4);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Bars");
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro c1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro d0: songkhya = spark.data_begin();
+  dhoro bodlano sb0: SparklineBar = rat_sparkline_bar_new(0);
+  dhoro bodlano sb1: SparklineBar = rat_sparkline_bar_new(2);
+  dhoro bodlano sb2: SparklineBar = rat_sparkline_bar_absent();
+  dhoro bodlano sb3: SparklineBar = rat_sparkline_bar_styled(9, &red);
+  dhoro bodlano sb4: SparklineBar = rat_sparkline_bar_new(14);
+  dhoro bodlano sb5: SparklineBar = rat_sparkline_bar_new(20);
+  dhoro bodlano sb6: SparklineBar = rat_sparkline_bar_absent();
+  dhoro bodlano sb7: SparklineBar = rat_sparkline_bar_new(6);
+  dhoro bodlano sb8: SparklineBar = rat_sparkline_bar_new(11);
+  dhoro bodlano sb9: SparklineBar = rat_sparkline_bar_styled(4, &red);
+  dhoro p0: songkhya = spark.push_bar(&sb0);
+  dhoro p1: songkhya = spark.push_bar(&sb1);
+  dhoro p2: songkhya = spark.push_bar(&sb2);
+  dhoro p3: songkhya = spark.push_bar(&sb3);
+  dhoro p4: songkhya = spark.push_bar(&sb4);
+  dhoro p5: songkhya = spark.push_bar(&sb5);
+  dhoro p6: songkhya = spark.push_bar(&sb6);
+  dhoro p7: songkhya = spark.push_bar(&sb7);
+  dhoro p8: songkhya = spark.push_bar(&sb8);
+  dhoro p9: songkhya = spark.push_bar(&sb9);
+  dhoro m1: songkhya = spark.max(20);
+  dhoro m2: songkhya = spark.absent_value_symbol("*");
+  dhoro b3: songkhya = spark.block(&block);
+  dhoro r: songkhya = spark.render(&bodlano buf, &area);
+  ferot print_scene("sparkline-bars", &buf);
+}
+
 kaj mul() -> songkhya {
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
@@ -1251,6 +1586,22 @@ kaj mul() -> songkhya {
   dhoro r59: songkhya = scene_calendar_dec_2026();
   dhoro r60: songkhya = scene_calendar_feb_2024();
   dhoro r61: songkhya = scene_calendar_feb_2015();
+  dhoro rs1: songkhya = scene_buffer_filled_merge();
+  dhoro rs2: songkhya = scene_buffer_resize_flat();
+  dhoro rs3: songkhya = scene_buffer_merge_offset();
+  dhoro rs4: songkhya = scene_masked_shade();
+  dhoro rs5: songkhya = scene_block_bottom_title();
+  dhoro rs6: songkhya = scene_block_multi_titles();
+  dhoro rs7: songkhya = scene_block_titles_truncated();
+  dhoro rs8: songkhya = scene_block_custom_border();
+  dhoro rs9: songkhya = scene_paragraph_hscroll();
+  dhoro rs10: songkhya = scene_paragraph_hscroll_wrap();
+  dhoro rs11: songkhya = scene_tabs_styled_divider();
+  dhoro rs12: songkhya = scene_list_styled_highlight();
+  dhoro rs13: songkhya = scene_barchart_styled_labels();
+  dhoro rs14: songkhya = scene_barchart_custom_barset();
+  dhoro rs15: songkhya = scene_table_widths_bulk();
+  dhoro rs16: songkhya = scene_sparkline_bars();
   dhoro r62: songkhya = bytes_plain();
   dhoro r63: songkhya = bytes_fg();
   dhoro r64: songkhya = bytes_mods();

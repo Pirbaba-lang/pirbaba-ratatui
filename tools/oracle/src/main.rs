@@ -12,12 +12,12 @@
 //! `symbol()` returns " "), so this mirrors the width
 //! skipping in upstream's own buffer view instead.
 
-use ratatui::buffer::{Buffer, CellWidth};
+use ratatui::buffer::{Buffer, Cell as BufferCell, CellWidth};
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::{Terminal, TerminalOptions, Viewport};
 use ratatui::layout::{Alignment, Constraint, Direction, Flex, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
-use ratatui::text::{Line, Span};
+use ratatui::text::{Line, Masked, Span, Text};
 use ratatui::symbols;
 use ratatui::widgets::canvas::{
     Canvas, Circle, FilledLine, Line as CanvasLine, Map, MapResolution, Points, Rectangle,
@@ -27,7 +27,7 @@ use ratatui::widgets::{
     Axis, Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Chart, Clear, Dataset, Fill,
     Gauge, GraphType, LegendPosition, LineGauge, List, ListDirection, ListState, MascotEyeColor,
     Padding, Paragraph, RatatuiLogo, RatatuiMascot, RenderDirection, Row, Scrollbar,
-    ScrollbarOrientation, ScrollbarState, Sparkline, StatefulWidget, Table, TableState, Tabs,
+    ScrollbarOrientation, ScrollbarState, Sparkline, SparklineBar, StatefulWidget, Table, TableState, Tabs,
     Widget, Wrap,
 };
 use time::{Date, Month};
@@ -942,6 +942,275 @@ fn scene_calendar_feb_2015() {
     print_scene("calendar-feb-2015", &buf);
 }
 
+fn scene_buffer_filled_merge() {
+    let area = Rect::new(0, 0, 6, 3);
+    let mut buf = Buffer::filled(area, BufferCell::new("#"));
+    let mut inner = Buffer::empty(Rect::new(2, 1, 2, 1));
+    inner.set_string(2, 1, "OK", Style::new());
+    buf.merge(&inner);
+    print_scene("buffer-filled-merge", &buf);
+}
+
+fn scene_buffer_resize_flat() {
+    let mut buf = Buffer::with_lines(["abcd", "efgh"]);
+    buf.resize(Rect::new(0, 0, 3, 3));
+    print_scene("buffer-resize-flat", &buf);
+}
+
+fn scene_buffer_merge_offset() {
+    let mut buf = Buffer::filled(Rect::new(0, 0, 2, 2), BufferCell::new("1"));
+    let other = Buffer::filled(Rect::new(2, 2, 2, 2), BufferCell::new("2"));
+    buf.merge(&other);
+    print_scene("buffer-merge-offset", &buf);
+}
+
+fn scene_masked_shade() {
+    let area = Rect::new(0, 0, 14, 4);
+    let mut buf = Buffer::empty(area);
+    let masked = Masked::new("hunter2", '•');
+    let shade = format!(
+        "{}{}{}{}{}",
+        symbols::shade::EMPTY,
+        symbols::shade::LIGHT,
+        symbols::shade::MEDIUM,
+        symbols::shade::DARK,
+        symbols::shade::FULL
+    );
+    let text = Text::from(vec![
+        Line::raw(masked.value()),
+        Line::raw(shade),
+    ]);
+    Paragraph::new(text)
+        .block(Block::bordered().title("PIN"))
+        .render(area, &mut buf);
+    print_scene("masked-shade", &buf);
+}
+
+fn scene_block_bottom_title() {
+    let area = Rect::new(0, 0, 20, 5);
+    let mut buf = Buffer::empty(area);
+    Block::bordered()
+        .title("Top")
+        .title_bottom("Bottom")
+        .title_bottom(Line::from("End").right_aligned())
+        .render(area, &mut buf);
+    print_scene("block-bottom-title", &buf);
+}
+
+fn scene_block_multi_titles() {
+    let area = Rect::new(0, 0, 30, 5);
+    let mut buf = Buffer::empty(area);
+    Block::bordered()
+        .title("Left")
+        .title(Line::from("Center").centered())
+        .title(Line::from("Right").right_aligned())
+        .title("Again")
+        .title_bottom("BotL")
+        .title_bottom(Line::from("BotC").centered())
+        .render(area, &mut buf);
+    print_scene("block-multi-titles", &buf);
+}
+
+fn scene_block_titles_truncated() {
+    let area = Rect::new(0, 0, 16, 4);
+    let mut buf = Buffer::empty(area);
+    Block::bordered()
+        .title(Line::from("ABCDEFGH").centered())
+        .title(Line::from("IJKLMNOP").centered())
+        .title(Line::from("XY").right_aligned())
+        .title(Line::from("ZW").right_aligned())
+        .title_bottom("LongBottomTitle")
+        .title_bottom("Second")
+        .render(area, &mut buf);
+    print_scene("block-titles-truncated", &buf);
+}
+
+fn scene_block_custom_border() {
+    let area = Rect::new(0, 0, 16, 4);
+    let mut buf = Buffer::empty(area);
+    Block::bordered()
+        .border_set(symbols::border::Set {
+            top_left: "#",
+            top_right: "#",
+            bottom_left: "#",
+            bottom_right: "#",
+            vertical_left: "<",
+            vertical_right: ">",
+            horizontal_top: "=",
+            horizontal_bottom: "=",
+        })
+        .title("Hi")
+        .render(area, &mut buf);
+    print_scene("block-custom-border", &buf);
+}
+
+fn scene_paragraph_hscroll() {
+    let area = Rect::new(0, 0, 16, 4);
+    let mut buf = Buffer::empty(area);
+    Paragraph::new("alpha beta gamma delta\nsecond line here ok\nshort")
+        .scroll((0, 6))
+        .render(area, &mut buf);
+    print_scene("paragraph-hscroll", &buf);
+}
+
+fn scene_paragraph_hscroll_wrap() {
+    let area = Rect::new(0, 0, 16, 4);
+    let mut buf = Buffer::empty(area);
+    Paragraph::new("alpha beta gamma delta epsilon")
+        .wrap(Wrap { trim: true })
+        .scroll((0, 6))
+        .render(area, &mut buf);
+    print_scene("paragraph-hscroll-wrap", &buf);
+}
+
+fn scene_tabs_styled_divider() {
+    let area = Rect::new(0, 0, 28, 3);
+    let mut buf = Buffer::empty(area);
+    Tabs::new(["One", "Two", "Three"])
+        .block(Block::bordered().title("Tabs"))
+        .select(1)
+        .divider(Span::styled("--", Style::new().fg(Color::Red)))
+        .padding(
+            Line::from(vec![Span::styled("<", Style::new().fg(Color::Red))]),
+            Line::from(vec![Span::styled(">", Style::new().fg(Color::Green))]),
+        )
+        .render(area, &mut buf);
+    print_scene("tabs-styled-divider", &buf);
+}
+
+fn scene_list_styled_highlight() {
+    let area = Rect::new(0, 0, 20, 6);
+    let mut buf = Buffer::empty(area);
+    let list = List::new(["Apple", "Banana", "Cherry", "Date"])
+        .block(Block::bordered().title("Fruit"))
+        .highlight_symbol(Line::from(vec![
+            Span::styled(">", Style::new().fg(Color::Red)),
+            Span::styled(">", Style::new().fg(Color::Green)),
+            Span::raw(" "),
+        ]))
+        .highlight_style(Style::new().fg(Color::Yellow).add_modifier(Modifier::BOLD));
+    let mut state = ListState::default().with_selected(Some(1));
+    StatefulWidget::render(list, area, &mut buf, &mut state);
+    print_scene("list-styled-highlight", &buf);
+}
+
+fn scene_barchart_styled_labels() {
+    let area = Rect::new(0, 0, 26, 9);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .bar_width(3)
+        .bar_gap(1)
+        .data(
+            BarGroup::new([
+                Bar::with_label(
+                    Line::from(vec![
+                        Span::styled("Ja", Style::new().fg(Color::Red)),
+                        Span::styled("n", Style::new().fg(Color::Green)),
+                    ]),
+                    10,
+                ),
+                Bar::with_label(
+                    Line::from(vec![
+                        Span::styled("Fe", Style::new().fg(Color::Green)),
+                        Span::styled("b", Style::new().fg(Color::Red)),
+                    ]),
+                    20,
+                ),
+                Bar::with_label("Mar", 15),
+            ])
+            .label(
+                Line::from(vec![Span::styled(
+                    "2026",
+                    Style::new().fg(Color::Red),
+                )])
+                .alignment(Alignment::Center),
+            ),
+        );
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-styled-labels", &buf);
+}
+
+fn scene_barchart_custom_barset() {
+    let area = Rect::new(0, 0, 20, 4);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .bar_width(1)
+        .bar_gap(1)
+        .max(8)
+        .bar_set(symbols::bar::Set {
+            empty: ".",
+            one_eighth: "1",
+            one_quarter: "2",
+            three_eighths: "3",
+            half: "4",
+            five_eighths: "5",
+            three_quarters: "6",
+            seven_eighths: "7",
+            full: "@",
+        })
+        .data(BarGroup::new([
+            Bar::new(0).text_value(""),
+            Bar::new(1).text_value(""),
+            Bar::new(2).text_value(""),
+            Bar::new(3).text_value(""),
+            Bar::new(4).text_value(""),
+            Bar::new(5).text_value(""),
+            Bar::new(6).text_value(""),
+            Bar::new(7).text_value(""),
+            Bar::new(8).text_value(""),
+        ]));
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-custom-barset", &buf);
+}
+
+fn scene_table_widths_bulk() {
+    let area = Rect::new(0, 0, 28, 7);
+    let mut buf = Buffer::empty(area);
+    let header = Row::new(vec!["Name", "Kind", "Note"]);
+    let rows = vec![
+        Row::new(vec!["alpha", "one", "first"]),
+        Row::new(vec!["beta", "two", "second"]),
+        Row::new(vec!["gamma", "three", "third"]),
+    ];
+    let table = Table::new(
+        rows,
+        [
+            Constraint::Length(6),
+            Constraint::Ratio(1, 2),
+            Constraint::Fill(1),
+        ],
+    )
+    .header(header)
+    .highlight_symbol(">> ")
+    .block(Block::bordered().title("Widths"));
+    let mut state = TableState::default().with_selected(Some(1));
+    StatefulWidget::render(table, area, &mut buf, &mut state);
+    print_scene("table-widths-bulk", &buf);
+}
+
+fn scene_sparkline_bars() {
+    let area = Rect::new(0, 0, 20, 4);
+    let mut buf = Buffer::empty(area);
+    Sparkline::default()
+        .data([
+            SparklineBar::from(0),
+            SparklineBar::from(2),
+            SparklineBar::from(None),
+            SparklineBar::from(9).style(Style::new().fg(Color::Red)),
+            SparklineBar::from(14),
+            SparklineBar::from(20),
+            SparklineBar::from(None),
+            SparklineBar::from(6),
+            SparklineBar::from(11),
+            SparklineBar::from(4).style(Style::new().fg(Color::Red)),
+        ])
+        .max(20)
+        .absent_value_symbol("*")
+        .block(Block::bordered().title("Bars"))
+        .render(area, &mut buf);
+    print_scene("sparkline-bars", &buf);
+}
+
 fn main() {
     scene_plain_title();
     scene_rounded_centered();
@@ -1004,6 +1273,22 @@ fn main() {
     scene_calendar_dec_2026();
     scene_calendar_feb_2024();
     scene_calendar_feb_2015();
+    scene_buffer_filled_merge();
+    scene_buffer_resize_flat();
+    scene_buffer_merge_offset();
+    scene_masked_shade();
+    scene_block_bottom_title();
+    scene_block_multi_titles();
+    scene_block_titles_truncated();
+    scene_block_custom_border();
+    scene_paragraph_hscroll();
+    scene_paragraph_hscroll_wrap();
+    scene_tabs_styled_divider();
+    scene_list_styled_highlight();
+    scene_barchart_styled_labels();
+    scene_barchart_custom_barset();
+    scene_table_widths_bulk();
+    scene_sparkline_bars();
     bytes_plain();
     bytes_fg();
     bytes_mods();

@@ -1,12 +1,12 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 8 (core + List/Table/Tabs/
+Honest matrix for Step 9 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
-(tests/cases) and/or the 61 differential buffer scenes
+(tests/cases) and/or the 77 differential buffer scenes
 + 9 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
@@ -15,13 +15,19 @@ byte-for-byte in CI), plus the pty end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **20 have, 22 partial, 3 missing** (45 rows).
-Step 8 hardened the interactive surface (NO_COLOR,
-SIGWINCH resize, cursor get, viewport, kitty
-functional/media/modifier keys, mouse back/forward,
-underline colour), so the crossterm row counts as
-have with the divergences noted in its row and the
-Interactive backend route section. Step 7 proved the
+Counts: **22 have, 20 partial, 3 missing** (45 rows).
+Step 9 hardened parity across core and widgets
+(Buffer extras, shade, Color parsing, Masked,
+Stylize, Block titles/custom border set, Paragraph
+horizontal scroll, Table/Tabs bulk + styled
+segments, SparklineBar, BarChart label Lines/custom
+bar set, Scrollbar orientation_and_symbol,
+Chart::default), flipping Table and Tabs to have;
+the sharpened partial rows below name what remains.
+Step 8 hardened the interactive surface, so the
+crossterm row counts as have with the divergences
+noted in its row and the Interactive backend route
+section. Step 7 proved the
 Flex solver (layout matrix 1820/1820); one degenerate
 record's vertex flips between oracle runs (see Layout
 solver divergence).
@@ -38,31 +44,31 @@ solver divergence).
 | Buffer set_string/span/line/style, reset, diff, snapshot | have | wide-char skip cells; snapshot rows joined by newline |
 | Cell | have | symbol, fg, bg, modifier, reset, snapshot copy via cell_at |
 | Block borders + border types | have | plain, rounded, double, thick; corners only where both sides meet |
-| Block title / alignment / padding / inner | have | single top title, truncated to the titles area |
-| Paragraph wrap (trim) / alignment / scroll / block | have | word wrap, left/center/right, vertical scroll |
+| Block title / alignment / padding / inner | have | multiple titles, top/bottom, per-title alignment/style, truncated to the titles area |
+| Paragraph wrap (trim) / alignment / scroll / block | have | word wrap, left/center/right, vertical + horizontal scroll (wrap and center/right ignore x, as upstream) |
 | Clear | have | resets cells in the area |
 | Terminal (test backend) + Frame | have | frame render_block/render_paragraph/render_clear/set_string, flush diff |
 | ANSI diff emitter | have | cursor moves + SGR for named/RGB/indexed colors and modifiers |
 | Border symbols | have | rat_border_symbol for the four border types |
 | Layout solver | partial | same weighted constraint system + strengths as upstream cassowary, solved as LP (Bland simplex); degenerate optima can pick a different vertex than kasuari, n>10 equality pairs become chains; see below |
 | Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
-| Style extras | partial | underline colour (Style/Cell/Buffer, SGR 58; widget style triples drop it, see below), no Stylize shorthand helpers |
-| Text extras | partial | no Masked; grapheme handling simplified vs unicode-segmentation |
-| Buffer extras | partial | no with_lines/filled/resize/merge; diff is a count, not an iterator |
-| Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
-| Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
+| Style extras | partial | underline colour (Style/Cell/Buffer, SGR 58; widget style triples drop it); Stylize shorthands for Style/Span/Line/Text (+ Span color shorthands); no not_* forms, widget Stylize, or underline-variant modifiers |
+| Text extras | partial | Masked as free fns (per-codepoint, value not retained); grapheme handling simplified vs unicode-segmentation |
+| Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* accessors (classic diff rule); no BufferDiff iterator / CellDiffOption semantics |
+| Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
+| Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); wrap edge cases simplified vs upstream WordWrapper; text style not applied to the whole area |
 | Terminal / backends | partial | test backend + ANSI emitter + crossterm backend; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
-| Symbols sets | partial | border + scrollbar + line + bar sets and marker tables; no shade set |
-| Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
+| Symbols sets | partial | border + scrollbar + line + bar + shade sets and marker tables; no braille/half_block/pixel/merge set accessors |
+| Color parsing / palette | partial | Color::from_str exact (rat_color_parse, -2 on error); no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly, set_cursor_position/hide_cursor; no render_widget generic |
-| List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
-| Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, flex (default Start, upstream), highlight row/column/cell; no bulk widths() setter/getter |
-| Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
-| Chart | partial | Axis/Dataset, scatter/line/bar/area + fill_to_y, legend 8 positions + hidden constraints, exact 0.30.2 layout; no Chart::default shape, hidden-legend constraint rounding vs cassowary at .5 boundaries may differ by a cell |
+| List | have | ListItem/ListState, highlight symbol (plain or styled Line)/style/spacing, direction, scroll_padding, stateful scrolling |
+| Table | have | TableCell/Row/TableState, header/footer, widths incl. bulk widths_begin/push + getters, spacing, flex (default Start, upstream), highlight row/column/cell |
+| Tabs | have | titles incl. bulk titles_begin/push/titles_end (upstream selection rule), width(), selection, styled divider Span/padding Lines, block; no width_cjk |
+| Chart | partial | Axis/Dataset, scatter/line/bar/area + fill_to_y, legend 8 positions + hidden constraints, Chart::default shape (rat_chart_default), exact 0.30.2 layout; hidden-legend constraint rounding vs cassowary at .5 boundaries may differ by a cell |
 | Canvas | partial | bounds, all markers, layers, labels, Points/Line/FilledLine/Rectangle/Circle/Map (data exact); paint closure becomes recorded commands copied at draw time, Circle trig is Taylor (RT6), custom wide marker spills |
-| Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, 0.30.2 thumb math (not upstream main's later flush-at-end fix); state values clamp at 1e9, no orientation_and_symbol |
-| Sparkline | partial | data/absent items, per-bar styles, max auto/explicit, direction, bar sets + custom glyphs, all markers incl. braille/quadrant/sextant/octant; values clamp 0..1e15 (upstream u64), no SparklineBar type |
-| BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, text_value, style layers; plain-text labels (no span styling), no custom bar set, values clamp 0..1e12 |
+| Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, orientation_and_symbol, 0.30.2 thumb math (not upstream main's later flush-at-end fix); state values clamp at 1e9 |
+| Sparkline | partial | SparklineBar type + bulk data_begin/push_bar, data/absent items, per-bar styles, max auto/explicit, direction, bar sets + custom glyphs, all markers incl. braille/quadrant/sextant/octant; values clamp 0..1e15 (upstream u64) |
+| BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, label Lines, custom bar set, bulk bars/groups, text_value, style layers; values clamp 0..1e12 |
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
 | calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent, stored styles lose sub_modifier |
 | macros | missing | later step |

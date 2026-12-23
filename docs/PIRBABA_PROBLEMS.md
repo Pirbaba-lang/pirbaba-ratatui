@@ -440,6 +440,20 @@ the raw-mode globals); RT8's extern surface grows
 __errno_location). lib.prr is now about 705KB; the
 CL52-family module-size watch item stands.
 
+## Step 9 note
+
+Step 9 (parity hardening, package 0.9.0) found no
+new Pirbaba problem while splicing; nothing was
+compiled locally (CI is the judge), so this records
+integration only. The slice shapes again follow the
+existing workarounds: Block custom border set and
+BarChart custom bar set are one glyph per call
+(RT4 pattern, the Sparkline precedent), new methods
+land inside the existing hoisted bastobayon blocks
+(RT1), and SparklineBar's kathamo precedes
+bastobayon Sparkline. lib.prr grows past 800KB;
+the CL52-family module-size watch item stands.
+
 ## Fixed
 
 No problems recorded yet.

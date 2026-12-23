@@ -1,5 +1,51 @@
 # Changelog
 
+## 0.9.0
+
+Step 9: parity hardening (Table and Tabs partial ->
+have), on released Pirbaba 0.13.1.
+
+**CI pending:** not yet proven. Expected on green:
+cases 2189/2189 (1878 prior + 311 Step 9), buffer
+scenes 77/77 (61 prior + 16 Step 9), byte scenes
+9/9, both repeated under NO_COLOR=1, layout matrix
+1820/1820 (degenerate-record flip caveat stands),
+pty harness PASS. Lib 19,527 lines / 824,867
+bytes.
+
+- Core extras: Buffer with_lines/filled/resize (flat
+  reflow, upstream semantics)/merge plus diff_len +
+  diff_nth_x/y/cell accessors (classic diff rule; no
+  BufferDiff iterator / CellDiffOption semantics);
+  symbols::shade set + rat_symbol_shade; Color
+  FromStr parsing exact (rat_color_parse, -2 on
+  error); Masked as free functions (per-codepoint,
+  original value not retained); Stylize shorthands
+  for Style/Span/Line/Text plus Span named-color
+  shorthands; Text style accessors.
+- Block: multiple titles, top/bottom, per-title
+  alignment and style, title_position/title_count;
+  custom border set one glyph per call
+  (border_set_glyph, first call starts from the
+  current preset). Paragraph horizontal scroll
+  (scroll_xy/scroll_x; wrap and center/right lines
+  ignore x, as upstream).
+- Widgets: Table bulk widths (widths_begin/push +
+  getters); Tabs bulk titles (titles_begin/push/
+  titles_end with upstream selection rule), width(),
+  styled divider Span and padding Lines; List
+  highlight_symbol_line; BarChart label Lines,
+  custom bar set, bulk bars/groups,
+  rat_bar_chart_horizontal; SparklineBar type +
+  data_begin/push_bar/bar_at; Scrollbar
+  orientation_and_symbol + get_orientation;
+  rat_chart_default (Chart::default, hidden
+  constraints Percentage(100)).
+- Aliases 270/270/270 (157 prior + 113 Step 9 free
+  functions; Block/Paragraph additions are methods
+  and constants). Parity 22 have / 20 partial /
+  3 missing. No new Pirbaba problem (RT1-RT10 stand).
+
 ## 0.8.0
 
 Step 8: interactive hardening (crossterm row
