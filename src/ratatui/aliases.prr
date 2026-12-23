@@ -177,3 +177,453 @@ kaj rat_sanket_pathao(sig: songkhya) -> songkhya {
 কাজ রাট_সংকেত_পাঠাও(sig: songkhya) -> songkhya {
   ferot rat_raise_signal(sig);
 }
+
+// ---- Step 11 serde aliases (Banglish + Bangla,
+// 1:1:1): rat_serde_<noun>_json_lekha writes JSON,
+// rat_serde_<noun>_json_poro parses it; Offset /
+// Padding / Constraint constructors and getters
+// follow the rat_<noun>_notun / _man pattern.
+kaj rat_serde_rong_json_lekha(color: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_color_json(color, out);
+}
+কাজ রাট_সের্ডে_রঙ_জেসন_লেখা(color: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_color_json(color, out);
+}
+kaj rat_serde_modifier_json_lekha(bits: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_modifier_json(bits, out);
+}
+কাজ রাট_সের্ডে_মডিফায়ার_জেসন_লেখা(bits: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_modifier_json(bits, out);
+}
+kaj rat_serde_shimana_json_lekha(bits: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_borders_json(bits, out);
+}
+কাজ রাট_সের্ডে_সীমানা_জেসন_লেখা(bits: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_borders_json(bits, out);
+}
+kaj rat_serde_style_json_lekha(style: &Style, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_style_json(style, out);
+}
+কাজ রাট_সের্ডে_স্টাইল_জেসন_লেখা(style: &Style, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_style_json(style, out);
+}
+kaj rat_serde_rect_json_lekha(rect: &Rect, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_rect_json(rect, out);
+}
+কাজ রাট_সের্ডে_রেক্ট_জেসন_লেখা(rect: &Rect, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_rect_json(rect, out);
+}
+kaj rat_serde_obosthan_json_lekha(pos: &Position, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_position_json(pos, out);
+}
+কাজ রাট_সের্ডে_অবস্থান_জেসন_লেখা(pos: &Position, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_position_json(pos, out);
+}
+kaj rat_serde_akar_json_lekha(size: &Size, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_size_json(size, out);
+}
+কাজ রাট_সের্ডে_আকার_জেসন_লেখা(size: &Size, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_size_json(size, out);
+}
+kaj rat_serde_pranto_json_lekha(margin: &Margin, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_margin_json(margin, out);
+}
+কাজ রাট_সের্ডে_প্রান্ত_জেসন_লেখা(margin: &Margin, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_margin_json(margin, out);
+}
+kaj rat_serde_offset_json_lekha(offset: &Offset, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_offset_json(offset, out);
+}
+কাজ রাট_সের্ডে_অফসেট_জেসন_লেখা(offset: &Offset, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_offset_json(offset, out);
+}
+kaj rat_serde_padding_json_lekha(padding: &Padding, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_padding_json(padding, out);
+}
+কাজ রাট_সের্ডে_প্যাডিং_জেসন_লেখা(padding: &Padding, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_padding_json(padding, out);
+}
+kaj rat_serde_shorto_json_lekha(con: &Constraint, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_constraint_json(con, out);
+}
+কাজ রাট_সের্ডে_শর্ত_জেসন_লেখা(con: &Constraint, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_constraint_json(con, out);
+}
+kaj rat_serde_fank_json_lekha(spacing: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_spacing_json(spacing, out);
+}
+কাজ রাট_সের্ডে_ফাঁক_জেসন_লেখা(spacing: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_spacing_json(spacing, out);
+}
+kaj rat_serde_dik_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_direction_json(code, out);
+}
+কাজ রাট_সের্ডে_দিক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_direction_json(code, out);
+}
+kaj rat_serde_sariboddho_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_alignment_json(code, out);
+}
+কাজ রাট_সের্ডে_সারিবদ্ধ_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_alignment_json(code, out);
+}
+kaj rat_serde_ullombo_sariboddho_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_vertical_alignment_json(code, out);
+}
+কাজ রাট_সের্ডে_উল্লম্ব_সারিবদ্ধ_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_vertical_alignment_json(code, out);
+}
+kaj rat_serde_flex_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_flex_json(code, out);
+}
+কাজ রাট_সের্ডে_ফ্লেক্স_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_flex_json(code, out);
+}
+kaj rat_serde_shimana_dhoron_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_border_type_json(code, out);
+}
+কাজ রাট_সের্ডে_সীমানা_ধরন_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_border_type_json(code, out);
+}
+kaj rat_serde_highlight_fank_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_highlight_spacing_json(code, out);
+}
+কাজ রাট_সের্ডে_হাইলাইট_ফাঁক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_highlight_spacing_json(code, out);
+}
+kaj rat_serde_talika_dik_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_list_direction_json(code, out);
+}
+কাজ রাট_সের্ডে_তালিকা_দিক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_list_direction_json(code, out);
+}
+kaj rat_serde_anko_dik_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_render_direction_json(code, out);
+}
+কাজ রাট_সের্ডে_আঁকো_দিক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_render_direction_json(code, out);
+}
+kaj rat_serde_scrollbar_dik_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scrollbar_orientation_json(code, out);
+}
+কাজ রাট_সের্ডে_স্ক্রলবার_দিক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scrollbar_orientation_json(code, out);
+}
+kaj rat_serde_scroll_dik_json_lekha(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scroll_direction_json(code, out);
+}
+কাজ রাট_সের্ডে_স্ক্রল_দিক_জেসন_লেখা(code: songkhya, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scroll_direction_json(code, out);
+}
+kaj rat_serde_sajano_json_lekha(layout: &Layout, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_layout_json(layout, out);
+}
+কাজ রাট_সের্ডে_সাজানো_জেসন_লেখা(layout: &Layout, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_layout_json(layout, out);
+}
+kaj rat_serde_sel_json_lekha(cell: &Cell, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_cell_json(cell, out);
+}
+কাজ রাট_সের্ডে_সেল_জেসন_লেখা(cell: &Cell, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_cell_json(cell, out);
+}
+kaj rat_serde_buffer_json_lekha(buf: &Buffer, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_buffer_json(buf, out);
+}
+কাজ রাট_সের্ডে_বাফার_জেসন_লেখা(buf: &Buffer, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_buffer_json(buf, out);
+}
+kaj rat_serde_span_json_lekha(span: &Span, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_span_json(span, out);
+}
+কাজ রাট_সের্ডে_স্প্যান_জেসন_লেখা(span: &Span, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_span_json(span, out);
+}
+kaj rat_serde_line_json_lekha(line: &Line, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_line_json(line, out);
+}
+কাজ রাট_সের্ডে_লাইন_জেসন_লেখা(line: &Line, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_line_json(line, out);
+}
+kaj rat_serde_text_json_lekha(text: &Text, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_text_json(text, out);
+}
+কাজ রাট_সের্ডে_টেক্সট_জেসন_লেখা(text: &Text, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_text_json(text, out);
+}
+kaj rat_serde_talika_obostha_json_lekha(state: &ListState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_list_state_json(state, out);
+}
+কাজ রাট_সের্ডে_তালিকা_অবস্থা_জেসন_লেখা(state: &ListState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_list_state_json(state, out);
+}
+kaj rat_serde_table_obostha_json_lekha(state: &TableState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_table_state_json(state, out);
+}
+কাজ রাট_সের্ডে_টেবিল_অবস্থা_জেসন_লেখা(state: &TableState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_table_state_json(state, out);
+}
+kaj rat_serde_scrollbar_obostha_json_lekha(state: &ScrollbarState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scrollbar_state_json(state, out);
+}
+কাজ রাট_সের্ডে_স্ক্রলবার_অবস্থা_জেসন_লেখা(state: &ScrollbarState, out: &bodlano nijlekha) -> bul {
+  ferot rat_serde_scrollbar_state_json(state, out);
+}
+kaj rat_serde_rong_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_color(s);
+}
+কাজ রাট_সের্ডে_রঙ_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_color(s);
+}
+kaj rat_serde_modifier_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_modifier(s);
+}
+কাজ রাট_সের্ডে_মডিফায়ার_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_modifier(s);
+}
+kaj rat_serde_shimana_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_borders(s);
+}
+কাজ রাট_সের্ডে_সীমানা_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_borders(s);
+}
+kaj rat_serde_fank_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_spacing(s);
+}
+কাজ রাট_সের্ডে_ফাঁক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_spacing(s);
+}
+kaj rat_serde_dik_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_direction(s);
+}
+কাজ রাট_সের্ডে_দিক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_direction(s);
+}
+kaj rat_serde_sariboddho_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_alignment(s);
+}
+কাজ রাট_সের্ডে_সারিবদ্ধ_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_alignment(s);
+}
+kaj rat_serde_ullombo_sariboddho_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_vertical_alignment(s);
+}
+কাজ রাট_সের্ডে_উল্লম্ব_সারিবদ্ধ_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_vertical_alignment(s);
+}
+kaj rat_serde_flex_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_flex(s);
+}
+কাজ রাট_সের্ডে_ফ্লেক্স_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_flex(s);
+}
+kaj rat_serde_shimana_dhoron_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_border_type(s);
+}
+কাজ রাট_সের্ডে_সীমানা_ধরন_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_border_type(s);
+}
+kaj rat_serde_highlight_fank_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_highlight_spacing(s);
+}
+কাজ রাট_সের্ডে_হাইলাইট_ফাঁক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_highlight_spacing(s);
+}
+kaj rat_serde_talika_dik_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_list_direction(s);
+}
+কাজ রাট_সের্ডে_তালিকা_দিক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_list_direction(s);
+}
+kaj rat_serde_anko_dik_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_render_direction(s);
+}
+কাজ রাট_সের্ডে_আঁকো_দিক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_render_direction(s);
+}
+kaj rat_serde_scrollbar_dik_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_scrollbar_orientation(s);
+}
+কাজ রাট_সের্ডে_স্ক্রলবার_দিক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_scrollbar_orientation(s);
+}
+kaj rat_serde_scroll_dik_json_poro(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_scroll_direction(s);
+}
+কাজ রাট_সের্ডে_স্ক্রল_দিক_জেসন_পড়ো(s: &lekha) -> songkhya {
+  ferot rat_serde_parse_scroll_direction(s);
+}
+kaj rat_serde_style_json_poro(s: &lekha, style: &bodlano Style) -> bul {
+  ferot rat_serde_parse_style(s, style);
+}
+কাজ রাট_সের্ডে_স্টাইল_জেসন_পড়ো(s: &lekha, style: &bodlano Style) -> bul {
+  ferot rat_serde_parse_style(s, style);
+}
+kaj rat_serde_rect_json_poro(s: &lekha, rect: &bodlano Rect) -> bul {
+  ferot rat_serde_parse_rect(s, rect);
+}
+কাজ রাট_সের্ডে_রেক্ট_জেসন_পড়ো(s: &lekha, rect: &bodlano Rect) -> bul {
+  ferot rat_serde_parse_rect(s, rect);
+}
+kaj rat_serde_obosthan_json_poro(s: &lekha, pos: &bodlano Position) -> bul {
+  ferot rat_serde_parse_position(s, pos);
+}
+কাজ রাট_সের্ডে_অবস্থান_জেসন_পড়ো(s: &lekha, pos: &bodlano Position) -> bul {
+  ferot rat_serde_parse_position(s, pos);
+}
+kaj rat_serde_akar_json_poro(s: &lekha, size: &bodlano Size) -> bul {
+  ferot rat_serde_parse_size(s, size);
+}
+কাজ রাট_সের্ডে_আকার_জেসন_পড়ো(s: &lekha, size: &bodlano Size) -> bul {
+  ferot rat_serde_parse_size(s, size);
+}
+kaj rat_serde_pranto_json_poro(s: &lekha, margin: &bodlano Margin) -> bul {
+  ferot rat_serde_parse_margin(s, margin);
+}
+কাজ রাট_সের্ডে_প্রান্ত_জেসন_পড়ো(s: &lekha, margin: &bodlano Margin) -> bul {
+  ferot rat_serde_parse_margin(s, margin);
+}
+kaj rat_serde_offset_json_poro(s: &lekha, offset: &bodlano Offset) -> bul {
+  ferot rat_serde_parse_offset(s, offset);
+}
+কাজ রাট_সের্ডে_অফসেট_জেসন_পড়ো(s: &lekha, offset: &bodlano Offset) -> bul {
+  ferot rat_serde_parse_offset(s, offset);
+}
+kaj rat_serde_padding_json_poro(s: &lekha, padding: &bodlano Padding) -> bul {
+  ferot rat_serde_parse_padding(s, padding);
+}
+কাজ রাট_সের্ডে_প্যাডিং_জেসন_পড়ো(s: &lekha, padding: &bodlano Padding) -> bul {
+  ferot rat_serde_parse_padding(s, padding);
+}
+kaj rat_serde_shorto_json_poro(s: &lekha, con: &bodlano Constraint) -> bul {
+  ferot rat_serde_parse_constraint(s, con);
+}
+কাজ রাট_সের্ডে_শর্ত_জেসন_পড়ো(s: &lekha, con: &bodlano Constraint) -> bul {
+  ferot rat_serde_parse_constraint(s, con);
+}
+kaj rat_serde_sajano_json_poro(s: &lekha, layout: &bodlano Layout) -> bul {
+  ferot rat_serde_parse_layout(s, layout);
+}
+কাজ রাট_সের্ডে_সাজানো_জেসন_পড়ো(s: &lekha, layout: &bodlano Layout) -> bul {
+  ferot rat_serde_parse_layout(s, layout);
+}
+kaj rat_serde_sel_json_poro(s: &lekha, cell: &bodlano Cell) -> bul {
+  ferot rat_serde_parse_cell(s, cell);
+}
+কাজ রাট_সের্ডে_সেল_জেসন_পড়ো(s: &lekha, cell: &bodlano Cell) -> bul {
+  ferot rat_serde_parse_cell(s, cell);
+}
+kaj rat_serde_buffer_json_poro(s: &lekha, buf: &bodlano Buffer) -> bul {
+  ferot rat_serde_parse_buffer(s, buf);
+}
+কাজ রাট_সের্ডে_বাফার_জেসন_পড়ো(s: &lekha, buf: &bodlano Buffer) -> bul {
+  ferot rat_serde_parse_buffer(s, buf);
+}
+kaj rat_serde_span_json_poro(s: &lekha, span: &bodlano Span) -> bul {
+  ferot rat_serde_parse_span(s, span);
+}
+কাজ রাট_সের্ডে_স্প্যান_জেসন_পড়ো(s: &lekha, span: &bodlano Span) -> bul {
+  ferot rat_serde_parse_span(s, span);
+}
+kaj rat_serde_line_json_poro(s: &lekha, line: &bodlano Line) -> bul {
+  ferot rat_serde_parse_line(s, line);
+}
+কাজ রাট_সের্ডে_লাইন_জেসন_পড়ো(s: &lekha, line: &bodlano Line) -> bul {
+  ferot rat_serde_parse_line(s, line);
+}
+kaj rat_serde_text_json_poro(s: &lekha, text: &bodlano Text) -> bul {
+  ferot rat_serde_parse_text(s, text);
+}
+কাজ রাট_সের্ডে_টেক্সট_জেসন_পড়ো(s: &lekha, text: &bodlano Text) -> bul {
+  ferot rat_serde_parse_text(s, text);
+}
+kaj rat_serde_talika_obostha_json_poro(s: &lekha, state: &bodlano ListState) -> bul {
+  ferot rat_serde_parse_list_state(s, state);
+}
+কাজ রাট_সের্ডে_তালিকা_অবস্থা_জেসন_পড়ো(s: &lekha, state: &bodlano ListState) -> bul {
+  ferot rat_serde_parse_list_state(s, state);
+}
+kaj rat_serde_table_obostha_json_poro(s: &lekha, state: &bodlano TableState) -> bul {
+  ferot rat_serde_parse_table_state(s, state);
+}
+কাজ রাট_সের্ডে_টেবিল_অবস্থা_জেসন_পড়ো(s: &lekha, state: &bodlano TableState) -> bul {
+  ferot rat_serde_parse_table_state(s, state);
+}
+kaj rat_serde_scrollbar_obostha_json_poro(s: &lekha, state: &bodlano ScrollbarState) -> bul {
+  ferot rat_serde_parse_scrollbar_state(s, state);
+}
+কাজ রাট_সের্ডে_স্ক্রলবার_অবস্থা_জেসন_পড়ো(s: &lekha, state: &bodlano ScrollbarState) -> bul {
+  ferot rat_serde_parse_scrollbar_state(s, state);
+}
+kaj rat_offset_notun(x: songkhya, y: songkhya) -> Offset {
+  ferot rat_offset_new(x, y);
+}
+কাজ রাট_অফসেট_নতুন(x: songkhya, y: songkhya) -> Offset {
+  ferot rat_offset_new(x, y);
+}
+kaj rat_offset_x_man(offset: &Offset) -> songkhya {
+  ferot rat_offset_x(offset);
+}
+কাজ রাট_অফসেট_এক্স_মান(offset: &Offset) -> songkhya {
+  ferot rat_offset_x(offset);
+}
+kaj rat_offset_y_man(offset: &Offset) -> songkhya {
+  ferot rat_offset_y(offset);
+}
+কাজ রাট_অফসেট_ওয়াই_মান(offset: &Offset) -> songkhya {
+  ferot rat_offset_y(offset);
+}
+kaj rat_padding_notun(left: songkhya, right: songkhya, top: songkhya, bottom: songkhya) -> Padding {
+  ferot rat_padding_new(left, right, top, bottom);
+}
+কাজ রাট_প্যাডিং_নতুন(left: songkhya, right: songkhya, top: songkhya, bottom: songkhya) -> Padding {
+  ferot rat_padding_new(left, right, top, bottom);
+}
+kaj rat_padding_bam_man(padding: &Padding) -> songkhya {
+  ferot rat_padding_left(padding);
+}
+কাজ রাট_প্যাডিং_বাম_মান(padding: &Padding) -> songkhya {
+  ferot rat_padding_left(padding);
+}
+kaj rat_padding_dan_man(padding: &Padding) -> songkhya {
+  ferot rat_padding_right(padding);
+}
+কাজ রাট_প্যাডিং_ডান_মান(padding: &Padding) -> songkhya {
+  ferot rat_padding_right(padding);
+}
+kaj rat_padding_upor_man(padding: &Padding) -> songkhya {
+  ferot rat_padding_top(padding);
+}
+কাজ রাট_প্যাডিং_উপর_মান(padding: &Padding) -> songkhya {
+  ferot rat_padding_top(padding);
+}
+kaj rat_padding_nich_man(padding: &Padding) -> songkhya {
+  ferot rat_padding_bottom(padding);
+}
+কাজ রাট_প্যাডিং_নিচ_মান(padding: &Padding) -> songkhya {
+  ferot rat_padding_bottom(padding);
+}
+kaj rat_shorto_notun(kind: songkhya, a: songkhya, b: songkhya) -> Constraint {
+  ferot rat_constraint_new(kind, a, b);
+}
+কাজ রাট_শর্ত_নতুন(kind: songkhya, a: songkhya, b: songkhya) -> Constraint {
+  ferot rat_constraint_new(kind, a, b);
+}
+kaj rat_shorto_dhoron_man(con: &Constraint) -> songkhya {
+  ferot rat_constraint_kind(con);
+}
+কাজ রাট_শর্ত_ধরন_মান(con: &Constraint) -> songkhya {
+  ferot rat_constraint_kind(con);
+}
+kaj rat_shorto_a_man(con: &Constraint) -> songkhya {
+  ferot rat_constraint_a(con);
+}
+কাজ রাট_শর্ত_এ_মান(con: &Constraint) -> songkhya {
+  ferot rat_constraint_a(con);
+}
+kaj rat_shorto_b_man(con: &Constraint) -> songkhya {
+  ferot rat_constraint_b(con);
+}
+কাজ রাট_শর্ত_বি_মান(con: &Constraint) -> songkhya {
+  ferot rat_constraint_b(con);
+}

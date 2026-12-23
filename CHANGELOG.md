@@ -1,5 +1,43 @@
 # Changelog
 
+## 0.11.0
+
+Step 11: serde support — exact upstream ratatui
+0.30.2 JSON shapes for core types and widget
+states, on released Pirbaba 0.13.1. Proven counts
+are recorded in the docs-verdict commit after CI.
+
+- New src/ratatui/serde.prr: own JSON writer +
+  strict parser (std JSON is DOM-only with no
+  builder API, RT12; lean imports kept). Color as
+  Display string with legacy object parse,
+  Modifier/Borders bitflags strings, Style
+  skip-none/empty, geometry (Rect/Position/Size/
+  Margin/Offset/Padding), Constraint/Spacing/
+  Direction/Alignment/VerticalAlignment/Flex/
+  Layout, Cell/Buffer, ListState/TableState/
+  ScrollbarState and widget enums. Span/Line/Text
+  shapes are a documented extension (upstream has
+  no text serde). 74 English free fns, each with
+  Banglish + Bangla aliases.
+- Cell diff_option/skip storage (record 6 -> 8
+  words) with rat_cell_set_diff_option/skip API;
+  diff accessors and backend draw honour
+  Skip/AlwaysUpdate/ForcedWidth (ansi diff emitter
+  and buffer clone still drop them).
+- Differential: 103 serde records vs real ratatui
+  0.30.2 (serde + underline-color features),
+  byte-for-byte, with both-direction roundtrips
+  (our JSON -> upstream deserialize -> identical;
+  upstream JSON -> our parse -> identical).
+- Cases: 271 new serde cases (round-trips, edge
+  values, Bangla spans, malformed-JSON battery).
+- Parity 22 have / 21 partial / 2 missing (serde
+  row missing -> partial). Aliases 349/349/349.
+- New problem RT12 (std JSON builder gap) logged
+  for the creator chat. Not 1.0, no API freeze, no
+  registry publish (RT7 blocks prebuilt).
+
 ## 0.10.0
 
 Step 10: structural — module split before the CL52

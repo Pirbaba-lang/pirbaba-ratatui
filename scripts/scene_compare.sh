@@ -10,10 +10,18 @@
 # byte, and prints "scenes exact N/N bytes exact B/B
 # layout exact L/L": buffer scenes, byte scenes, and
 # the Step 7 layout Flex matrix records (LAYOUT lines,
-# matched whole-line by class+seq). Exit status: 0 if
+# matched whole-line by class+seq). Then the Step 11
+# serde differential: both tools print SERDE records
+# (family/name/compact JSON) for an identical value
+# table, the records are diffed exact, and each side's
+# records are round-tripped through the other side's
+# parser (oracle serde-check on the Pirbaba records,
+# scenes serde-parse on the oracle records), printing
+# "serde differential: N/N exact, roundtrip-oracle
+# N/N, roundtrip-pirbaba N/N". Exit status: 0 if
 # identical, 1 on divergence (scene diff, layout
 # mismatches grouped by class, first differing layout
-# lines shown), 2 on usage/setup error.
+# lines shown, serde diffs), 2 on usage/setup error.
 
 set -u
 # Step 8: both NO_COLOR modes are proven. The pair
@@ -140,6 +148,64 @@ layout_bad_by_class=$(printf '%s\n' "$layout_counts" | tail -n +2 | sort -k2,2nr
 
 summary="scenes exact $exact/$total bytes exact $byte_exact/$byte_total nocolor scenes exact $nc_exact/$total nocolor bytes exact $nc_byte_exact/$byte_total layout exact $layout_exact/$layout_total"
 
+
+# Step 11 serde differential (see header). Runs even
+# when the scene/layout compare above diverged, so one
+# CI run reports both. Exact counts are whole-line
+# matches keyed by family+name (fields 2 and 3); the
+# JSON payload may contain spaces inside strings
+# (modifier/borders " | "), so fields past 3 are never
+# split. Success also requires cmp on all three pairs
+# and zero exit from all four invocations.
+serde_ok=1
+"$PIRBABA_SCENES" serde > "$SCENE_OUT/pirbaba-serde.txt" 2> "$SCENE_OUT/pirbaba-serde.err"
+serde_pir_status=$?
+if [ "$serde_pir_status" -ne 0 ]; then
+    echo "scene_compare: scenes serde exited $serde_pir_status" >&2
+    cat "$SCENE_OUT/pirbaba-serde.err" >&2
+    serde_ok=0
+fi
+"$ORACLE" serde > "$SCENE_OUT/oracle-serde.txt" 2> "$SCENE_OUT/oracle-serde.err"
+serde_ora_status=$?
+if [ "$serde_ora_status" -ne 0 ]; then
+    echo "scene_compare: oracle serde exited $serde_ora_status" >&2
+    cat "$SCENE_OUT/oracle-serde.err" >&2
+    serde_ok=0
+fi
+"$ORACLE" serde-check < "$SCENE_OUT/pirbaba-serde.txt" > "$SCENE_OUT/pirbaba-serde-rt.txt" 2> "$SCENE_OUT/pirbaba-serde-rt.err"
+serde_rt_ora_status=$?
+if [ "$serde_rt_ora_status" -ne 0 ]; then
+    echo "scene_compare: oracle serde-check exited $serde_rt_ora_status" >&2
+    cat "$SCENE_OUT/pirbaba-serde-rt.err" >&2
+    serde_ok=0
+fi
+"$PIRBABA_SCENES" serde-parse < "$SCENE_OUT/oracle-serde.txt" > "$SCENE_OUT/oracle-serde-rt.txt" 2> "$SCENE_OUT/oracle-serde-rt.err"
+serde_rt_pir_status=$?
+if [ "$serde_rt_pir_status" -ne 0 ]; then
+    echo "scene_compare: scenes serde-parse exited $serde_rt_pir_status" >&2
+    cat "$SCENE_OUT/oracle-serde-rt.err" >&2
+    serde_ok=0
+fi
+serde_total=$(grep -c '^SERDE ' "$SCENE_OUT/oracle-serde.txt" || true)
+serde_pir_total=$(grep -c '^SERDE ' "$SCENE_OUT/pirbaba-serde.txt" || true)
+count_serde_exact() {
+    awk '
+      FNR == NR { if ($0 ~ /^SERDE /) oracle[$2 " " $3] = $0; next }
+      { if ($0 ~ /^SERDE /) pirbaba[$2 " " $3] = $0 }
+      END { exact = 0; for (key in oracle) if (oracle[key] == pirbaba[key]) exact++; print exact }
+    ' "$1" "$2"
+}
+serde_exact=$(count_serde_exact "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/pirbaba-serde.txt")
+serde_rt_ora_exact=$(count_serde_exact "$SCENE_OUT/pirbaba-serde.txt" "$SCENE_OUT/pirbaba-serde-rt.txt")
+serde_rt_pir_exact=$(count_serde_exact "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/oracle-serde-rt.txt")
+serde_summary="serde differential: $serde_exact/$serde_total exact, roundtrip-oracle $serde_rt_ora_exact/$serde_pir_total, roundtrip-pirbaba $serde_rt_pir_exact/$serde_total"
+if [ "$serde_pir_total" != "$serde_total" ] \
+    || ! cmp -s "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/pirbaba-serde.txt" \
+    || ! cmp -s "$SCENE_OUT/pirbaba-serde.txt" "$SCENE_OUT/pirbaba-serde-rt.txt" \
+    || ! cmp -s "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/oracle-serde-rt.txt"; then
+    serde_ok=0
+fi
+
 # Success is counted, not whole-file cmp: the NO_COLOR
 # run repeats the layout matrix, whose one degenerate
 # record flips in the oracle itself between processes
@@ -154,12 +220,15 @@ if [ "$exact" = "$total" ] && [ "$byte_exact" = "$byte_total" ] \
     && [ "$nc_exact" = "$total" ] && [ "$nc_byte_exact" = "$byte_total" ] \
     && [ "$layout_exact" = "$layout_total" ] \
     && cmp -s "$SCENE_OUT/oracle-scenes.txt" "$SCENE_OUT/pirbaba-scenes.txt" \
-    && cmp -s "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt"; then
+    && cmp -s "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt" \
+    && [ "$serde_ok" -eq 1 ]; then
     echo "$summary"
+    echo "$serde_summary"
     exit 0
 fi
 
 echo "$summary"
+echo "$serde_summary"
 if [ "$layout_bad_total" -gt 0 ]; then
     echo "---- layout mismatches by class ($layout_bad_total total) ----"
     printf '%s\n' "$layout_bad_by_class"
@@ -182,6 +251,21 @@ if [ "$layout_bad_total" -gt 0 ]; then
     grep '^LAYOUT ' "$SCENE_OUT/pirbaba.txt" > "$SCENE_OUT/pirbaba-layout.txt" || true
     echo "---- diff layout, first 40 lines (oracle vs pirbaba) ----"
     diff -u "$SCENE_OUT/oracle-layout.txt" "$SCENE_OUT/pirbaba-layout.txt" | head -n 40 || true
+    shown=1
+fi
+if [ "$serde_ok" -ne 1 ]; then
+    if ! cmp -s "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/pirbaba-serde.txt"; then
+        echo "---- diff serde records (oracle vs pirbaba) ----"
+        diff -u "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/pirbaba-serde.txt" || true
+    fi
+    if ! cmp -s "$SCENE_OUT/pirbaba-serde.txt" "$SCENE_OUT/pirbaba-serde-rt.txt"; then
+        echo "---- diff serde roundtrip-oracle (pirbaba vs oracle-parsed) ----"
+        diff -u "$SCENE_OUT/pirbaba-serde.txt" "$SCENE_OUT/pirbaba-serde-rt.txt" || true
+    fi
+    if ! cmp -s "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/oracle-serde-rt.txt"; then
+        echo "---- diff serde roundtrip-pirbaba (oracle vs pirbaba-parsed) ----"
+        diff -u "$SCENE_OUT/oracle-serde.txt" "$SCENE_OUT/oracle-serde-rt.txt" || true
+    fi
     shown=1
 fi
 if [ "$shown" -eq 0 ]; then

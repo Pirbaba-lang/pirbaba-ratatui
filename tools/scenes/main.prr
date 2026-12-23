@@ -1,6 +1,7 @@
 byabohar alloc;
 byabohar io;
 byabohar string;
+byabohar fs;
 byabohar ratatui;
 // Differential scenes: renders the fixed scene list and
 // prints each as
@@ -1524,7 +1525,1008 @@ kaj scene_sparkline_bars() -> songkhya {
   ferot print_scene("sparkline-bars", &buf);
 }
 
+
+// ---- Step 11: serde differential (Pirbaba side) ----
+// `serde` argv mode prints the identical record table
+// as tools/oracle `serde` mode:
+//   SERDE <family> <name> <json>
+// built through the slice A rat_serde_*_json API
+// (append compact JSON to a caller-started nijlekha,
+// return bul). `serde-parse` mode reads SERDE records
+// from stdin, parses each JSON payload with the
+// matching rat_serde_parse_* function (scalar families
+// return the value, with the slice A error sentinels
+// color -2, modifier/borders/enums -1, spacing
+// 2147483647; handle families parse into a target
+// handle and return bul), re-serializes, and prints
+// the record again. scripts/scene_compare.sh diffs
+// both directions byte for byte. Span/Line/Text have
+// no upstream serde in 0.30.2 and are excluded.
+// BorderType is Plain/Rounded/Double/Thick only
+// (upstream Quadrant/dashed variants are not modelled
+// in this port yet). Flex SpaceEvenly is a real
+// upstream variant and is included, in variant order
+// between SpaceBetween and SpaceAround.
+//
+// stdin: std/io has no line reader, so serde-parse
+// reads all of /dev/stdin through std/fs failpathok
+// (the pirbaba-ripgrep stream_reader pattern) and
+// splits lines itself. argv comes from std/fs too
+// (juktisomuho_gona / jukti_mil); see mul().
+//
+// Cell construction matches the oracle table: a
+// fresh cell serializes symbol null (upstream
+// Cell::EMPTY), and diff_option/skip are stored
+// (rat_cell_set_diff_option / rat_cell_set_skip), so
+// cell diff-skip, diff-forced-width-2 and skip-true
+// carry the real fields.
+kaj serde_print(family: &lekha, name: &lekha,
+    json: &nijlekha, ok: bul) -> songkhya {
+  jodi ok == mittha {
+    dhoro e1: songkhya = bhul_chhapao("serde: serialize failed: ");
+    dhoro e2: songkhya = bhul_chhapao(family);
+    dhoro e3: songkhya = bhul_chhapao(" ");
+    dhoro e4: songkhya = bhul_chhapao_line(name);
+    ferot 1;
+  }
+  dhoro q1: songkhya = chhapao("SERDE ");
+  dhoro q2: songkhya = chhapao(family);
+  dhoro q3: songkhya = chhapao(" ");
+  dhoro q4: songkhya = chhapao(name);
+  dhoro q5: songkhya = chhapao(" ");
+  dhoro q6: songkhya = nijlekha_chhapao(json);
+  dhoro q7: songkhya = chhapao_line("");
+  ferot 0;
+}
+// Scalar families by code: 0 color, 1 modifier,
+// 2 borders, 3 spacing (signed: negative is Overlap),
+// 4 direction, 5 alignment, 6 vertical-alignment
+// (0 Top, 1 Center, 2 Bottom), 7 flex, 8 border-type,
+// 9 highlight-spacing, 10 list-direction,
+// 11 render-direction, 12 scrollbar-orientation,
+// 13 scroll-direction (0 Forward, 1 Backward).
+kaj serde_scalar_json(code: songkhya, value: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi code == 0 { ferot rat_serde_color_json(value, out); }
+  jodi code == 1 { ferot rat_serde_modifier_json(value, out); }
+  jodi code == 2 { ferot rat_serde_borders_json(value, out); }
+  jodi code == 3 { ferot rat_serde_spacing_json(value, out); }
+  jodi code == 4 { ferot rat_serde_direction_json(value, out); }
+  jodi code == 5 { ferot rat_serde_alignment_json(value, out); }
+  jodi code == 6 {
+    ferot rat_serde_vertical_alignment_json(value, out);
+  }
+  jodi code == 7 { ferot rat_serde_flex_json(value, out); }
+  jodi code == 8 { ferot rat_serde_border_type_json(value, out); }
+  jodi code == 9 {
+    ferot rat_serde_highlight_spacing_json(value, out);
+  }
+  jodi code == 10 {
+    ferot rat_serde_list_direction_json(value, out);
+  }
+  jodi code == 11 {
+    ferot rat_serde_render_direction_json(value, out);
+  }
+  jodi code == 12 {
+    ferot rat_serde_scrollbar_orientation_json(value, out);
+  }
+  ferot rat_serde_scroll_direction_json(value, out);
+}
+kaj serde_emit_scalar(code: songkhya, family: &lekha,
+    name: &lekha, value: songkhya) -> songkhya {
+  dhoro bodlano json: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano json);
+  dhoro ok: bul = serde_scalar_json(code, value, &bodlano json);
+  ferot serde_print(family, name, &json, ok);
+}
+kaj serde_records_scalars() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  err = err + serde_emit_scalar(0, "color", "reset",
+    rat_color_named(RAT_COLOR_RESET));
+  err = err + serde_emit_scalar(0, "color", "black",
+    rat_color_named(RAT_COLOR_BLACK));
+  err = err + serde_emit_scalar(0, "color", "red",
+    rat_color_named(RAT_COLOR_RED));
+  err = err + serde_emit_scalar(0, "color", "gray",
+    rat_color_named(RAT_COLOR_GRAY));
+  err = err + serde_emit_scalar(0, "color", "dark-gray",
+    rat_color_named(RAT_COLOR_DARKGRAY));
+  err = err + serde_emit_scalar(0, "color", "light-red",
+    rat_color_named(RAT_COLOR_LIGHTRED));
+  err = err + serde_emit_scalar(0, "color", "white",
+    rat_color_named(RAT_COLOR_WHITE));
+  err = err + serde_emit_scalar(0, "color", "rgb-000000",
+    rat_color_rgb(0, 0, 0));
+  err = err + serde_emit_scalar(0, "color", "rgb-ff00ff",
+    rat_color_rgb(255, 0, 255));
+  err = err + serde_emit_scalar(0, "color", "rgb-010203",
+    rat_color_rgb(1, 2, 3));
+  err = err + serde_emit_scalar(0, "color", "indexed-0",
+    rat_color_indexed(0));
+  err = err + serde_emit_scalar(0, "color", "indexed-10",
+    rat_color_indexed(10));
+  err = err + serde_emit_scalar(0, "color", "indexed-255",
+    rat_color_indexed(255));
+  err = err + serde_emit_scalar(1, "modifier", "empty", 0);
+  err = err + serde_emit_scalar(1, "modifier", "bold",
+    RAT_MOD_BOLD);
+  err = err + serde_emit_scalar(1, "modifier", "bold-italic",
+    RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  err = err + serde_emit_scalar(1, "modifier",
+    "underlined-crossed-out",
+    RAT_MOD_UNDERLINED + RAT_MOD_CROSSED_OUT);
+  err = err + serde_emit_scalar(1, "modifier", "all",
+    RAT_MOD_BOLD + RAT_MOD_DIM + RAT_MOD_ITALIC
+      + RAT_MOD_UNDERLINED + RAT_MOD_SLOW_BLINK
+      + RAT_MOD_RAPID_BLINK + RAT_MOD_REVERSED
+      + RAT_MOD_HIDDEN + RAT_MOD_CROSSED_OUT);
+  err = err + serde_emit_scalar(2, "borders", "empty",
+    RAT_BORDER_NONE);
+  err = err + serde_emit_scalar(2, "borders", "top",
+    RAT_BORDER_TOP);
+  err = err + serde_emit_scalar(2, "borders", "top-left",
+    RAT_BORDER_TOP + RAT_BORDER_LEFT);
+  err = err + serde_emit_scalar(2, "borders", "all",
+    RAT_BORDER_ALL);
+  err = err + serde_emit_scalar(2, "borders", "right-bottom",
+    RAT_BORDER_RIGHT + RAT_BORDER_BOTTOM);
+  ferot err;
+}
+kaj serde_records_enums() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  err = err + serde_emit_scalar(4, "direction", "horizontal",
+    RAT_DIR_HORIZONTAL);
+  err = err + serde_emit_scalar(4, "direction", "vertical",
+    RAT_DIR_VERTICAL);
+  err = err + serde_emit_scalar(5, "alignment", "left",
+    RAT_ALIGN_LEFT);
+  err = err + serde_emit_scalar(5, "alignment", "center",
+    RAT_ALIGN_CENTER);
+  err = err + serde_emit_scalar(5, "alignment", "right",
+    RAT_ALIGN_RIGHT);
+  err = err + serde_emit_scalar(6, "vertical-alignment",
+    "top", 0);
+  err = err + serde_emit_scalar(6, "vertical-alignment",
+    "center", 1);
+  err = err + serde_emit_scalar(6, "vertical-alignment",
+    "bottom", 2);
+  err = err + serde_emit_scalar(7, "flex", "legacy",
+    RAT_FLEX_LEGACY);
+  err = err + serde_emit_scalar(7, "flex", "start",
+    RAT_FLEX_START);
+  err = err + serde_emit_scalar(7, "flex", "end",
+    RAT_FLEX_END);
+  err = err + serde_emit_scalar(7, "flex", "center",
+    RAT_FLEX_CENTER);
+  err = err + serde_emit_scalar(7, "flex", "space-between",
+    RAT_FLEX_SPACE_BETWEEN);
+  err = err + serde_emit_scalar(7, "flex", "space-evenly",
+    RAT_FLEX_SPACE_EVENLY);
+  err = err + serde_emit_scalar(7, "flex", "space-around",
+    RAT_FLEX_SPACE_AROUND);
+  err = err + serde_emit_scalar(8, "border-type", "plain",
+    RAT_BORDER_TYPE_PLAIN);
+  err = err + serde_emit_scalar(8, "border-type", "rounded",
+    RAT_BORDER_TYPE_ROUNDED);
+  err = err + serde_emit_scalar(8, "border-type", "double",
+    RAT_BORDER_TYPE_DOUBLE);
+  err = err + serde_emit_scalar(8, "border-type", "thick",
+    RAT_BORDER_TYPE_THICK);
+  err = err + serde_emit_scalar(9, "highlight-spacing",
+    "always", RAT_HIGHLIGHT_SPACING_ALWAYS);
+  err = err + serde_emit_scalar(9, "highlight-spacing",
+    "when-selected", RAT_HIGHLIGHT_SPACING_WHEN_SELECTED);
+  err = err + serde_emit_scalar(9, "highlight-spacing",
+    "never", RAT_HIGHLIGHT_SPACING_NEVER);
+  err = err + serde_emit_scalar(10, "list-direction",
+    "top-to-bottom", RAT_LIST_TOP_TO_BOTTOM);
+  err = err + serde_emit_scalar(10, "list-direction",
+    "bottom-to-top", RAT_LIST_BOTTOM_TO_TOP);
+  err = err + serde_emit_scalar(11, "render-direction",
+    "left-to-right", RAT_SPARKLINE_LEFT_TO_RIGHT);
+  err = err + serde_emit_scalar(11, "render-direction",
+    "right-to-left", RAT_SPARKLINE_RIGHT_TO_LEFT);
+  err = err + serde_emit_scalar(12, "scrollbar-orientation",
+    "vertical-right", RAT_SCROLLBAR_VERTICAL_RIGHT);
+  err = err + serde_emit_scalar(12, "scrollbar-orientation",
+    "vertical-left", RAT_SCROLLBAR_VERTICAL_LEFT);
+  err = err + serde_emit_scalar(12, "scrollbar-orientation",
+    "horizontal-bottom", RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  err = err + serde_emit_scalar(12, "scrollbar-orientation",
+    "horizontal-top", RAT_SCROLLBAR_HORIZONTAL_TOP);
+  err = err + serde_emit_scalar(13, "scroll-direction",
+    "forward", 0);
+  err = err + serde_emit_scalar(13, "scroll-direction",
+    "backward", 1);
+  ferot err;
+}
+kaj serde_records_style() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  dhoro bodlano json: nijlekha = nijlekha_notun();
+  dhoro a0: songkhya = nijlekha_shuru(&bodlano json);
+  dhoro bodlano default_style: Style = rat_style_new();
+  dhoro ok1: bul = rat_serde_style_json(&default_style,
+    &bodlano json);
+  err = err + serde_print("style", "default", &json, ok1);
+  dhoro bodlano fg_red: Style = rat_style_new();
+  dhoro s1: songkhya = fg_red.fg(
+    rat_color_named(RAT_COLOR_RED));
+  dhoro k1: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok2: bul = rat_serde_style_json(&fg_red, &bodlano json);
+  err = err + serde_print("style", "fg-red", &json, ok2);
+  dhoro bodlano full: Style = rat_style_new();
+  dhoro s2: songkhya = full.fg(rat_color_rgb(10, 20, 30));
+  dhoro s3: songkhya = full.bg(
+    rat_color_named(RAT_COLOR_WHITE));
+  dhoro s4: songkhya = full.set_underline_color(
+    rat_color_indexed(3));
+  dhoro s5: songkhya = full.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s6: songkhya = full.sub_modifier(RAT_MOD_CROSSED_OUT);
+  dhoro k2: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok3: bul = rat_serde_style_json(&full, &bodlano json);
+  err = err + serde_print("style", "full", &json, ok3);
+  dhoro bodlano add_only: Style = rat_style_new();
+  dhoro s7: songkhya = add_only.add_modifier(
+    RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  dhoro k3: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok4: bul = rat_serde_style_json(&add_only,
+    &bodlano json);
+  err = err + serde_print("style", "add-bold-italic", &json,
+    ok4);
+  // reset-fields: fg/bg/underline Some(Reset), empty
+  // add/sub, constructed field-wise on both sides
+  // (Style::reset() has sub = all upstream, so it is
+  // not this value).
+  dhoro bodlano reset_fields: Style = rat_style_new();
+  dhoro s8: songkhya = reset_fields.fg(
+    rat_color_named(RAT_COLOR_RESET));
+  dhoro s9: songkhya = reset_fields.bg(
+    rat_color_named(RAT_COLOR_RESET));
+  dhoro sa: songkhya = reset_fields.set_underline_color(
+    rat_color_named(RAT_COLOR_RESET));
+  dhoro k4: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok5: bul = rat_serde_style_json(&reset_fields,
+    &bodlano json);
+  err = err + serde_print("style", "reset-fields", &json, ok5);
+  ferot err;
+}
+kaj serde_records_geometry() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  dhoro bodlano json: nijlekha = nijlekha_notun();
+  dhoro a0: songkhya = nijlekha_shuru(&bodlano json);
+  dhoro bodlano rect_zero: Rect = rat_rect_new(0, 0, 0, 0);
+  dhoro ok1: bul = rat_serde_rect_json(&rect_zero,
+    &bodlano json);
+  err = err + serde_print("rect", "zero", &json, ok1);
+  dhoro bodlano rect_1234: Rect = rat_rect_new(1, 2, 3, 4);
+  dhoro k1: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok2: bul = rat_serde_rect_json(&rect_1234,
+    &bodlano json);
+  err = err + serde_print("rect", "1-2-3-4", &json, ok2);
+  dhoro bodlano rect_max: Rect = rat_rect_new(0, 0, 65535,
+    65535);
+  dhoro k2: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok3: bul = rat_serde_rect_json(&rect_max, &bodlano json);
+  err = err + serde_print("rect", "max", &json, ok3);
+  dhoro bodlano pos_origin: Position = rat_position_new(0, 0);
+  dhoro k3: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok4: bul = rat_serde_position_json(&pos_origin,
+    &bodlano json);
+  err = err + serde_print("position", "origin", &json, ok4);
+  dhoro bodlano pos_1020: Position = rat_position_new(10, 20);
+  dhoro k4: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok5: bul = rat_serde_position_json(&pos_1020,
+    &bodlano json);
+  err = err + serde_print("position", "10-20", &json, ok5);
+  dhoro bodlano size_zero: Size = rat_size_new(0, 0);
+  dhoro k5: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok6: bul = rat_serde_size_json(&size_zero,
+    &bodlano json);
+  err = err + serde_print("size", "zero", &json, ok6);
+  dhoro bodlano size_80x24: Size = rat_size_new(80, 24);
+  dhoro k6: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok7: bul = rat_serde_size_json(&size_80x24,
+    &bodlano json);
+  err = err + serde_print("size", "80x24", &json, ok7);
+  dhoro bodlano margin_zero: Margin = rat_margin_new(0, 0);
+  dhoro k7: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok8: bul = rat_serde_margin_json(&margin_zero,
+    &bodlano json);
+  err = err + serde_print("margin", "zero", &json, ok8);
+  dhoro bodlano margin_21: Margin = rat_margin_new(2, 1);
+  dhoro k8: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok9: bul = rat_serde_margin_json(&margin_21,
+    &bodlano json);
+  err = err + serde_print("margin", "2-1", &json, ok9);
+  dhoro bodlano offset_zero: Offset = rat_offset_new(0, 0);
+  dhoro k9: songkhya = nijlekha_khali(&bodlano json);
+  dhoro oka: bul = rat_serde_offset_json(&offset_zero,
+    &bodlano json);
+  err = err + serde_print("offset", "zero", &json, oka);
+  dhoro bodlano offset_neg: Offset = rat_offset_new(0 - 3, 7);
+  dhoro ka: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okb: bul = rat_serde_offset_json(&offset_neg,
+    &bodlano json);
+  err = err + serde_print("offset", "neg3-7", &json, okb);
+  dhoro bodlano padding_zero: Padding = rat_padding_new(0, 0,
+    0, 0);
+  dhoro kb: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okc: bul = rat_serde_padding_json(&padding_zero,
+    &bodlano json);
+  err = err + serde_print("padding", "zero", &json, okc);
+  dhoro bodlano padding_1234: Padding = rat_padding_new(1, 2,
+    3, 4);
+  dhoro kc: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okd: bul = rat_serde_padding_json(&padding_1234,
+    &bodlano json);
+  err = err + serde_print("padding", "1-2-3-4", &json, okd);
+  // constraint records (kind, a, b; b only for Ratio)
+  dhoro bodlano con_min: Constraint = rat_constraint_new(
+    RAT_CON_MIN, 0, 0);
+  dhoro kd: songkhya = nijlekha_khali(&bodlano json);
+  dhoro oke: bul = rat_serde_constraint_json(&con_min,
+    &bodlano json);
+  err = err + serde_print("constraint", "min-0", &json, oke);
+  dhoro bodlano con_max: Constraint = rat_constraint_new(
+    RAT_CON_MAX, 20, 0);
+  dhoro ke: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okf: bul = rat_serde_constraint_json(&con_max,
+    &bodlano json);
+  err = err + serde_print("constraint", "max-20", &json, okf);
+  dhoro bodlano con_len: Constraint = rat_constraint_new(
+    RAT_CON_LENGTH, 10, 0);
+  dhoro kf: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okg: bul = rat_serde_constraint_json(&con_len,
+    &bodlano json);
+  err = err + serde_print("constraint", "length-10", &json,
+    okg);
+  dhoro bodlano con_pct50: Constraint = rat_constraint_new(
+    RAT_CON_PERCENTAGE, 50, 0);
+  dhoro kg: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okh: bul = rat_serde_constraint_json(&con_pct50,
+    &bodlano json);
+  err = err + serde_print("constraint", "percentage-50",
+    &json, okh);
+  dhoro bodlano con_pct100: Constraint = rat_constraint_new(
+    RAT_CON_PERCENTAGE, 100, 0);
+  dhoro kh: songkhya = nijlekha_khali(&bodlano json);
+  dhoro oki: bul = rat_serde_constraint_json(&con_pct100,
+    &bodlano json);
+  err = err + serde_print("constraint", "percentage-100",
+    &json, oki);
+  dhoro bodlano con_ratio: Constraint = rat_constraint_new(
+    RAT_CON_RATIO, 1, 3);
+  dhoro ki: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okj: bul = rat_serde_constraint_json(&con_ratio,
+    &bodlano json);
+  err = err + serde_print("constraint", "ratio-1-3", &json,
+    okj);
+  dhoro bodlano con_fill1: Constraint = rat_constraint_new(
+    RAT_CON_FILL, 1, 0);
+  dhoro kj: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okk: bul = rat_serde_constraint_json(&con_fill1,
+    &bodlano json);
+  err = err + serde_print("constraint", "fill-1", &json, okk);
+  dhoro bodlano con_fill0: Constraint = rat_constraint_new(
+    RAT_CON_FILL, 0, 0);
+  dhoro kk: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okl: bul = rat_serde_constraint_json(&con_fill0,
+    &bodlano json);
+  err = err + serde_print("constraint", "fill-0", &json, okl);
+  err = err + serde_emit_scalar(3, "spacing", "space-0", 0);
+  err = err + serde_emit_scalar(3, "spacing", "space-2", 2);
+  err = err + serde_emit_scalar(3, "spacing", "overlap-1",
+    0 - 1);
+  ferot err;
+}
+kaj serde_records_layout_cell_buffer() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  dhoro bodlano json: nijlekha = nijlekha_notun();
+  dhoro a0: songkhya = nijlekha_shuru(&bodlano json);
+  dhoro bodlano layout_default: Layout = rat_layout_new(
+    RAT_DIR_VERTICAL);
+  dhoro ok1: bul = rat_serde_layout_json(&layout_default,
+    &bodlano json);
+  err = err + serde_print("layout", "default", &json, ok1);
+  dhoro bodlano layout_custom: Layout = rat_layout_new(
+    RAT_DIR_HORIZONTAL);
+  dhoro l1: songkhya = layout_custom.add_length(10);
+  dhoro l2: songkhya = layout_custom.add_ratio(1, 3);
+  dhoro l3: songkhya = layout_custom.add_fill(1);
+  dhoro l4: songkhya = layout_custom.set_margin(2, 1);
+  dhoro l5: songkhya = layout_custom.set_flex(RAT_FLEX_END);
+  dhoro l6: songkhya = layout_custom.set_spacing(0 - 1);
+  dhoro k1: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok2: bul = rat_serde_layout_json(&layout_custom,
+    &bodlano json);
+  err = err + serde_print("layout", "custom", &json, ok2);
+  dhoro bodlano cell_empty: Cell = rat_cell_new();
+  dhoro k2: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok3: bul = rat_serde_cell_json(&cell_empty,
+    &bodlano json);
+  err = err + serde_print("cell", "empty", &json, ok3);
+  dhoro bodlano cell_styled: Cell = rat_cell_new();
+  dhoro c1: songkhya = cell_styled.set_symbol("x");
+  dhoro c2: songkhya = cell_styled.set_fg(
+    rat_color_named(RAT_COLOR_RED));
+  dhoro c3: songkhya = cell_styled.set_bg(
+    rat_color_named(RAT_COLOR_BLUE));
+  dhoro c4: songkhya = cell_styled.set_modifier(RAT_MOD_BOLD);
+  dhoro k3: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok4: bul = rat_serde_cell_json(&cell_styled,
+    &bodlano json);
+  err = err + serde_print("cell", "styled-x", &json, ok4);
+  dhoro bodlano cell_wide: Cell = rat_cell_new();
+  dhoro c5: songkhya = cell_wide.set_symbol("世");
+  dhoro k4: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok5: bul = rat_serde_cell_json(&cell_wide,
+    &bodlano json);
+  err = err + serde_print("cell", "wide", &json, ok5);
+  dhoro bodlano cell_diff_skip: Cell = rat_cell_new();
+  dhoro c6: songkhya = cell_diff_skip.set_symbol("x");
+  dhoro c6b: songkhya = rat_cell_set_diff_option(
+    &bodlano cell_diff_skip, RAT_CELL_DIFF_SKIP, 0);
+  dhoro k5: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok6: bul = rat_serde_cell_json(&cell_diff_skip,
+    &bodlano json);
+  err = err + serde_print("cell", "diff-skip", &json, ok6);
+  dhoro bodlano cell_diff_forced: Cell = rat_cell_new();
+  dhoro c7: songkhya = cell_diff_forced.set_symbol("x");
+  dhoro c7b: songkhya = rat_cell_set_diff_option(
+    &bodlano cell_diff_forced,
+    RAT_CELL_DIFF_FORCED_WIDTH, 2);
+  dhoro k6: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok7: bul = rat_serde_cell_json(&cell_diff_forced,
+    &bodlano json);
+  err = err + serde_print("cell", "diff-forced-width-2",
+    &json, ok7);
+  dhoro bodlano cell_skip_true: Cell = rat_cell_new();
+  dhoro c8: songkhya = cell_skip_true.set_symbol("x");
+  dhoro c8b: songkhya = rat_cell_set_skip(
+    &bodlano cell_skip_true, 1);
+  dhoro k7: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok8: bul = rat_serde_cell_json(&cell_skip_true,
+    &bodlano json);
+  err = err + serde_print("cell", "skip-true", &json, ok8);
+  dhoro bodlano buf_empty: Buffer = rat_buffer_empty(2, 2);
+  dhoro k8: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok9: bul = rat_serde_buffer_json(&buf_empty,
+    &bodlano json);
+  err = err + serde_print("buffer", "empty-2x2", &json, ok9);
+  dhoro bodlano lines_text: Text = rat_text_from("ab\ncd");
+  dhoro bodlano buf_lines: Buffer = rat_buffer_with_lines(
+    &lines_text);
+  dhoro bodlano red_style: Style = rat_style_new();
+  dhoro r1: songkhya = red_style.fg(
+    rat_color_named(RAT_COLOR_RED));
+  dhoro r2: songkhya = buf_lines.set_string(0, 0, "a",
+    &red_style);
+  dhoro k9: songkhya = nijlekha_khali(&bodlano json);
+  dhoro oka: bul = rat_serde_buffer_json(&buf_lines,
+    &bodlano json);
+  err = err + serde_print("buffer", "with-lines", &json, oka);
+  dhoro bodlano rgb_cell: Cell = rat_cell_new();
+  dhoro r3: songkhya = rgb_cell.set_symbol("x");
+  dhoro r4: songkhya = rgb_cell.set_fg(rat_color_rgb(1, 2, 3));
+  dhoro bodlano rgb_area: Rect = rat_rect_new(0, 0, 1, 1);
+  dhoro bodlano buf_rgb: Buffer = rat_buffer_filled(&rgb_area,
+    &rgb_cell);
+  dhoro ka: songkhya = nijlekha_khali(&bodlano json);
+  dhoro okb: bul = rat_serde_buffer_json(&buf_rgb,
+    &bodlano json);
+  err = err + serde_print("buffer", "rgb-1x1", &json, okb);
+  ferot err;
+}
+kaj serde_records_states() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  dhoro bodlano json: nijlekha = nijlekha_notun();
+  dhoro a0: songkhya = nijlekha_shuru(&bodlano json);
+  dhoro bodlano list_default: ListState = rat_list_state_new();
+  dhoro ok1: bul = rat_serde_list_state_json(&list_default,
+    &bodlano json);
+  err = err + serde_print("list-state", "default", &json, ok1);
+  dhoro bodlano list_sel: ListState = rat_list_state_new();
+  dhoro s1: songkhya = list_sel.select(8);
+  dhoro s2: songkhya = list_sel.set_offset(4);
+  dhoro k1: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok2: bul = rat_serde_list_state_json(&list_sel,
+    &bodlano json);
+  err = err + serde_print("list-state", "offset4-selected8",
+    &json, ok2);
+  dhoro bodlano table_default: TableState =
+    rat_table_state_new();
+  dhoro k2: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok3: bul = rat_serde_table_state_json(&table_default,
+    &bodlano json);
+  err = err + serde_print("table-state", "default", &json, ok3);
+  dhoro bodlano table_sel: TableState = rat_table_state_new();
+  dhoro s3: songkhya = table_sel.select(8);
+  dhoro s4: songkhya = table_sel.select_column(0);
+  dhoro s5: songkhya = table_sel.set_offset(4);
+  dhoro k3: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok4: bul = rat_serde_table_state_json(&table_sel,
+    &bodlano json);
+  err = err + serde_print("table-state",
+    "offset4-selected8-column0", &json, ok4);
+  dhoro bodlano table_sel1: TableState = rat_table_state_new();
+  dhoro s6: songkhya = table_sel1.select(1);
+  dhoro k4: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok5: bul = rat_serde_table_state_json(&table_sel1,
+    &bodlano json);
+  err = err + serde_print("table-state",
+    "selected1-no-column", &json, ok5);
+  dhoro bodlano scroll_new: ScrollbarState =
+    rat_scrollbar_state_new(10);
+  dhoro k5: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok6: bul = rat_serde_scrollbar_state_json(&scroll_new,
+    &bodlano json);
+  err = err + serde_print("scrollbar-state", "new-10", &json,
+    ok6);
+  dhoro bodlano scroll_pos: ScrollbarState =
+    rat_scrollbar_state_new(10);
+  dhoro s7: songkhya = scroll_pos.position(8);
+  dhoro k6: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok7: bul = rat_serde_scrollbar_state_json(&scroll_pos,
+    &bodlano json);
+  err = err + serde_print("scrollbar-state",
+    "content10-pos8-viewport0", &json, ok7);
+  dhoro bodlano scroll_full: ScrollbarState =
+    rat_scrollbar_state_new(100);
+  dhoro s8: songkhya = scroll_full.viewport_content_length(10);
+  dhoro s9: songkhya = scroll_full.position(50);
+  dhoro k7: songkhya = nijlekha_khali(&bodlano json);
+  dhoro ok8: bul = rat_serde_scrollbar_state_json(&scroll_full,
+    &bodlano json);
+  err = err + serde_print("scrollbar-state",
+    "content100-pos50-viewport10", &json, ok8);
+  ferot err;
+}
+// Record order matches the oracle table exactly:
+// color/modifier/borders, style, rect..padding,
+// constraint, spacing, enums, layout, cell, buffer,
+// states.
+kaj serde_records() -> songkhya {
+  dhoro bodlano err: songkhya = 0;
+  err = err + serde_records_scalars();
+  err = err + serde_records_style();
+  err = err + serde_records_geometry();
+  err = err + serde_records_enums();
+  err = err + serde_records_layout_cell_buffer();
+  err = err + serde_records_states();
+  jodi err > 0 { ferot 1; }
+  ferot 0;
+}
+// ---- serde-parse mode ----
+// Slice of `all` [start, start+len) equals literal?
+kaj serde_slice_eq(all: &nijlekha, start: songkhya,
+    len: songkhya, lit: &lekha) -> bul {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro ok: bul = lekha_jog(&bodlano tmp, lit);
+  jodi nijlekha_doirgho(&tmp) != len { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    jodi nijlekha_bait_e(all, start + i)
+        != nijlekha_bait_e(&tmp, i) {
+      ferot mittha;
+    }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj serde_slice_copy(all: &nijlekha, start: songkhya,
+    len: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro ok: bul = bait_jog(out,
+      nijlekha_bait_e(all, start + i));
+    i = i + 1;
+  }
+  ferot len;
+}
+// Parse one record's JSON by family and re-serialize
+// into out. Returns 0 ok, 1 on parse/serialize error
+// or unknown family.
+kaj serde_parse_family(family: &nijlekha, json: &nijlekha,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro view: &lekha = nijlekha_lekha(json);
+  dhoro flen: songkhya = nijlekha_doirgho(family);
+  // scalar families: parse returns the value
+  jodi serde_slice_eq(family, 0, flen, "color") {
+    dhoro v: songkhya = rat_serde_parse_color(view);
+    jodi v == 0 - 2 { ferot 1; }
+    jodi rat_serde_color_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "modifier") {
+    dhoro v: songkhya = rat_serde_parse_modifier(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_modifier_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "borders") {
+    dhoro v: songkhya = rat_serde_parse_borders(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_borders_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "spacing") {
+    dhoro v: songkhya = rat_serde_parse_spacing(view);
+    jodi v == 2147483647 { ferot 1; }
+    jodi rat_serde_spacing_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "direction") {
+    dhoro v: songkhya = rat_serde_parse_direction(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_direction_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "alignment") {
+    dhoro v: songkhya = rat_serde_parse_alignment(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_alignment_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "vertical-alignment") {
+    dhoro v: songkhya = rat_serde_parse_vertical_alignment(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_vertical_alignment_json(v, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "flex") {
+    dhoro v: songkhya = rat_serde_parse_flex(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_flex_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "border-type") {
+    dhoro v: songkhya = rat_serde_parse_border_type(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_border_type_json(v, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "highlight-spacing") {
+    dhoro v: songkhya = rat_serde_parse_highlight_spacing(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_highlight_spacing_json(v, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "list-direction") {
+    dhoro v: songkhya = rat_serde_parse_list_direction(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_list_direction_json(v, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "render-direction") {
+    dhoro v: songkhya = rat_serde_parse_render_direction(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_render_direction_json(v, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen,
+      "scrollbar-orientation") {
+    dhoro v: songkhya = rat_serde_parse_scrollbar_orientation(
+      view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_scrollbar_orientation_json(v, out)
+        == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "scroll-direction") {
+    dhoro v: songkhya = rat_serde_parse_scroll_direction(view);
+    jodi v < 0 { ferot 1; }
+    jodi rat_serde_scroll_direction_json(v, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  // handle families: parse into a fresh target, then
+  // re-serialize the target
+  jodi serde_slice_eq(family, 0, flen, "style") {
+    dhoro bodlano target: Style = rat_style_new();
+    jodi rat_serde_parse_style(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_style_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "rect") {
+    dhoro bodlano target: Rect = rat_rect_new(0, 0, 0, 0);
+    jodi rat_serde_parse_rect(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_rect_json(&target, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "position") {
+    dhoro bodlano target: Position = rat_position_new(0, 0);
+    jodi rat_serde_parse_position(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_position_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "size") {
+    dhoro bodlano target: Size = rat_size_new(0, 0);
+    jodi rat_serde_parse_size(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_size_json(&target, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "margin") {
+    dhoro bodlano target: Margin = rat_margin_new(0, 0);
+    jodi rat_serde_parse_margin(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_margin_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "offset") {
+    dhoro bodlano target: Offset = rat_offset_new(0, 0);
+    jodi rat_serde_parse_offset(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_offset_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "padding") {
+    dhoro bodlano target: Padding = rat_padding_new(0, 0, 0, 0);
+    jodi rat_serde_parse_padding(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_padding_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "constraint") {
+    dhoro bodlano target: Constraint = rat_constraint_new(
+      RAT_CON_LENGTH, 0, 0);
+    jodi rat_serde_parse_constraint(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_constraint_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "layout") {
+    dhoro bodlano target: Layout = rat_layout_new(
+      RAT_DIR_VERTICAL);
+    jodi rat_serde_parse_layout(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_layout_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "cell") {
+    dhoro bodlano target: Cell = rat_cell_new();
+    jodi rat_serde_parse_cell(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_cell_json(&target, out) == mittha { ferot 1; }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "buffer") {
+    dhoro bodlano target: Buffer = rat_buffer_empty(1, 1);
+    jodi rat_serde_parse_buffer(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_buffer_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "list-state") {
+    dhoro bodlano target: ListState = rat_list_state_new();
+    jodi rat_serde_parse_list_state(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_list_state_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "table-state") {
+    dhoro bodlano target: TableState = rat_table_state_new();
+    jodi rat_serde_parse_table_state(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_table_state_json(&target, out) == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  jodi serde_slice_eq(family, 0, flen, "scrollbar-state") {
+    dhoro bodlano target: ScrollbarState =
+      rat_scrollbar_state_new(0);
+    jodi rat_serde_parse_scrollbar_state(view, &bodlano target)
+        == mittha {
+      ferot 1;
+    }
+    jodi rat_serde_scrollbar_state_json(&target, out)
+        == mittha {
+      ferot 1;
+    }
+    ferot 0;
+  }
+  ferot 1;
+}
+// Read all of stdin, then process one SERDE record
+// per line. Split on the first three spaces only:
+// modifier/borders JSON strings contain " | ".
+kaj serde_parse_stdin() -> songkhya {
+  dhoro bodlano all: nijlekha = nijlekha_notun();
+  dhoro a0: songkhya = nijlekha_shuru(&bodlano all);
+  dhoro bodlano reader: failpathok = failpathok_notun();
+  dhoro opened: folafol<songkhya, songkhya> =
+    failpathok_kholo("/dev/stdin", &bodlano reader);
+  dhoro bodlano open_rc: songkhya = 0;
+  milao opened { thik(v) => { open_rc = 0; } bhul(e) => {
+    open_rc = e;
+  } }
+  jodi open_rc != 0 {
+    dhoro e1: songkhya = bhul_chhapao_line(
+      "serde-parse: cannot open /dev/stdin");
+    ferot 1;
+  }
+  dhoro bodlano reading: songkhya = 1;
+  jotokkhon reading == 1 {
+    dhoro bodlano chunk: nijlekha = nijlekha_notun();
+    dhoro a1: songkhya = nijlekha_shuru(&bodlano chunk);
+    dhoro got: folafol<songkhya, songkhya> =
+      failpathok_poro(&bodlano reader, &bodlano chunk, 8192);
+    dhoro bodlano got_n: songkhya = 0;
+    dhoro bodlano got_err: songkhya = 0;
+    milao got { thik(v) => { got_n = v; } bhul(e) => {
+      got_err = e;
+    } }
+    jodi got_err != 0 {
+      dhoro e2: songkhya = bhul_chhapao_line(
+        "serde-parse: stdin read error");
+      dhoro c1: songkhya = failpathok_bondho(&bodlano reader);
+      ferot 1;
+    }
+    jodi got_n == 0 {
+      reading = 0;
+    } nahole {
+      dhoro j1: bul = lekha_jog(&bodlano all,
+        nijlekha_lekha(&chunk));
+    }
+    dhoro m1: songkhya = nijlekha_mukto(&bodlano chunk);
+  }
+  dhoro c2: songkhya = failpathok_bondho(&bodlano reader);
+  dhoro total: songkhya = nijlekha_doirgho(&all);
+  dhoro bodlano pos: songkhya = 0;
+  jotokkhon pos < total {
+    dhoro bodlano line_end: songkhya = pos;
+    dhoro bodlano scanning: songkhya = 1;
+    jotokkhon scanning == 1 {
+      jodi line_end >= total {
+        scanning = 0;
+      } nahole jodi nijlekha_bait_e(&all, line_end) == 10 {
+        scanning = 0;
+      } nahole {
+        line_end = line_end + 1;
+      }
+    }
+    jodi line_end > pos {
+      // find the first three spaces in [pos, line_end)
+      dhoro bodlano sp1: songkhya = 0 - 1;
+      dhoro bodlano sp2: songkhya = 0 - 1;
+      dhoro bodlano sp3: songkhya = 0 - 1;
+      dhoro bodlano i: songkhya = pos;
+      jotokkhon i < line_end {
+        jodi nijlekha_bait_e(&all, i) == 32 {
+          jodi sp1 < 0 { sp1 = i; }
+          nahole jodi sp2 < 0 { sp2 = i; }
+          nahole jodi sp3 < 0 { sp3 = i; }
+        }
+        i = i + 1;
+      }
+      jodi sp3 < 0 {
+        dhoro e3: songkhya = bhul_chhapao_line(
+          "serde-parse: malformed record");
+        ferot 1;
+      }
+      jodi serde_slice_eq(&all, pos, sp1 - pos, "SERDE")
+          == mittha {
+        dhoro e4: songkhya = bhul_chhapao_line(
+          "serde-parse: bad tag");
+        ferot 1;
+      }
+      dhoro bodlano family: nijlekha = nijlekha_notun();
+      dhoro a2: songkhya = nijlekha_shuru(&bodlano family);
+      dhoro cp1: songkhya = serde_slice_copy(&all, sp1 + 1,
+        sp2 - sp1 - 1, &bodlano family);
+      dhoro bodlano name: nijlekha = nijlekha_notun();
+      dhoro a3: songkhya = nijlekha_shuru(&bodlano name);
+      dhoro cp2: songkhya = serde_slice_copy(&all, sp2 + 1,
+        sp3 - sp2 - 1, &bodlano name);
+      dhoro bodlano json_in: nijlekha = nijlekha_notun();
+      dhoro a4: songkhya = nijlekha_shuru(&bodlano json_in);
+      dhoro cp3: songkhya = serde_slice_copy(&all, sp3 + 1,
+        line_end - sp3 - 1, &bodlano json_in);
+      dhoro bodlano json_out: nijlekha = nijlekha_notun();
+      dhoro a5: songkhya = nijlekha_shuru(&bodlano json_out);
+      dhoro rc: songkhya = serde_parse_family(&family,
+        &json_in, &bodlano json_out);
+      jodi rc != 0 {
+        dhoro e5: songkhya = bhul_chhapao(
+          "serde-parse: failed: ");
+        dhoro e6: songkhya = bhul_chhapao(
+          nijlekha_lekha(&family));
+        dhoro e7: songkhya = bhul_chhapao(" ");
+        dhoro e8: songkhya = bhul_chhapao(
+          nijlekha_lekha(&name));
+        dhoro e9: songkhya = bhul_chhapao_line("");
+        ferot 1;
+      }
+      dhoro q1: songkhya = chhapao("SERDE ");
+      dhoro q2: songkhya = nijlekha_chhapao(&family);
+      dhoro q3: songkhya = chhapao(" ");
+      dhoro q4: songkhya = nijlekha_chhapao(&name);
+      dhoro q5: songkhya = chhapao(" ");
+      dhoro q6: songkhya = nijlekha_chhapao(&json_out);
+      dhoro q7: songkhya = chhapao_line("");
+    }
+    pos = line_end + 1;
+  }
+  ferot 0;
+}
+
 kaj mul() -> songkhya {
+  // Step 11 serde modes (argv via std/fs); no argument
+  // keeps the original scene/byte/layout output
+  // byte-identical.
+  jodi juktisomuho_gona() > 1 {
+    jodi jukti_mil(1, "serde") {
+      jodi juktisomuho_gona() == 2 { ferot serde_records(); }
+    }
+    jodi jukti_mil(1, "serde-parse") {
+      jodi juktisomuho_gona() == 2 {
+        ferot serde_parse_stdin();
+      }
+    }
+    dhoro ue: songkhya = bhul_chhapao_line(
+      "usage: ratatui-scenes [serde|serde-parse]");
+    ferot 2;
+  }
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
   dhoro r03: songkhya = scene_double_borders();

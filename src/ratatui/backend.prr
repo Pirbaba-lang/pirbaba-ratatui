@@ -552,6 +552,15 @@ kaj rat_backend_no_color(b: &CrosstermBackend) -> songkhya {
 // Changed cells iterate row-major over cur's area;
 // empty-symbol skip cells are neither emitted nor
 // counted and do not move the tracked cursor/style.
+// CellDiffOption: an is_skip cell in cur (diff_option
+// Skip, or skip flag with diff_option None) is never
+// emitted, and an AlwaysUpdate cell in cur is emitted
+// even when unchanged (the empty-symbol gate still
+// wins for an empty AlwaysUpdate cell, as there is
+// nothing to print). ForcedWidth trailing-cell
+// skipping is not reproduced in this draw loop; it
+// lives in rat_buffer_diff_len/nth_* (buffer.prr).
+// Default options everywhere: byte-identical output.
 kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
   dhoro area: Rect = cur.area();
   dhoro bodlano count: songkhya = 0;
@@ -590,6 +599,14 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
       jodi bg != pbg { differ = 1; }
       jodi underline != p_underline { differ = 1; }
       jodi mods != rtw_w(pi, 4) { differ = 1; }
+      jodi cur.cell_diff_option_kind(x, y) ==
+          RAT_CELL_DIFF_ALWAYS_UPDATE { differ = 1; }
+      jodi cur.cell_diff_option_kind(x, y) ==
+          RAT_CELL_DIFF_SKIP { differ = 0; }
+      jodi cur.cell_diff_option_kind(x, y) ==
+          RAT_CELL_DIFF_NONE {
+        jodi cur.cell_skip(x, y) != 0 { differ = 0; }
+      }
       jodi differ == 1 {
         jodi rtw_w(ci, 1) > 0 {
           // move_cursor: only when not already there

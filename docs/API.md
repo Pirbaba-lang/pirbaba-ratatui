@@ -1296,3 +1296,81 @@ Date helpers: `rat_date_days_in_month(year, month)`,
 `rat_calendar_ghotona_bhandar_notun/aj`,
 `rat_tarikh_mashe_din/saptaher_din/leap_bachhor`
 (+ Bangla).
+
+## Serde JSON (Step 11)
+
+Exact upstream ratatui 0.30.2 serde JSON shapes
+(compact, declaration field order), so data
+interchanges with Rust ratatui apps. Serialize fns
+append to a caller-started `nijlekha` out-param and
+return `bul` (nothing appended on failure); handle
+parse fns take `(s: &lekha, &bodlano T) -> bul` and
+leave the target untouched on failure (temp + commit
+after trailing-garbage check). Scalar parses return
+the value with an error sentinel. Malformed input
+never crashes: depth cap 128, strict numbers,
+duplicate known field rejected, unknown fields
+ignored, trailing garbage rejected.
+
+- Colour/modifier/borders: `rat_serde_color_json`
+  (`"Red"`, `"#FF00FF"`, `"10"`; parse also accepts
+  legacy `{"Rgb":[r,g,b]}` / `{"Indexed":n}` and
+  FromStr spellings, error -2),
+  `rat_serde_modifier_json` / `rat_serde_borders_json`
+  (bitflags strings `"BOLD | ITALIC"`, empty `""`;
+  parse error -1), `rat_serde_style_json`
+  (skip unset colours and empty modifiers; default
+  `{}`; parse tolerates null/missing modifiers).
+- Geometry: `rat_serde_rect_json`,
+  `rat_serde_position_json`, `rat_serde_size_json`,
+  `rat_serde_margin_json`, `rat_serde_offset_json`,
+  `rat_serde_padding_json` (u16 range enforced;
+  Offset is i32). New handle types `Offset`,
+  `Padding`, `Constraint` with
+  `rat_offset_new/x/y`, `rat_padding_new/left/right/
+  top/bottom`, `rat_constraint_new/kind/a/b`.
+- Layout: `rat_serde_constraint_json`
+  (externally tagged `{"Length":10}`,
+  `{"Ratio":[1,3]}`), `rat_serde_spacing_json`
+  (signed; `{"Space":n}` / `{"Overlap":n}`, parse
+  error sentinel 2147483647),
+  `rat_serde_direction_json`,
+  `rat_serde_alignment_json`,
+  `rat_serde_vertical_alignment_json`,
+  `rat_serde_flex_json`, `rat_serde_layout_json`
+  (direction/constraints/margin/flex/spacing).
+- Cell/Buffer: `rat_serde_cell_json`,
+  `rat_serde_buffer_json`. Cell carries
+  diff_option/skip storage:
+  `rat_cell_set_diff_option(cell, kind, width)`,
+  `rat_cell_diff_option_kind/width`,
+  `rat_cell_set_skip`, `rat_cell_skip`, constants
+  `RAT_CELL_DIFF_NONE/SKIP/ALWAYS_UPDATE/
+  FORCED_WIDTH`; diff accessors honour
+  Skip/AlwaysUpdate/ForcedWidth. Fresh-empty cell
+  serializes symbol `null` (upstream `Cell::EMPTY`);
+  unset colour serializes as `"Reset"` (lossy).
+- Text (extension — upstream has no text serde):
+  `rat_serde_span_json` (`{"content":...,
+  "style":{...}}`), `rat_serde_line_json`,
+  `rat_serde_text_json` (spans/lines + style +
+  alignment; Text alignment not stored, always
+  `"Left"`).
+- Widget states/enums:
+  `rat_serde_list_state_json`,
+  `rat_serde_table_state_json` (old shape without
+  `selected_column` parses),
+  `rat_serde_scrollbar_state_json`,
+  `rat_serde_border_type_json` (Quadrant variants
+  unparseable — not in this port),
+  `rat_serde_highlight_spacing_json`,
+  `rat_serde_list_direction_json`,
+  `rat_serde_render_direction_json`,
+  `rat_serde_scrollbar_orientation_json`,
+  `rat_serde_scroll_direction_json`.
+- Parse twins: `rat_serde_parse_<name>` for every
+  serialize fn above.
+- Aliases: Banglish `rat_serde_<noun>_json_lekha` /
+  `rat_serde_<noun>_json_poro` and Bangla
+  `রাট_সের্ডে_<noun>_জেসন_লেখা/পড়ো` forms
+  (+ Bangla), 1:1:1 with the English fns.

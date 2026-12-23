@@ -1,0 +1,3327 @@
+// pirbaba-ratatui internal module: serde
+// Spliced by src/lib.prr after calendar, before aliases
+// (CL52 per-module cap); not a standalone import.
+//
+// Step 11: JSON serialize/parse for the core, layout,
+// style, text, buffer and state types, following the
+// upstream serde shapes of ratatui 0.30.2 /
+// ratatui-core 0.1.2 / ratatui-widgets 0.3.2 as
+// serde_json writes them compactly (field order is
+// declaration order). Serialize functions append to a
+// caller-started nijlekha and return bul; on mittha
+// nothing was appended (every value is validated
+// before the first byte is written). Parse functions
+// take JSON text; handle parses build into a temp and
+// copy its words into the target only on success, so a
+// failed parse leaves the target untouched. A target
+// handle with st == 0 (forged, never constructed) is a
+// parse/serialize error, never a crash.
+//
+// The JSON engine is hand-rolled here (writer escapes
+// exactly as serde_json: quote, backslash, \b \f \n
+// \r \t, other control bytes as \u00XX with lowercase
+// hex, non-ASCII raw UTF-8; parser is recursive
+// descent with a depth cap of 128, whitespace
+// tolerance, trailing-garbage rejection, \uXXXX
+// escapes with surrogate pairs, strict JSON numbers).
+// std/json.prr is a DOM with no builder API and
+// first-match duplicate keys, and this library keeps
+// lean imports (alloc/string only), so std is not
+// imported; that std gap is a candidate RT problem
+// for the coordinator. A lone surrogate in a \u
+// escape is a parse error. A float/exponent where an
+// integer field is expected is a parse error, as with
+// serde derive over serde_json. Unknown object fields
+// are ignored (serde derive default); a duplicate
+// known field is an error. Missing fields are errors
+// except where noted (Style fields, TableState
+// selected_column, Line/Text alignment).
+//
+// Documented divergences and lossy points:
+// - Color: Display string ("Reset".."White",
+//   "#FF00FF" uppercase hex, indexed decimal). Parse
+//   also accepts the legacy {"Rgb":[r,g,b]} and
+//   {"Indexed":n} objects, and FromStr spellings via
+//   the existing colour parser (bright-/light-/grey,
+//   case/space/dash/underscore-insensitive names).
+//   Display names ("DarkGray", "LightRed", "Reset")
+//   parse through that same pipeline. An unset colour
+//   (-1) is not a Color: rat_serde_color_json(-1)
+//   fails; Style skips unset fields; Cell writes
+//   unset as "Reset" and parses "Reset" back to the
+//   Reset code 0, not unset (upstream Cell fg/bg are
+//   Color, default Reset; ours are -1 unset).
+// - Modifier/Borders: bitflags string in bit order
+//   ("BOLD | ITALIC", empty is ""). Bits outside the
+//   known mask are a serialize error rather than
+//   invented names. Borders ALL (15) writes expanded
+//   "TOP | RIGHT | BOTTOM | LEFT"; parse also accepts
+//   "ALL". Parse trims spaces/tabs around segments;
+//   an empty or unknown segment is an error.
+// - Flex SpaceEvenly (our code 5) is a real upstream
+//   0.30.2 variant (ratatui-core layout::Flex, between
+//   SpaceBetween and SpaceAround); it writes
+//   "SpaceEvenly" and parses it back, and is part of
+//   the differential record table.
+// - BorderType custom (4) is a serialize error;
+//   "QuadrantInside"/"QuadrantOutside" are parse
+//   errors (upstream has them, this port does not).
+// - Cell symbol: upstream Cell::EMPTY has symbol None,
+//   written null. Our fresh/reset cell (symbol " ",
+//   fg/bg/underline unset -1, modifier 0, diff_option
+//   None, skip false) therefore also writes null, and
+//   so does our wide-char following cell (symbol "",
+//   with its stored style/diff_option/skip written as
+//   stored). Parse maps null back to "" EXCEPT when
+//   every other field is the fresh-empty default
+//   (fg/bg/underline "Reset", modifier "", diff_option
+//   "None", skip false), where it builds the fresh
+//   cell (" ", unset colours): upstream EMPTY and an
+//   empty Buffer then round-trip byte-identical and
+//   snapshot-identical. A " " cell with any non-default
+//   field (including an explicitly set Reset colour,
+//   code 0 rather than unset -1) writes " " and parses
+//   back as " ". The one lossy corner is an all-default
+//   "" cell: it writes null and parses back as the
+//   fresh " " cell (JSON identical, snapshot gains a
+//   space), which is exactly upstream's EMPTY.
+// - Cell diff_option/skip are stored (cell words 6/7,
+//   see buffer.prr): serialize writes "None"/"Skip"/
+//   "AlwaysUpdate"/{"ForcedWidth":n} and the skip bool
+//   from storage; parse accepts all of them and stores
+//   them, validating the ForcedWidth width 1..65535
+//   (upstream NonZeroU16).
+// - Span/Line/Text have no upstream serde in 0.30.2;
+//   the shapes here are a documented extension
+//   mirroring the fields: Span {"content","style"},
+//   Line {"spans","style","alignment"}, Text
+//   {"lines","style","alignment"}. Text has no
+//   alignment storage in this port: serialize always
+//   writes "Left"; parse accepts any valid alignment
+//   (or null/missing) and drops it, so a parsed
+//   "Center" Text re-serializes as "Left". Line
+//   alignment is stored and round-trips; null/missing
+//   alignment parses as Left (our default).
+// - u16 fields error outside 0..65535 on both sides;
+//   Offset is i32 range-checked; Ratio parts are u32;
+//   Spacing Space/Overlap values are u16. State
+//   usize fields (offset/selected/content_length/
+//   position/viewport_content_length) are capped at
+//   1000000000, the existing ScrollbarState clamp and
+//   ListState select-last sentinel; selected -1 is
+//   null. Buffer content length must equal area
+//   width*height and total cells are capped at
+//   1000000 on parse. Layout constraint count is
+//   capped at 10000 on parse.
+// - Direction codes: Vertical 0, Horizontal 1.
+//   Alignment Left/Center/Right 0/1/2;
+//   VerticalAlignment Top/Center/Bottom 0/1/2 (no
+//   storage in this port yet, codes only).
+//   ListDirection TopToBottom 0, BottomToTop 1
+//   (RAT_LIST_*). RenderDirection LeftToRight 0,
+//   RightToLeft 1 (RAT_SPARKLINE_* codes).
+//   ScrollbarOrientation VerticalRight 0,
+//   VerticalLeft 1, HorizontalBottom 2,
+//   HorizontalTop 3 (RAT_SCROLLBAR_*).
+//   ScrollDirection Forward 0, Backward 1 (new codes;
+//   only scroll_forward/scroll_backward methods
+//   existed). HighlightSpacing Always 0,
+//   WhenSelected 1, Never 2.
+// Internal helpers use the rtsd_ prefix: rts_ is
+// already the scrollbar module's prefix.
+
+// ================= Offset / Padding / Constraint =================
+// Handle structs like every other public type. No
+// bastobayon blocks: the free functions below are the
+// API (method-count budget stays lean, RT1 hoisting
+// is then a non-issue for the new types).
+// Offset words: 0 x 1 y (signed, stored raw; i32
+// range is checked at serialize time).
+// Padding words: 0 left 1 right 2 top 3 bottom
+// (negatives clamp to 0, like Margin; u16 range is
+// checked at serialize time).
+// Constraint words: 0 kind (RAT_CON_*) 1 a 2 b
+// (stored raw, like Layout constraint records; kind
+// and ranges are checked at serialize time).
+kathamo Offset { st: songkhya }
+kathamo Padding { st: songkhya }
+kathamo Constraint { st: songkhya }
+
+kaj rat_offset_new(x: songkhya, y: songkhya) -> Offset {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, x);
+  dhoro z2: songkhya = rt_wset(buf, 1, y);
+  ferot Offset { st: buf };
+}
+kaj rat_offset_x(offset: &Offset) -> songkhya {
+  ferot rt_w(offset.st, 0);
+}
+kaj rat_offset_y(offset: &Offset) -> songkhya {
+  ferot rt_w(offset.st, 1);
+}
+kaj rat_padding_new(left: songkhya, right: songkhya,
+    top: songkhya, bottom: songkhya) -> Padding {
+  dhoro buf: songkhya = rt_buf(4);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(left));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(right));
+  dhoro z3: songkhya = rt_wset(buf, 2, rt_clamp0(top));
+  dhoro z4: songkhya = rt_wset(buf, 3, rt_clamp0(bottom));
+  ferot Padding { st: buf };
+}
+kaj rat_padding_left(padding: &Padding) -> songkhya {
+  ferot rt_w(padding.st, 0);
+}
+kaj rat_padding_right(padding: &Padding) -> songkhya {
+  ferot rt_w(padding.st, 1);
+}
+kaj rat_padding_top(padding: &Padding) -> songkhya {
+  ferot rt_w(padding.st, 2);
+}
+kaj rat_padding_bottom(padding: &Padding) -> songkhya {
+  ferot rt_w(padding.st, 3);
+}
+kaj rat_constraint_new(kind: songkhya, a: songkhya,
+    b: songkhya) -> Constraint {
+  dhoro buf: songkhya = rt_buf(3);
+  dhoro z1: songkhya = rt_wset(buf, 0, kind);
+  dhoro z2: songkhya = rt_wset(buf, 1, a);
+  dhoro z3: songkhya = rt_wset(buf, 2, b);
+  ferot Constraint { st: buf };
+}
+kaj rat_constraint_kind(con: &Constraint) -> songkhya {
+  ferot rt_w(con.st, 0);
+}
+kaj rat_constraint_a(con: &Constraint) -> songkhya {
+  ferot rt_w(con.st, 1);
+}
+kaj rat_constraint_b(con: &Constraint) -> songkhya {
+  ferot rt_w(con.st, 2);
+}
+
+// ================= JSON writer helpers =================
+kaj rtsd_put(out: &bodlano nijlekha, s: &lekha) -> songkhya {
+  ferot rt_jog(out, s);
+}
+kaj rtsd_put_byte(out: &bodlano nijlekha,
+    b: songkhya) -> songkhya {
+  dhoro ok: bul = bait_jog(out, b);
+  ferot 1;
+}
+// decimal integer; callers range-check first, so the
+// value is never the i64 minimum.
+kaj rtsd_put_num(out: &bodlano nijlekha,
+    v: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = v;
+  jodi n < 0 {
+    dhoro a: songkhya = rtsd_put_byte(out, 45);
+    n = 0 - n;
+  }
+  dhoro buf: songkhya = boraddo(24);
+  dhoro bodlano digits: songkhya = 0;
+  jodi n == 0 {
+    onirapod { dhoro w: songkhya = lekho8(buf, 0, 48); }
+    digits = 1;
+  }
+  jotokkhon n > 0 {
+    onirapod {
+      dhoro w: songkhya = lekho8(buf, digits, 48 + (n % 10));
+    }
+    digits = digits + 1;
+    n = n / 10;
+  }
+  dhoro bodlano i: songkhya = digits - 1;
+  jotokkhon i >= 0 {
+    dhoro b: songkhya = rt_b(buf, i);
+    dhoro c: songkhya = rtsd_put_byte(out, b);
+    i = i - 1;
+  }
+  ferot digits;
+}
+kaj rtsd_hex_lower(d: songkhya) -> songkhya {
+  jodi d < 10 { ferot 48 + d; }
+  ferot 87 + d;
+}
+kaj rtsd_hex_upper(d: songkhya) -> songkhya {
+  jodi d < 10 { ferot 48 + d; }
+  ferot 55 + d;
+}
+// quoted JSON string from ptr/len, serde_json escapes;
+// bytes >= 0x20 other than quote/backslash go raw
+// (non-ASCII stays raw UTF-8, DEL 0x7f is not escaped
+// by serde_json either).
+kaj rtsd_put_string_ptr(out: &bodlano nijlekha,
+    p: songkhya, len: songkhya) -> songkhya {
+  dhoro q1: songkhya = rtsd_put_byte(out, 34);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro b: songkhya = rt_b(p, i);
+    jodi b == 34 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 34);
+    } nahole jodi b == 92 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 92);
+    } nahole jodi b == 8 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 98);
+    } nahole jodi b == 12 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 102);
+    } nahole jodi b == 10 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 110);
+    } nahole jodi b == 13 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 114);
+    } nahole jodi b == 9 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 116);
+    } nahole jodi b < 32 {
+      dhoro a: songkhya = rtsd_put_byte(out, 92);
+      dhoro c: songkhya = rtsd_put_byte(out, 117);
+      dhoro d: songkhya = rtsd_put_byte(out, 48);
+      dhoro e: songkhya = rtsd_put_byte(out, 48);
+      dhoro f: songkhya = rtsd_put_byte(out,
+        rtsd_hex_lower(b / 16));
+      dhoro g: songkhya = rtsd_put_byte(out,
+        rtsd_hex_lower(b % 16));
+    } nahole {
+      dhoro a: songkhya = rtsd_put_byte(out, b);
+    }
+    i = i + 1;
+  }
+  dhoro q2: songkhya = rtsd_put_byte(out, 34);
+  ferot len;
+}
+kaj rtsd_put_string(out: &bodlano nijlekha,
+    s: &lekha) -> songkhya {
+  ferot rtsd_put_string_ptr(out, rt_lekha_ptr(s),
+    s.doirgho());
+}
+// "key": with no space, serde_json compact style
+kaj rtsd_put_key(out: &bodlano nijlekha,
+    key: &lekha) -> songkhya {
+  dhoro a: songkhya = rtsd_put_string(out, key);
+  ferot rtsd_put_byte(out, 58);
+}
+
+// ================= validation =================
+kaj rtsd_in(v: songkhya, lo: songkhya,
+    hi: songkhya) -> bul {
+  jodi v < lo { ferot mittha; }
+  jodi v > hi { ferot mittha; }
+  ferot sotto;
+}
+kaj rtsd_color_ok(c: songkhya) -> bul {
+  jodi rtsd_in(c, 0, 16) { ferot sotto; }
+  jodi rtsd_in(c, 1048576, 17825791) { ferot sotto; }
+  jodi rtsd_in(c, 17825792, 17826047) { ferot sotto; }
+  ferot mittha;
+}
+// -1 unset, or a real colour
+kaj rtsd_color_or_unset_ok(c: songkhya) -> bul {
+  jodi c == 0 - 1 { ferot sotto; }
+  ferot rtsd_color_ok(c);
+}
+kaj rtsd_modifier_ok(bits: songkhya) -> bul {
+  jodi bits < 0 { ferot mittha; }
+  jodi (bits & 511) != bits { ferot mittha; }
+  ferot sotto;
+}
+kaj rtsd_borders_ok(bits: songkhya) -> bul {
+  jodi bits < 0 { ferot mittha; }
+  jodi (bits & 15) != bits { ferot mittha; }
+  ferot sotto;
+}
+kaj rtsd_style_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rtsd_color_or_unset_ok(rt_w(buf, 0)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_color_or_unset_ok(rt_w(buf, 1)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_color_or_unset_ok(rt_w(buf, 4)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_modifier_ok(rt_w(buf, 2)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_modifier_ok(rt_w(buf, 3)) == mittha {
+    ferot mittha;
+  }
+  ferot sotto;
+}
+kaj rtsd_constraint_ok(kind: songkhya, a: songkhya,
+    b: songkhya) -> bul {
+  jodi kind == RAT_CON_RATIO {
+    jodi rtsd_in(a, 0, 4294967295) == mittha {
+      ferot mittha;
+    }
+    ferot rtsd_in(b, 0, 4294967295);
+  }
+  jodi kind == RAT_CON_LENGTH { ferot rtsd_in(a, 0, 65535); }
+  jodi kind == RAT_CON_PERCENTAGE {
+    ferot rtsd_in(a, 0, 65535);
+  }
+  jodi kind == RAT_CON_MIN { ferot rtsd_in(a, 0, 65535); }
+  jodi kind == RAT_CON_MAX { ferot rtsd_in(a, 0, 65535); }
+  jodi kind == RAT_CON_FILL { ferot rtsd_in(a, 0, 65535); }
+  ferot mittha;
+}
+kaj rtsd_spacing_ok(v: songkhya) -> bul {
+  ferot rtsd_in(v, 0 - 65535, 65535);
+}
+
+// ================= enum / flag / colour writers =================
+// enum kind ids: 0 direction 1 alignment
+// 2 vertical_alignment 3 flex 4 border_type
+// 5 highlight_spacing 6 list_direction
+// 7 render_direction 8 scrollbar_orientation
+// 9 scroll_direction
+kaj rtsd_enum_max(kind: songkhya) -> songkhya {
+  jodi kind == 0 { ferot 1; }
+  jodi kind == 1 { ferot 2; }
+  jodi kind == 2 { ferot 2; }
+  jodi kind == 3 { ferot 6; }
+  jodi kind == 4 { ferot 3; }
+  jodi kind == 5 { ferot 2; }
+  jodi kind == 6 { ferot 1; }
+  jodi kind == 7 { ferot 1; }
+  jodi kind == 8 { ferot 3; }
+  jodi kind == 9 { ferot 1; }
+  ferot 0 - 1;
+}
+kaj rtsd_enum_ok(kind: songkhya, code: songkhya) -> bul {
+  ferot rtsd_in(code, 0, rtsd_enum_max(kind));
+}
+// writes the quoted variant name; caller validated
+kaj rtsd_enum_write(kind: songkhya, code: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi kind == 0 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Vertical"); }
+    ferot rtsd_put_string(out, "Horizontal");
+  }
+  jodi kind == 1 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Left"); }
+    jodi code == 1 { ferot rtsd_put_string(out, "Center"); }
+    ferot rtsd_put_string(out, "Right");
+  }
+  jodi kind == 2 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Top"); }
+    jodi code == 1 { ferot rtsd_put_string(out, "Center"); }
+    ferot rtsd_put_string(out, "Bottom");
+  }
+  jodi kind == 3 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Legacy"); }
+    jodi code == 1 { ferot rtsd_put_string(out, "Start"); }
+    jodi code == 2 { ferot rtsd_put_string(out, "End"); }
+    jodi code == 3 { ferot rtsd_put_string(out, "Center"); }
+    jodi code == 4 {
+      ferot rtsd_put_string(out, "SpaceBetween");
+    }
+    jodi code == 5 {
+      ferot rtsd_put_string(out, "SpaceEvenly");
+    }
+    ferot rtsd_put_string(out, "SpaceAround");
+  }
+  jodi kind == 4 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Plain"); }
+    jodi code == 1 { ferot rtsd_put_string(out, "Rounded"); }
+    jodi code == 2 { ferot rtsd_put_string(out, "Double"); }
+    ferot rtsd_put_string(out, "Thick");
+  }
+  jodi kind == 5 {
+    jodi code == 0 { ferot rtsd_put_string(out, "Always"); }
+    jodi code == 1 {
+      ferot rtsd_put_string(out, "WhenSelected");
+    }
+    ferot rtsd_put_string(out, "Never");
+  }
+  jodi kind == 6 {
+    jodi code == 0 {
+      ferot rtsd_put_string(out, "TopToBottom");
+    }
+    ferot rtsd_put_string(out, "BottomToTop");
+  }
+  jodi kind == 7 {
+    jodi code == 0 {
+      ferot rtsd_put_string(out, "LeftToRight");
+    }
+    ferot rtsd_put_string(out, "RightToLeft");
+  }
+  jodi kind == 8 {
+    jodi code == 0 {
+      ferot rtsd_put_string(out, "VerticalRight");
+    }
+    jodi code == 1 {
+      ferot rtsd_put_string(out, "VerticalLeft");
+    }
+    jodi code == 2 {
+      ferot rtsd_put_string(out, "HorizontalBottom");
+    }
+    ferot rtsd_put_string(out, "HorizontalTop");
+  }
+  jodi code == 0 { ferot rtsd_put_string(out, "Forward"); }
+  ferot rtsd_put_string(out, "Backward");
+}
+kaj rtsd_enum_json(kind: songkhya, code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_enum_ok(kind, code) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_enum_write(kind, code, out);
+  ferot sotto;
+}
+// flag set ids: 0 modifier (9 flags) 1 borders (4)
+kaj rtsd_flag_count(which: songkhya) -> songkhya {
+  jodi which == 0 { ferot 9; }
+  ferot 4;
+}
+kaj rtsd_flag_write(which: songkhya, idx: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi which == 0 {
+    jodi idx == 0 { ferot rtsd_put(out, "BOLD"); }
+    jodi idx == 1 { ferot rtsd_put(out, "DIM"); }
+    jodi idx == 2 { ferot rtsd_put(out, "ITALIC"); }
+    jodi idx == 3 { ferot rtsd_put(out, "UNDERLINED"); }
+    jodi idx == 4 { ferot rtsd_put(out, "SLOW_BLINK"); }
+    jodi idx == 5 { ferot rtsd_put(out, "RAPID_BLINK"); }
+    jodi idx == 6 { ferot rtsd_put(out, "REVERSED"); }
+    jodi idx == 7 { ferot rtsd_put(out, "HIDDEN"); }
+    ferot rtsd_put(out, "CROSSED_OUT");
+  }
+  jodi idx == 0 { ferot rtsd_put(out, "TOP"); }
+  jodi idx == 1 { ferot rtsd_put(out, "RIGHT"); }
+  jodi idx == 2 { ferot rtsd_put(out, "BOTTOM"); }
+  ferot rtsd_put(out, "LEFT");
+}
+// quoted bitflags string; caller validated the mask
+kaj rtsd_flags_write(which: songkhya, bits: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro q1: songkhya = rtsd_put_byte(out, 34);
+  dhoro bodlano first: bul = sotto;
+  dhoro n: songkhya = rtsd_flag_count(which);
+  dhoro bodlano idx: songkhya = 0;
+  dhoro bodlano bit: songkhya = 1;
+  jotokkhon idx < n {
+    jodi (bits & bit) != 0 {
+      jodi first == mittha {
+        dhoro s: songkhya = rtsd_put(out, " | ");
+      }
+      dhoro w: songkhya = rtsd_flag_write(which, idx, out);
+      first = mittha;
+    }
+    idx = idx + 1;
+    bit = bit * 2;
+  }
+  dhoro q2: songkhya = rtsd_put_byte(out, 34);
+  ferot bits;
+}
+// quoted colour Display string; caller validated
+kaj rtsd_color_write(c: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi c == 0 { ferot rtsd_put_string(out, "Reset"); }
+  jodi c == 1 { ferot rtsd_put_string(out, "Black"); }
+  jodi c == 2 { ferot rtsd_put_string(out, "Red"); }
+  jodi c == 3 { ferot rtsd_put_string(out, "Green"); }
+  jodi c == 4 { ferot rtsd_put_string(out, "Yellow"); }
+  jodi c == 5 { ferot rtsd_put_string(out, "Blue"); }
+  jodi c == 6 { ferot rtsd_put_string(out, "Magenta"); }
+  jodi c == 7 { ferot rtsd_put_string(out, "Cyan"); }
+  jodi c == 8 { ferot rtsd_put_string(out, "Gray"); }
+  jodi c == 9 { ferot rtsd_put_string(out, "DarkGray"); }
+  jodi c == 10 { ferot rtsd_put_string(out, "LightRed"); }
+  jodi c == 11 { ferot rtsd_put_string(out, "LightGreen"); }
+  jodi c == 12 {
+    ferot rtsd_put_string(out, "LightYellow");
+  }
+  jodi c == 13 { ferot rtsd_put_string(out, "LightBlue"); }
+  jodi c == 14 {
+    ferot rtsd_put_string(out, "LightMagenta");
+  }
+  jodi c == 15 { ferot rtsd_put_string(out, "LightCyan"); }
+  jodi c == 16 { ferot rtsd_put_string(out, "White"); }
+  jodi c >= 17825792 {
+    dhoro q1: songkhya = rtsd_put_byte(out, 34);
+    dhoro v: songkhya = rtsd_put_num(out, c - 17825792);
+    dhoro q2: songkhya = rtsd_put_byte(out, 34);
+    ferot v;
+  }
+  dhoro rgb: songkhya = c - 1048576;
+  dhoro q1: songkhya = rtsd_put_byte(out, 34);
+  dhoro h: songkhya = rtsd_put_byte(out, 35);
+  dhoro bodlano shift: songkhya = 1048576;
+  jotokkhon shift >= 1 {
+    dhoro d: songkhya = (rgb / shift) % 16;
+    dhoro w: songkhya = rtsd_put_byte(out,
+      rtsd_hex_upper(d));
+    shift = shift / 16;
+  }
+  dhoro q2: songkhya = rtsd_put_byte(out, 34);
+  ferot rgb;
+}
+
+// ================= serialize: scalars =================
+kaj rat_serde_color_json(color: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_color_ok(color) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_color_write(color, out);
+  ferot sotto;
+}
+kaj rat_serde_modifier_json(bits: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_modifier_ok(bits) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_flags_write(0, bits, out);
+  ferot sotto;
+}
+kaj rat_serde_borders_json(bits: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_borders_ok(bits) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_flags_write(1, bits, out);
+  ferot sotto;
+}
+kaj rat_serde_spacing_json(spacing: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_spacing_ok(spacing) == mittha { ferot mittha; }
+  jodi spacing >= 0 {
+    dhoro a: songkhya = rtsd_put_byte(out, 123);
+    dhoro k: songkhya = rtsd_put_key(out, "Space");
+    dhoro b: songkhya = rtsd_put_num(out, spacing);
+    dhoro c: songkhya = rtsd_put_byte(out, 125);
+    ferot sotto;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro k: songkhya = rtsd_put_key(out, "Overlap");
+  dhoro b: songkhya = rtsd_put_num(out, 0 - spacing);
+  dhoro c: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+kaj rat_serde_direction_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(0, code, out);
+}
+kaj rat_serde_alignment_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(1, code, out);
+}
+kaj rat_serde_vertical_alignment_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(2, code, out);
+}
+kaj rat_serde_flex_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(3, code, out);
+}
+kaj rat_serde_border_type_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(4, code, out);
+}
+kaj rat_serde_highlight_spacing_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(5, code, out);
+}
+kaj rat_serde_list_direction_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(6, code, out);
+}
+kaj rat_serde_render_direction_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(7, code, out);
+}
+kaj rat_serde_scrollbar_orientation_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(8, code, out);
+}
+kaj rat_serde_scroll_direction_json(code: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  ferot rtsd_enum_json(9, code, out);
+}
+
+// ================= serialize: style / geometry =================
+// style buf writer; caller validated with rtsd_style_ok
+kaj rtsd_style_write(buf: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro bodlano first: bul = sotto;
+  jodi rt_w(buf, 0) != 0 - 1 {
+    dhoro k: songkhya = rtsd_put_key(out, "fg");
+    dhoro v: songkhya = rtsd_color_write(rt_w(buf, 0), out);
+    first = mittha;
+  }
+  jodi rt_w(buf, 1) != 0 - 1 {
+    jodi first == mittha {
+      dhoro c: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro k: songkhya = rtsd_put_key(out, "bg");
+    dhoro v: songkhya = rtsd_color_write(rt_w(buf, 1), out);
+    first = mittha;
+  }
+  jodi rt_w(buf, 4) != 0 - 1 {
+    jodi first == mittha {
+      dhoro c: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro k: songkhya = rtsd_put_key(out,
+      "underline_color");
+    dhoro v: songkhya = rtsd_color_write(rt_w(buf, 4), out);
+    first = mittha;
+  }
+  jodi rt_w(buf, 2) != 0 {
+    jodi first == mittha {
+      dhoro c: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro k: songkhya = rtsd_put_key(out, "add_modifier");
+    dhoro v: songkhya = rtsd_flags_write(0, rt_w(buf, 2),
+      out);
+    first = mittha;
+  }
+  jodi rt_w(buf, 3) != 0 {
+    jodi first == mittha {
+      dhoro c: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro k: songkhya = rtsd_put_key(out, "sub_modifier");
+    dhoro v: songkhya = rtsd_flags_write(0, rt_w(buf, 3),
+      out);
+    first = mittha;
+  }
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rat_serde_style_json(style: &Style,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_style_ok(style.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_style_write(style.st, out);
+  ferot sotto;
+}
+// {"k1":v1,"k2":v2} with u16-range validation done by
+// the caller; values are raw words
+kaj rtsd_pair_write(out: &bodlano nijlekha,
+    k1: &lekha, v1: songkhya, k2: &lekha,
+    v2: songkhya) -> songkhya {
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, k1);
+  dhoro c: songkhya = rtsd_put_num(out, v1);
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, k2);
+  dhoro f: songkhya = rtsd_put_num(out, v2);
+  dhoro g: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rtsd_u16_pair_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rtsd_in(rt_w(buf, 0), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  ferot rtsd_in(rt_w(buf, 1), 0, 65535);
+}
+kaj rat_serde_rect_json(rect: &Rect,
+    out: &bodlano nijlekha) -> bul {
+  jodi rect.st == 0 { ferot mittha; }
+  jodi rtsd_in(rt_w(rect.st, 0), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(rect.st, 1), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(rect.st, 2), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(rect.st, 3), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "x");
+  dhoro c: songkhya = rtsd_put_num(out, rt_w(rect.st, 0));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "y");
+  dhoro f: songkhya = rtsd_put_num(out, rt_w(rect.st, 1));
+  dhoro g: songkhya = rtsd_put_byte(out, 44);
+  dhoro h: songkhya = rtsd_put_key(out, "width");
+  dhoro i: songkhya = rtsd_put_num(out, rt_w(rect.st, 2));
+  dhoro j: songkhya = rtsd_put_byte(out, 44);
+  dhoro k: songkhya = rtsd_put_key(out, "height");
+  dhoro l: songkhya = rtsd_put_num(out, rt_w(rect.st, 3));
+  dhoro m: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+kaj rat_serde_position_json(pos: &Position,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_u16_pair_ok(pos.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_pair_write(out, "x",
+    rt_w(pos.st, 0), "y", rt_w(pos.st, 1));
+  ferot sotto;
+}
+kaj rat_serde_size_json(size: &Size,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_u16_pair_ok(size.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_pair_write(out, "width",
+    rt_w(size.st, 0), "height", rt_w(size.st, 1));
+  ferot sotto;
+}
+kaj rat_serde_margin_json(margin: &Margin,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_u16_pair_ok(margin.st) == mittha {
+    ferot mittha;
+  }
+  dhoro z: songkhya = rtsd_pair_write(out, "horizontal",
+    rt_w(margin.st, 0), "vertical", rt_w(margin.st, 1));
+  ferot sotto;
+}
+kaj rat_serde_offset_json(offset: &Offset,
+    out: &bodlano nijlekha) -> bul {
+  jodi offset.st == 0 { ferot mittha; }
+  jodi rtsd_in(rt_w(offset.st, 0), 0 - 2147483648,
+      2147483647) == mittha { ferot mittha; }
+  jodi rtsd_in(rt_w(offset.st, 1), 0 - 2147483648,
+      2147483647) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_pair_write(out, "x",
+    rt_w(offset.st, 0), "y", rt_w(offset.st, 1));
+  ferot sotto;
+}
+kaj rat_serde_padding_json(padding: &Padding,
+    out: &bodlano nijlekha) -> bul {
+  jodi padding.st == 0 { ferot mittha; }
+  jodi rtsd_in(rt_w(padding.st, 0), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(padding.st, 1), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(padding.st, 2), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(padding.st, 3), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "left");
+  dhoro c: songkhya = rtsd_put_num(out, rt_w(padding.st, 0));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "right");
+  dhoro f: songkhya = rtsd_put_num(out, rt_w(padding.st, 1));
+  dhoro g: songkhya = rtsd_put_byte(out, 44);
+  dhoro h: songkhya = rtsd_put_key(out, "top");
+  dhoro i: songkhya = rtsd_put_num(out, rt_w(padding.st, 2));
+  dhoro j: songkhya = rtsd_put_byte(out, 44);
+  dhoro k: songkhya = rtsd_put_key(out, "bottom");
+  dhoro l: songkhya = rtsd_put_num(out, rt_w(padding.st, 3));
+  dhoro m: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+// constraint record writer; caller validated
+kaj rtsd_constraint_write(kind: songkhya, a: songkhya,
+    b: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro o: songkhya = rtsd_put_byte(out, 123);
+  jodi kind == RAT_CON_RATIO {
+    dhoro k: songkhya = rtsd_put_key(out, "Ratio");
+    dhoro s: songkhya = rtsd_put_byte(out, 91);
+    dhoro v1: songkhya = rtsd_put_num(out, a);
+    dhoro cm: songkhya = rtsd_put_byte(out, 44);
+    dhoro v2: songkhya = rtsd_put_num(out, b);
+    dhoro e: songkhya = rtsd_put_byte(out, 93);
+    dhoro z: songkhya = rtsd_put_byte(out, 125);
+    ferot 1;
+  }
+  jodi kind == RAT_CON_LENGTH {
+    dhoro k: songkhya = rtsd_put_key(out, "Length");
+  } nahole jodi kind == RAT_CON_PERCENTAGE {
+    dhoro k: songkhya = rtsd_put_key(out, "Percentage");
+  } nahole jodi kind == RAT_CON_MIN {
+    dhoro k: songkhya = rtsd_put_key(out, "Min");
+  } nahole jodi kind == RAT_CON_MAX {
+    dhoro k: songkhya = rtsd_put_key(out, "Max");
+  } nahole {
+    dhoro k: songkhya = rtsd_put_key(out, "Fill");
+  }
+  dhoro v: songkhya = rtsd_put_num(out, a);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rat_serde_constraint_json(con: &Constraint,
+    out: &bodlano nijlekha) -> bul {
+  jodi con.st == 0 { ferot mittha; }
+  jodi rtsd_constraint_ok(rt_w(con.st, 0), rt_w(con.st, 1),
+      rt_w(con.st, 2)) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_constraint_write(rt_w(con.st, 0),
+    rt_w(con.st, 1), rt_w(con.st, 2), out);
+  ferot sotto;
+}
+
+// ================= serialize: layout =================
+kaj rtsd_layout_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rtsd_enum_ok(0, rt_w(buf, 0)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_enum_ok(3, rt_w(buf, 8)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(buf, 12), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(buf, 13), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_spacing_ok(rt_w(buf, 1)) == mittha {
+    ferot mittha;
+  }
+  dhoro n: songkhya = rt_w(buf, 3);
+  jodi n < 0 { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rt_w(buf, 2) + i * 3 * 8;
+    jodi rtsd_constraint_ok(rt_w(rec, 0), rt_w(rec, 1),
+        rt_w(rec, 2)) == mittha { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj rat_serde_layout_json(layout: &Layout,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_layout_ok(layout.st) == mittha { ferot mittha; }
+  dhoro buf: songkhya = layout.st;
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "direction");
+  dhoro c: songkhya = rtsd_enum_write(0, rt_w(buf, 0), out);
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "constraints");
+  dhoro f: songkhya = rtsd_put_byte(out, 91);
+  dhoro n: songkhya = rt_w(buf, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    jodi i > 0 {
+      dhoro cm: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro rec: songkhya = rt_w(buf, 2) + i * 3 * 8;
+    dhoro w: songkhya = rtsd_constraint_write(rt_w(rec, 0),
+      rt_w(rec, 1), rt_w(rec, 2), out);
+    i = i + 1;
+  }
+  dhoro g: songkhya = rtsd_put_byte(out, 93);
+  dhoro h: songkhya = rtsd_put_byte(out, 44);
+  dhoro j: songkhya = rtsd_put_key(out, "margin");
+  dhoro k: songkhya = rtsd_pair_write(out, "horizontal",
+    rt_w(buf, 12), "vertical", rt_w(buf, 13));
+  dhoro l: songkhya = rtsd_put_byte(out, 44);
+  dhoro m: songkhya = rtsd_put_key(out, "flex");
+  dhoro p: songkhya = rtsd_enum_write(3, rt_w(buf, 8), out);
+  dhoro q: songkhya = rtsd_put_byte(out, 44);
+  dhoro r: songkhya = rtsd_put_key(out, "spacing");
+  dhoro s: bul = rat_serde_spacing_json(rt_w(buf, 1), out);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+
+// ================= serialize: cell / buffer =================
+kaj rtsd_cell_ok(rec: songkhya) -> bul {
+  jodi rec == 0 { ferot mittha; }
+  jodi rt_w(rec, 1) < 0 { ferot mittha; }
+  jodi rtsd_color_or_unset_ok(rt_w(rec, 2)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_color_or_unset_ok(rt_w(rec, 3)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_color_or_unset_ok(rt_w(rec, 5)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_modifier_ok(rt_w(rec, 4)) == mittha {
+    ferot mittha;
+  }
+  // diff_option packed word: kind + width * 4, width
+  // nonzero only for ForcedWidth (1..65535 there)
+  jodi rt_w(rec, 6) < 0 { ferot mittha; }
+  dhoro kind: songkhya = rt_cell_diff_kind(rec);
+  dhoro width: songkhya = rt_cell_diff_width(rec);
+  jodi kind == RAT_CELL_DIFF_FORCED_WIDTH {
+    jodi rtsd_in(width, 1, 65535) == mittha {
+      ferot mittha;
+    }
+  } nahole {
+    jodi width != 0 { ferot mittha; }
+  }
+  ferot rtsd_in(rt_w(rec, 7), 0, 1);
+}
+// exactly the fresh/reset cell: symbol " ", colours
+// unset, modifier 0, diff_option None, skip false.
+// Serializes with symbol null (upstream Cell::EMPTY).
+kaj rtsd_cell_fresh_empty(rec: songkhya) -> bul {
+  jodi rt_w(rec, 1) != 1 { ferot mittha; }
+  jodi rt_b(rt_w(rec, 0), 0) != 32 { ferot mittha; }
+  jodi rt_w(rec, 2) != 0 - 1 { ferot mittha; }
+  jodi rt_w(rec, 3) != 0 - 1 { ferot mittha; }
+  jodi rt_w(rec, 4) != 0 { ferot mittha; }
+  jodi rt_w(rec, 5) != 0 - 1 { ferot mittha; }
+  jodi rt_w(rec, 6) != 0 { ferot mittha; }
+  jodi rt_w(rec, 7) != 0 { ferot mittha; }
+  ferot sotto;
+}
+// cell colour: unset -1 writes "Reset" (see header)
+kaj rtsd_cell_color_write(c: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi c == 0 - 1 { ferot rtsd_color_write(0, out); }
+  ferot rtsd_color_write(c, out);
+}
+// caller validated with rtsd_cell_ok
+kaj rtsd_cell_write(rec: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "symbol");
+  dhoro bodlano sym_null: bul = mittha;
+  jodi rt_w(rec, 1) == 0 { sym_null = sotto; }
+  jodi rtsd_cell_fresh_empty(rec) { sym_null = sotto; }
+  jodi sym_null {
+    dhoro n: songkhya = rtsd_put(out, "null");
+  } nahole {
+    dhoro s: songkhya = rtsd_put_string_ptr(out,
+      rt_w(rec, 0), rt_w(rec, 1));
+  }
+  dhoro c: songkhya = rtsd_put_byte(out, 44);
+  dhoro d: songkhya = rtsd_put_key(out, "fg");
+  dhoro e: songkhya = rtsd_cell_color_write(rt_w(rec, 2),
+    out);
+  dhoro f: songkhya = rtsd_put_byte(out, 44);
+  dhoro g: songkhya = rtsd_put_key(out, "bg");
+  dhoro h: songkhya = rtsd_cell_color_write(rt_w(rec, 3),
+    out);
+  dhoro i: songkhya = rtsd_put_byte(out, 44);
+  dhoro j: songkhya = rtsd_put_key(out, "underline_color");
+  dhoro k: songkhya = rtsd_cell_color_write(rt_w(rec, 5),
+    out);
+  dhoro l: songkhya = rtsd_put_byte(out, 44);
+  dhoro m: songkhya = rtsd_put_key(out, "modifier");
+  dhoro p: songkhya = rtsd_flags_write(0, rt_w(rec, 4), out);
+  dhoro q: songkhya = rtsd_put_byte(out, 44);
+  dhoro r: songkhya = rtsd_put_key(out, "diff_option");
+  dhoro kind: songkhya = rt_cell_diff_kind(rec);
+  jodi kind == RAT_CELL_DIFF_SKIP {
+    dhoro s1: songkhya = rtsd_put_string(out, "Skip");
+  } nahole jodi kind == RAT_CELL_DIFF_ALWAYS_UPDATE {
+    dhoro s2: songkhya = rtsd_put_string(out,
+      "AlwaysUpdate");
+  } nahole jodi kind == RAT_CELL_DIFF_FORCED_WIDTH {
+    dhoro s3: songkhya = rtsd_put_byte(out, 123);
+    dhoro s4: songkhya = rtsd_put_key(out,
+      "ForcedWidth");
+    dhoro s5: songkhya = rtsd_put_num(out,
+      rt_cell_diff_width(rec));
+    dhoro s6: songkhya = rtsd_put_byte(out, 125);
+  } nahole {
+    dhoro s7: songkhya = rtsd_put_string(out, "None");
+  }
+  dhoro t: songkhya = rtsd_put_byte(out, 44);
+  dhoro u: songkhya = rtsd_put_key(out, "skip");
+  jodi rt_w(rec, 7) != 0 {
+    dhoro v1: songkhya = rtsd_put(out, "true");
+  } nahole {
+    dhoro v2: songkhya = rtsd_put(out, "false");
+  }
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rat_serde_cell_json(cell: &Cell,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_cell_ok(cell.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_cell_write(cell.st, out);
+  ferot sotto;
+}
+kaj rat_serde_buffer_json(buf: &Buffer,
+    out: &bodlano nijlekha) -> bul {
+  jodi buf.st == 0 { ferot mittha; }
+  jodi rtsd_in(rt_w(buf.st, 0), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(buf.st, 1), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(buf.st, 2), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_in(rt_w(buf.st, 3), 0, 65535) == mittha {
+    ferot mittha;
+  }
+  dhoro total: songkhya = rt_w(buf.st, 2) * rt_w(buf.st, 3);
+  jodi total > 0 {
+    jodi rt_w(buf.st, 4) == 0 { ferot mittha; }
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < total {
+    dhoro rec: songkhya = rt_w(buf.st, 4) + i * 8 * 8;
+    jodi rtsd_cell_ok(rec) == mittha { ferot mittha; }
+    i = i + 1;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "area");
+  dhoro c: songkhya = rtsd_put_byte(out, 123);
+  dhoro d: songkhya = rtsd_put_key(out, "x");
+  dhoro e: songkhya = rtsd_put_num(out, rt_w(buf.st, 0));
+  dhoro f: songkhya = rtsd_put_byte(out, 44);
+  dhoro g: songkhya = rtsd_put_key(out, "y");
+  dhoro h: songkhya = rtsd_put_num(out, rt_w(buf.st, 1));
+  dhoro j: songkhya = rtsd_put_byte(out, 44);
+  dhoro k: songkhya = rtsd_put_key(out, "width");
+  dhoro l: songkhya = rtsd_put_num(out, rt_w(buf.st, 2));
+  dhoro m: songkhya = rtsd_put_byte(out, 44);
+  dhoro p: songkhya = rtsd_put_key(out, "height");
+  dhoro q: songkhya = rtsd_put_num(out, rt_w(buf.st, 3));
+  dhoro r: songkhya = rtsd_put_byte(out, 125);
+  dhoro s: songkhya = rtsd_put_byte(out, 44);
+  dhoro t: songkhya = rtsd_put_key(out, "content");
+  dhoro u: songkhya = rtsd_put_byte(out, 91);
+  dhoro bodlano n: songkhya = 0;
+  jotokkhon n < total {
+    jodi n > 0 {
+      dhoro cm: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro rec2: songkhya = rt_w(buf.st, 4) + n * 8 * 8;
+    dhoro w: songkhya = rtsd_cell_write(rec2, out);
+    n = n + 1;
+  }
+  dhoro v: songkhya = rtsd_put_byte(out, 93);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+
+// ================= serialize: span / line / text =================
+// extension shapes, see header
+kaj rtsd_span_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rt_w(buf, 1) < 0 { ferot mittha; }
+  ferot rtsd_style_ok(rt_w(buf, 2));
+}
+kaj rtsd_line_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rtsd_enum_ok(1, rt_w(buf, 3)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_style_ok(rt_w(buf, 4)) == mittha {
+    ferot mittha;
+  }
+  dhoro n: songkhya = rt_w(buf, 1);
+  jodi n < 0 { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro sp: songkhya = rt_w(rt_w(buf, 0) + i * 8, 0);
+    jodi rtsd_span_ok(sp) == mittha { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj rtsd_text_ok(buf: songkhya) -> bul {
+  jodi buf == 0 { ferot mittha; }
+  jodi rtsd_style_ok(rt_w(buf, 3)) == mittha {
+    ferot mittha;
+  }
+  dhoro n: songkhya = rt_w(buf, 1);
+  jodi n < 0 { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro ln: songkhya = rt_w(rt_w(buf, 0) + i * 8, 0);
+    jodi rtsd_line_ok(ln) == mittha { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj rtsd_span_write(buf: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "content");
+  dhoro c: songkhya = rtsd_put_string_ptr(out,
+    rt_w(buf, 0), rt_w(buf, 1));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "style");
+  dhoro f: songkhya = rtsd_style_write(rt_w(buf, 2), out);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rtsd_line_write(buf: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "spans");
+  dhoro c: songkhya = rtsd_put_byte(out, 91);
+  dhoro n: songkhya = rt_w(buf, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    jodi i > 0 {
+      dhoro cm: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro sp: songkhya = rt_w(rt_w(buf, 0) + i * 8, 0);
+    dhoro w: songkhya = rtsd_span_write(sp, out);
+    i = i + 1;
+  }
+  dhoro d: songkhya = rtsd_put_byte(out, 93);
+  dhoro e: songkhya = rtsd_put_byte(out, 44);
+  dhoro f: songkhya = rtsd_put_key(out, "style");
+  dhoro g: songkhya = rtsd_style_write(rt_w(buf, 4), out);
+  dhoro h: songkhya = rtsd_put_byte(out, 44);
+  dhoro j: songkhya = rtsd_put_key(out, "alignment");
+  dhoro k: songkhya = rtsd_enum_write(1, rt_w(buf, 3), out);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot 1;
+}
+kaj rat_serde_span_json(span: &Span,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_span_ok(span.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_span_write(span.st, out);
+  ferot sotto;
+}
+kaj rat_serde_line_json(line: &Line,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_line_ok(line.st) == mittha { ferot mittha; }
+  dhoro z: songkhya = rtsd_line_write(line.st, out);
+  ferot sotto;
+}
+kaj rat_serde_text_json(text: &Text,
+    out: &bodlano nijlekha) -> bul {
+  jodi rtsd_text_ok(text.st) == mittha { ferot mittha; }
+  dhoro buf: songkhya = text.st;
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "lines");
+  dhoro c: songkhya = rtsd_put_byte(out, 91);
+  dhoro n: songkhya = rt_w(buf, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    jodi i > 0 {
+      dhoro cm: songkhya = rtsd_put_byte(out, 44);
+    }
+    dhoro ln: songkhya = rt_w(rt_w(buf, 0) + i * 8, 0);
+    dhoro w: songkhya = rtsd_line_write(ln, out);
+    i = i + 1;
+  }
+  dhoro d: songkhya = rtsd_put_byte(out, 93);
+  dhoro e: songkhya = rtsd_put_byte(out, 44);
+  dhoro f: songkhya = rtsd_put_key(out, "style");
+  dhoro g: songkhya = rtsd_style_write(rt_w(buf, 3), out);
+  dhoro h: songkhya = rtsd_put_byte(out, 44);
+  dhoro j: songkhya = rtsd_put_key(out, "alignment");
+  dhoro k: songkhya = rtsd_enum_write(1, RAT_ALIGN_LEFT,
+    out);
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+
+// ================= serialize: states =================
+kaj rtsd_usize_ok(v: songkhya) -> bul {
+  ferot rtsd_in(v, 0, 1000000000);
+}
+// -1 none, else a capped usize
+kaj rtsd_selected_ok(v: songkhya) -> bul {
+  jodi v == 0 - 1 { ferot sotto; }
+  ferot rtsd_usize_ok(v);
+}
+kaj rtsd_put_selected(out: &bodlano nijlekha,
+    v: songkhya) -> songkhya {
+  jodi v == 0 - 1 { ferot rtsd_put(out, "null"); }
+  ferot rtsd_put_num(out, v);
+}
+kaj rat_serde_list_state_json(state: &ListState,
+    out: &bodlano nijlekha) -> bul {
+  jodi state.st == 0 { ferot mittha; }
+  jodi rtsd_usize_ok(rt_w(state.st, 0)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_selected_ok(rt_w(state.st, 1)) == mittha {
+    ferot mittha;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "offset");
+  dhoro c: songkhya = rtsd_put_num(out, rt_w(state.st, 0));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "selected");
+  dhoro f: songkhya = rtsd_put_selected(out,
+    rt_w(state.st, 1));
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+kaj rat_serde_table_state_json(state: &TableState,
+    out: &bodlano nijlekha) -> bul {
+  jodi state.st == 0 { ferot mittha; }
+  jodi rtsd_usize_ok(rt_w(state.st, 0)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_selected_ok(rt_w(state.st, 1)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_selected_ok(rt_w(state.st, 2)) == mittha {
+    ferot mittha;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "offset");
+  dhoro c: songkhya = rtsd_put_num(out, rt_w(state.st, 0));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "selected");
+  dhoro f: songkhya = rtsd_put_selected(out,
+    rt_w(state.st, 1));
+  dhoro g: songkhya = rtsd_put_byte(out, 44);
+  dhoro h: songkhya = rtsd_put_key(out, "selected_column");
+  dhoro j: songkhya = rtsd_put_selected(out,
+    rt_w(state.st, 2));
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+kaj rat_serde_scrollbar_state_json(state: &ScrollbarState,
+    out: &bodlano nijlekha) -> bul {
+  jodi state.st == 0 { ferot mittha; }
+  jodi rtsd_usize_ok(rt_w(state.st, 0)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_usize_ok(rt_w(state.st, 1)) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_usize_ok(rt_w(state.st, 2)) == mittha {
+    ferot mittha;
+  }
+  dhoro a: songkhya = rtsd_put_byte(out, 123);
+  dhoro b: songkhya = rtsd_put_key(out, "content_length");
+  dhoro c: songkhya = rtsd_put_num(out, rt_w(state.st, 0));
+  dhoro d: songkhya = rtsd_put_byte(out, 44);
+  dhoro e: songkhya = rtsd_put_key(out, "position");
+  dhoro f: songkhya = rtsd_put_num(out, rt_w(state.st, 1));
+  dhoro g: songkhya = rtsd_put_byte(out, 44);
+  dhoro h: songkhya = rtsd_put_key(out,
+    "viewport_content_length");
+  dhoro j: songkhya = rtsd_put_num(out, rt_w(state.st, 2));
+  dhoro z: songkhya = rtsd_put_byte(out, 125);
+  ferot sotto;
+}
+
+// ================= JSON parser core =================
+// parser state buf words: 0 ptr 1 len 2 pos
+kaj rtsd_ps_new(s: &lekha) -> songkhya {
+  dhoro ps: songkhya = rt_buf(3);
+  dhoro a: songkhya = rt_wset(ps, 0, rt_lekha_ptr(s));
+  dhoro b: songkhya = rt_wset(ps, 1, s.doirgho());
+  ferot ps;
+}
+kaj rtsd_ws(ps: songkhya) -> songkhya {
+  dhoro bodlano pos: songkhya = rt_w(ps, 2);
+  dhoro bodlano go: bul = sotto;
+  jotokkhon go {
+    jodi pos >= rt_w(ps, 1) {
+      go = mittha;
+    } nahole {
+      dhoro b: songkhya = rt_b(rt_w(ps, 0), pos);
+      dhoro bodlano is_ws: bul = mittha;
+      jodi b == 32 { is_ws = sotto; }
+      jodi b == 9 { is_ws = sotto; }
+      jodi b == 10 { is_ws = sotto; }
+      jodi b == 13 { is_ws = sotto; }
+      jodi is_ws {
+        pos = pos + 1;
+      } nahole {
+        go = mittha;
+      }
+    }
+  }
+  dhoro z: songkhya = rt_wset(ps, 2, pos);
+  ferot pos;
+}
+// next byte after whitespace, or -1 at end; the
+// whitespace is consumed, the byte is not
+kaj rtsd_peek(ps: songkhya) -> songkhya {
+  dhoro pos: songkhya = rtsd_ws(ps);
+  jodi pos >= rt_w(ps, 1) { ferot 0 - 1; }
+  ferot rt_b(rt_w(ps, 0), pos);
+}
+kaj rtsd_eat(ps: songkhya, byte: songkhya) -> bul {
+  jodi rtsd_peek(ps) != byte { ferot mittha; }
+  dhoro z: songkhya = rt_wset(ps, 2, rt_w(ps, 2) + 1);
+  ferot sotto;
+}
+// exact literal (true/false/null), no trailing check
+// beyond the literal itself: a following identifier
+// byte is caught by the caller's delimiter check
+kaj rtsd_lit(ps: songkhya, s: &lekha) -> bul {
+  dhoro pos: songkhya = rtsd_ws(ps);
+  dhoro n: songkhya = s.doirgho();
+  jodi pos + n > rt_w(ps, 1) { ferot mittha; }
+  jodi rt_ptr_eq(rt_w(ps, 0) + pos, n, rt_lekha_ptr(s),
+      n) == mittha { ferot mittha; }
+  dhoro z: songkhya = rt_wset(ps, 2, pos + n);
+  ferot sotto;
+}
+// after a top-level value: only whitespace may remain
+kaj rtsd_at_end(ps: songkhya) -> bul {
+  dhoro pos: songkhya = rtsd_ws(ps);
+  jodi pos == rt_w(ps, 1) { ferot sotto; }
+  ferot mittha;
+}
+// encode one codepoint as UTF-8 at buf[n..]; returns
+// the new length. cp is a valid scalar value.
+kaj rtsd_utf8_put(buf: songkhya, n: songkhya,
+    cp: songkhya) -> songkhya {
+  jodi cp < 128 {
+    onirapod { dhoro w: songkhya = lekho8(buf, n, cp); }
+    ferot n + 1;
+  }
+  jodi cp < 2048 {
+    onirapod {
+      dhoro w1: songkhya = lekho8(buf, n, 192 + cp / 64);
+      dhoro w2: songkhya = lekho8(buf, n + 1,
+        128 + (cp % 64));
+    }
+    ferot n + 2;
+  }
+  jodi cp < 65536 {
+    onirapod {
+      dhoro w1: songkhya = lekho8(buf, n, 224 + cp / 4096);
+      dhoro w2: songkhya = lekho8(buf, n + 1,
+        128 + ((cp / 64) % 64));
+      dhoro w3: songkhya = lekho8(buf, n + 2,
+        128 + (cp % 64));
+    }
+    ferot n + 3;
+  }
+  onirapod {
+    dhoro w1: songkhya = lekho8(buf, n, 240 + cp / 262144);
+    dhoro w2: songkhya = lekho8(buf, n + 1,
+      128 + ((cp / 4096) % 64));
+    dhoro w3: songkhya = lekho8(buf, n + 2,
+      128 + ((cp / 64) % 64));
+    dhoro w4: songkhya = lekho8(buf, n + 3,
+      128 + (cp % 64));
+  }
+  ferot n + 4;
+}
+// four hex digits at ps pos (already past the u);
+// advances pos; -1 on error
+kaj rtsd_hex4(ps: songkhya) -> songkhya {
+  dhoro pos: songkhya = rt_w(ps, 2);
+  jodi pos + 4 > rt_w(ps, 1) { ferot 0 - 1; }
+  dhoro bodlano v: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 4 {
+    dhoro d: songkhya = rt_hex_digit(
+      rt_b(rt_w(ps, 0), pos + i));
+    jodi d < 0 { ferot 0 - 1; }
+    v = v * 16 + d;
+    i = i + 1;
+  }
+  dhoro z: songkhya = rt_wset(ps, 2, pos + 4);
+  ferot v;
+}
+// JSON string into dst words 0 ptr 1 len (decoded,
+// freshly allocated, NUL-terminated). Raw control
+// bytes and invalid UTF-8 are errors, as in
+// serde_json; a lone surrogate escape is an error.
+kaj rtsd_string(ps: songkhya, dst: songkhya) -> bul {
+  jodi rtsd_eat(ps, 34) == mittha { ferot mittha; }
+  dhoro buf: songkhya = boraddo(rt_w(ps, 1) + 1);
+  jodi buf == 0 { ferot mittha; }
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jotokkhon done == mittha {
+    dhoro pos: songkhya = rt_w(ps, 2);
+    jodi pos >= rt_w(ps, 1) {
+      ok = mittha;
+      done = sotto;
+    } nahole {
+      dhoro b: songkhya = rt_b(rt_w(ps, 0), pos);
+      jodi b == 34 {
+        dhoro z: songkhya = rt_wset(ps, 2, pos + 1);
+        done = sotto;
+      } nahole jodi b < 32 {
+        ok = mittha;
+        done = sotto;
+      } nahole jodi b == 92 {
+        dhoro z0: songkhya = rt_wset(ps, 2, pos + 1);
+        jodi pos + 1 >= rt_w(ps, 1) {
+          ok = mittha;
+          done = sotto;
+        } nahole {
+          dhoro e: songkhya = rt_b(rt_w(ps, 0), pos + 1);
+          dhoro z1: songkhya = rt_wset(ps, 2, pos + 2);
+          jodi e == 34 {
+            n = rtsd_utf8_put(buf, n, 34);
+          } nahole jodi e == 92 {
+            n = rtsd_utf8_put(buf, n, 92);
+          } nahole jodi e == 47 {
+            n = rtsd_utf8_put(buf, n, 47);
+          } nahole jodi e == 98 {
+            n = rtsd_utf8_put(buf, n, 8);
+          } nahole jodi e == 102 {
+            n = rtsd_utf8_put(buf, n, 12);
+          } nahole jodi e == 110 {
+            n = rtsd_utf8_put(buf, n, 10);
+          } nahole jodi e == 114 {
+            n = rtsd_utf8_put(buf, n, 13);
+          } nahole jodi e == 116 {
+            n = rtsd_utf8_put(buf, n, 9);
+          } nahole jodi e == 117 {
+            dhoro cp: songkhya = rtsd_hex4(ps);
+            jodi cp < 0 {
+              ok = mittha;
+              done = sotto;
+            } nahole jodi rtsd_in(cp, 55296, 56319) {
+              // high surrogate: a low one must follow
+              dhoro p2: songkhya = rt_w(ps, 2);
+              dhoro bodlano pair: bul = mittha;
+              jodi p2 + 1 < rt_w(ps, 1) {
+                jodi rt_b(rt_w(ps, 0), p2) == 92 {
+                  jodi rt_b(rt_w(ps, 0), p2 + 1) == 117 {
+                    pair = sotto;
+                  }
+                }
+              }
+              jodi pair == mittha {
+                ok = mittha;
+                done = sotto;
+              } nahole {
+                dhoro z2: songkhya = rt_wset(ps, 2, p2 + 2);
+                dhoro lo: songkhya = rtsd_hex4(ps);
+                jodi rtsd_in(lo, 56320, 57343) == mittha {
+                  ok = mittha;
+                  done = sotto;
+                } nahole {
+                  dhoro full: songkhya = 65536
+                    + (cp - 55296) * 1024 + (lo - 56320);
+                  n = rtsd_utf8_put(buf, n, full);
+                }
+              }
+            } nahole jodi rtsd_in(cp, 56320, 57343) {
+              ok = mittha;
+              done = sotto;
+            } nahole {
+              n = rtsd_utf8_put(buf, n, cp);
+            }
+          } nahole {
+            ok = mittha;
+            done = sotto;
+          }
+        }
+      } nahole {
+        onirapod { dhoro w: songkhya = lekho8(buf, n, b); }
+        n = n + 1;
+        dhoro z: songkhya = rt_wset(ps, 2, pos + 1);
+      }
+    }
+  }
+  jodi ok == mittha { ferot mittha; }
+  // the decoded bytes must be valid UTF-8 (raw input
+  // bytes were copied unchecked above)
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro d: songkhya = rt_utf8_decode(buf, n, i);
+    jodi d < 0 { ferot mittha; }
+    i = i + (d % 4) + 1;
+  }
+  onirapod { dhoro z: songkhya = lekho8(buf, n, 0); }
+  dhoro a: songkhya = rt_wset(dst, 0, buf);
+  dhoro b: songkhya = rt_wset(dst, 1, n);
+  ferot sotto;
+}
+// strict JSON integer in [lo, hi] into dst word 0.
+// A fraction/exponent suffix, leading zeros, a bare
+// sign or an out-of-range value are errors.
+kaj rtsd_int(ps: songkhya, lo: songkhya, hi: songkhya,
+    dst: songkhya) -> bul {
+  dhoro pos: songkhya = rtsd_ws(ps);
+  dhoro bodlano i: songkhya = pos;
+  dhoro bodlano neg: bul = mittha;
+  jodi i < rt_w(ps, 1) {
+    jodi rt_b(rt_w(ps, 0), i) == 45 {
+      neg = sotto;
+      i = i + 1;
+    }
+  }
+  jodi i >= rt_w(ps, 1) { ferot mittha; }
+  dhoro first: songkhya = rt_b(rt_w(ps, 0), i);
+  jodi first < 48 { ferot mittha; }
+  jodi first > 57 { ferot mittha; }
+  dhoro bodlano v: songkhya = 0;
+  dhoro bodlano big: bul = mittha;
+  dhoro bodlano digits: songkhya = 0;
+  dhoro bodlano go: bul = sotto;
+  jotokkhon go {
+    jodi i >= rt_w(ps, 1) {
+      go = mittha;
+    } nahole {
+      dhoro b: songkhya = rt_b(rt_w(ps, 0), i);
+      jodi rtsd_in(b, 48, 57) {
+        jodi big == mittha {
+          v = v * 10 + (b - 48);
+          jodi v > 5000000000 { big = sotto; }
+        }
+        digits = digits + 1;
+        i = i + 1;
+      } nahole {
+        go = mittha;
+      }
+    }
+  }
+  jodi digits > 1 {
+    jodi first == 48 { ferot mittha; }
+  }
+  jodi i < rt_w(ps, 1) {
+    dhoro b: songkhya = rt_b(rt_w(ps, 0), i);
+    jodi b == 46 { ferot mittha; }
+    jodi b == 101 { ferot mittha; }
+    jodi b == 69 { ferot mittha; }
+  }
+  jodi big { ferot mittha; }
+  dhoro bodlano value: songkhya = v;
+  jodi neg { value = 0 - v; }
+  jodi rtsd_in(value, lo, hi) == mittha { ferot mittha; }
+  dhoro z1: songkhya = rt_wset(ps, 2, i);
+  dhoro z2: songkhya = rt_wset(dst, 0, value);
+  ferot sotto;
+}
+// skip one strict JSON number (unknown-field values)
+kaj rtsd_skip_number(ps: songkhya) -> bul {
+  dhoro pos: songkhya = rtsd_ws(ps);
+  dhoro bodlano i: songkhya = pos;
+  jodi i < rt_w(ps, 1) {
+    jodi rt_b(rt_w(ps, 0), i) == 45 { i = i + 1; }
+  }
+  jodi i >= rt_w(ps, 1) { ferot mittha; }
+  dhoro first: songkhya = rt_b(rt_w(ps, 0), i);
+  jodi first < 48 { ferot mittha; }
+  jodi first > 57 { ferot mittha; }
+  jodi first == 48 {
+    i = i + 1;
+  } nahole {
+    dhoro bodlano go: bul = sotto;
+    jotokkhon go {
+      jodi i >= rt_w(ps, 1) {
+        go = mittha;
+      } nahole jodi rtsd_in(rt_b(rt_w(ps, 0), i), 48, 57) {
+        i = i + 1;
+      } nahole {
+        go = mittha;
+      }
+    }
+  }
+  jodi i < rt_w(ps, 1) {
+    jodi rt_b(rt_w(ps, 0), i) == 46 {
+      i = i + 1;
+      jodi i >= rt_w(ps, 1) { ferot mittha; }
+      jodi rtsd_in(rt_b(rt_w(ps, 0), i), 48, 57) == mittha {
+        ferot mittha;
+      }
+      dhoro bodlano go2: bul = sotto;
+      jotokkhon go2 {
+        jodi i >= rt_w(ps, 1) {
+          go2 = mittha;
+        } nahole jodi rtsd_in(rt_b(rt_w(ps, 0), i), 48, 57) {
+          i = i + 1;
+        } nahole {
+          go2 = mittha;
+        }
+      }
+    }
+  }
+  jodi i < rt_w(ps, 1) {
+    dhoro b: songkhya = rt_b(rt_w(ps, 0), i);
+    dhoro bodlano is_exp: bul = mittha;
+    jodi b == 101 { is_exp = sotto; }
+    jodi b == 69 { is_exp = sotto; }
+    jodi is_exp {
+      i = i + 1;
+      jodi i < rt_w(ps, 1) {
+        dhoro sgn: songkhya = rt_b(rt_w(ps, 0), i);
+        jodi sgn == 43 { i = i + 1; }
+        jodi sgn == 45 { i = i + 1; }
+      }
+      jodi i >= rt_w(ps, 1) { ferot mittha; }
+      jodi rtsd_in(rt_b(rt_w(ps, 0), i), 48, 57) == mittha {
+        ferot mittha;
+      }
+      dhoro bodlano go3: bul = sotto;
+      jotokkhon go3 {
+        jodi i >= rt_w(ps, 1) {
+          go3 = mittha;
+        } nahole jodi rtsd_in(rt_b(rt_w(ps, 0), i), 48, 57) {
+          i = i + 1;
+        } nahole {
+          go3 = mittha;
+        }
+      }
+    }
+  }
+  dhoro z: songkhya = rt_wset(ps, 2, i);
+  ferot sotto;
+}
+// object/array framing: begin returns 0 error,
+// 1 empty (already closed), 2 has items; next, after
+// an item, returns 0 error, 1 comma (more follow),
+// 2 closed.
+kaj rtsd_obj_begin(ps: songkhya) -> songkhya {
+  jodi rtsd_eat(ps, 123) == mittha { ferot 0; }
+  jodi rtsd_eat(ps, 125) { ferot 1; }
+  ferot 2;
+}
+kaj rtsd_obj_next(ps: songkhya) -> songkhya {
+  jodi rtsd_eat(ps, 44) { ferot 1; }
+  jodi rtsd_eat(ps, 125) { ferot 2; }
+  ferot 0;
+}
+kaj rtsd_arr_begin(ps: songkhya) -> songkhya {
+  jodi rtsd_eat(ps, 91) == mittha { ferot 0; }
+  jodi rtsd_eat(ps, 93) { ferot 1; }
+  ferot 2;
+}
+kaj rtsd_arr_next(ps: songkhya) -> songkhya {
+  jodi rtsd_eat(ps, 44) { ferot 1; }
+  jodi rtsd_eat(ps, 93) { ferot 2; }
+  ferot 0;
+}
+// "key": into dst (ptr/len)
+kaj rtsd_key(ps: songkhya, dst: songkhya) -> bul {
+  jodi rtsd_string(ps, dst) == mittha { ferot mittha; }
+  ferot rtsd_eat(ps, 58);
+}
+kaj rtsd_key_is(dst: songkhya, s: &lekha) -> bul {
+  ferot rt_ptr_eq(rt_w(dst, 0), rt_w(dst, 1),
+    rt_lekha_ptr(s), s.doirgho());
+}
+kaj rtsd_str_is(p: songkhya, len: songkhya,
+    s: &lekha) -> bul {
+  ferot rt_ptr_eq(p, len, rt_lekha_ptr(s), s.doirgho());
+}
+// skip any JSON value (unknown fields), depth-capped
+kaj rtsd_skip_value(ps: songkhya, depth: songkhya) -> bul {
+  jodi depth > 128 { ferot mittha; }
+  dhoro b: songkhya = rtsd_peek(ps);
+  jodi b == 34 {
+    dhoro dst: songkhya = rt_buf(2);
+    ferot rtsd_string(ps, dst);
+  }
+  jodi b == 123 {
+    dhoro begin: songkhya = rtsd_obj_begin(ps);
+    jodi begin == 0 { ferot mittha; }
+    jodi begin == 1 { ferot sotto; }
+    dhoro bodlano ok: bul = sotto;
+    dhoro bodlano done: bul = mittha;
+    jotokkhon done == mittha {
+      dhoro key: songkhya = rt_buf(2);
+      jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+      jodi ok {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+      jodi ok {
+        dhoro nxt: songkhya = rtsd_obj_next(ps);
+        jodi nxt == 2 { done = sotto; }
+        jodi nxt == 0 { ok = mittha; }
+      }
+      jodi ok == mittha { done = sotto; }
+    }
+    ferot ok;
+  }
+  jodi b == 91 {
+    dhoro begin: songkhya = rtsd_arr_begin(ps);
+    jodi begin == 0 { ferot mittha; }
+    jodi begin == 1 { ferot sotto; }
+    dhoro bodlano ok: bul = sotto;
+    dhoro bodlano done: bul = mittha;
+    jotokkhon done == mittha {
+      jodi rtsd_skip_value(ps, depth + 1) == mittha {
+        ok = mittha;
+      }
+      jodi ok {
+        dhoro nxt: songkhya = rtsd_arr_next(ps);
+        jodi nxt == 2 { done = sotto; }
+        jodi nxt == 0 { ok = mittha; }
+      }
+      jodi ok == mittha { done = sotto; }
+    }
+    ferot ok;
+  }
+  jodi b == 116 { ferot rtsd_lit(ps, "true"); }
+  jodi b == 102 { ferot rtsd_lit(ps, "false"); }
+  jodi b == 110 { ferot rtsd_lit(ps, "null"); }
+  ferot rtsd_skip_number(ps);
+}
+
+// ================= parse: colour / flags / enums =================
+// colour from decoded string bytes: the rat_color_parse
+// rules on ptr/len (hex, indexed decimal, then the
+// named pipeline, which lowercases and drops
+// space/dash/underscore, so Display names parse).
+// -2 on error, like rat_color_parse.
+kaj rtsd_color_from_ptr(p: songkhya, len: songkhya)
+    -> songkhya {
+  jodi len == 7 {
+    jodi rt_b(p, 0) == 35 {
+      dhoro bodlano v: songkhya = 0;
+      dhoro bodlano ok: bul = sotto;
+      dhoro bodlano i: songkhya = 1;
+      jotokkhon i < 7 {
+        dhoro d: songkhya = rt_hex_digit(rt_b(p, i));
+        jodi d < 0 { ok = mittha; }
+        jodi d >= 0 { v = v * 16 + d; }
+        i = i + 1;
+      }
+      jodi ok == mittha { ferot 0 - 2; }
+      ferot rat_color_rgb(v / 65536, (v / 256) % 256,
+        v % 256);
+    }
+  }
+  jodi len > 0 {
+    dhoro bodlano v2: songkhya = 0;
+    dhoro bodlano big: bul = mittha;
+    dhoro bodlano digits: bul = sotto;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < len {
+      dhoro c: songkhya = rt_b(p, j);
+      jodi c < 48 { digits = mittha; }
+      jodi c > 57 { digits = mittha; }
+      jodi digits {
+        jodi big == mittha {
+          v2 = v2 * 10 + (c - 48);
+          jodi v2 > 255 { big = sotto; }
+        }
+      }
+      j = j + 1;
+    }
+    jodi digits {
+      jodi big { ferot 0 - 2; }
+      ferot rat_color_indexed(v2);
+    }
+  }
+  ferot rt_color_parse_named(p, len);
+}
+// legacy colour object {"Rgb":[r,g,b]} / {"Indexed":n};
+// exactly one key, u8 components
+kaj rtsd_color_object(ps: songkhya, dst: songkhya,
+    depth: songkhya) -> bul {
+  jodi depth > 128 { ferot mittha; }
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin != 2 { ferot mittha; }
+  dhoro key: songkhya = rt_buf(2);
+  jodi rtsd_key(ps, key) == mittha { ferot mittha; }
+  dhoro bodlano ok: bul = mittha;
+  jodi rtsd_key_is(key, "Rgb") {
+    dhoro ab: songkhya = rtsd_arr_begin(ps);
+    jodi ab == 2 {
+      dhoro d1: songkhya = rt_buf(1);
+      dhoro d2: songkhya = rt_buf(1);
+      dhoro d3: songkhya = rt_buf(1);
+      ok = sotto;
+      jodi rtsd_int(ps, 0, 255, d1) == mittha { ok = mittha; }
+      jodi ok {
+        jodi rtsd_arr_next(ps) != 1 { ok = mittha; }
+      }
+      jodi ok {
+        jodi rtsd_int(ps, 0, 255, d2) == mittha {
+          ok = mittha;
+        }
+      }
+      jodi ok {
+        jodi rtsd_arr_next(ps) != 1 { ok = mittha; }
+      }
+      jodi ok {
+        jodi rtsd_int(ps, 0, 255, d3) == mittha {
+          ok = mittha;
+        }
+      }
+      jodi ok {
+        jodi rtsd_arr_next(ps) != 2 { ok = mittha; }
+      }
+      jodi ok {
+        dhoro z: songkhya = rt_wset(dst, 0,
+          rat_color_rgb(rt_w(d1, 0), rt_w(d2, 0),
+            rt_w(d3, 0)));
+      }
+    }
+  } nahole jodi rtsd_key_is(key, "Indexed") {
+    dhoro d1: songkhya = rt_buf(1);
+    jodi rtsd_int(ps, 0, 255, d1) {
+      dhoro z: songkhya = rt_wset(dst, 0,
+        rat_color_indexed(rt_w(d1, 0)));
+      ok = sotto;
+    }
+  }
+  jodi ok == mittha { ferot mittha; }
+  jodi rtsd_obj_next(ps) != 2 { ferot mittha; }
+  ferot sotto;
+}
+// colour value: JSON string or legacy object, into
+// dst word 0
+kaj rtsd_color_value(ps: songkhya, dst: songkhya,
+    depth: songkhya) -> bul {
+  dhoro b: songkhya = rtsd_peek(ps);
+  jodi b == 34 {
+    dhoro str: songkhya = rt_buf(2);
+    jodi rtsd_string(ps, str) == mittha { ferot mittha; }
+    dhoro c: songkhya = rtsd_color_from_ptr(rt_w(str, 0),
+      rt_w(str, 1));
+    jodi c == 0 - 2 { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, c);
+    ferot sotto;
+  }
+  jodi b == 123 { ferot rtsd_color_object(ps, dst, depth); }
+  ferot mittha;
+}
+// colour or null (Style Option fields): null is -1
+kaj rtsd_color_or_null(ps: songkhya, dst: songkhya,
+    depth: songkhya) -> bul {
+  jodi rtsd_peek(ps) == 110 {
+    jodi rtsd_lit(ps, "null") == mittha { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, 0 - 1);
+    ferot sotto;
+  }
+  ferot rtsd_color_value(ps, dst, depth);
+}
+// one flag name to its bit, or -1; borders also
+// accepts ALL (see header)
+kaj rtsd_flag_bit(which: songkhya, p: songkhya,
+    len: songkhya) -> songkhya {
+  jodi which == 0 {
+    jodi rtsd_str_is(p, len, "BOLD") { ferot 1; }
+    jodi rtsd_str_is(p, len, "DIM") { ferot 2; }
+    jodi rtsd_str_is(p, len, "ITALIC") { ferot 4; }
+    jodi rtsd_str_is(p, len, "UNDERLINED") { ferot 8; }
+    jodi rtsd_str_is(p, len, "SLOW_BLINK") { ferot 16; }
+    jodi rtsd_str_is(p, len, "RAPID_BLINK") { ferot 32; }
+    jodi rtsd_str_is(p, len, "REVERSED") { ferot 64; }
+    jodi rtsd_str_is(p, len, "HIDDEN") { ferot 128; }
+    jodi rtsd_str_is(p, len, "CROSSED_OUT") { ferot 256; }
+    ferot 0 - 1;
+  }
+  jodi rtsd_str_is(p, len, "TOP") { ferot 1; }
+  jodi rtsd_str_is(p, len, "RIGHT") { ferot 2; }
+  jodi rtsd_str_is(p, len, "BOTTOM") { ferot 4; }
+  jodi rtsd_str_is(p, len, "LEFT") { ferot 8; }
+  jodi rtsd_str_is(p, len, "ALL") { ferot 15; }
+  ferot 0 - 1;
+}
+// bitflags string bytes to mask; -1 on an empty or
+// unknown segment. Spaces/tabs around segments trim.
+kaj rtsd_flags_from_ptr(which: songkhya, p: songkhya,
+    len: songkhya) -> songkhya {
+  jodi len == 0 { ferot 0; }
+  dhoro bodlano bits: songkhya = 0;
+  dhoro bodlano start: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano done: bul = mittha;
+  jotokkhon done == mittha {
+    dhoro bodlano at_sep: bul = mittha;
+    jodi i == len { at_sep = sotto; }
+    jodi i < len {
+      jodi rt_b(p, i) == 124 { at_sep = sotto; }
+    }
+    jodi at_sep {
+      dhoro bodlano lo: songkhya = start;
+      dhoro bodlano hi: songkhya = i;
+      dhoro bodlano trim: bul = sotto;
+      jotokkhon trim {
+        jodi lo >= hi {
+          trim = mittha;
+        } nahole {
+          dhoro b: songkhya = rt_b(p, lo);
+          dhoro bodlano is_sp: bul = mittha;
+          jodi b == 32 { is_sp = sotto; }
+          jodi b == 9 { is_sp = sotto; }
+          jodi is_sp {
+            lo = lo + 1;
+          } nahole {
+            trim = mittha;
+          }
+        }
+      }
+      dhoro bodlano trim2: bul = sotto;
+      jotokkhon trim2 {
+        jodi hi <= lo {
+          trim2 = mittha;
+        } nahole {
+          dhoro b: songkhya = rt_b(p, hi - 1);
+          dhoro bodlano is_sp: bul = mittha;
+          jodi b == 32 { is_sp = sotto; }
+          jodi b == 9 { is_sp = sotto; }
+          jodi is_sp {
+            hi = hi - 1;
+          } nahole {
+            trim2 = mittha;
+          }
+        }
+      }
+      jodi hi <= lo { ferot 0 - 1; }
+      dhoro bit: songkhya = rtsd_flag_bit(which, p + lo,
+        hi - lo);
+      jodi bit < 0 { ferot 0 - 1; }
+      bits = rt_or(bits, bit);
+      jodi i == len {
+        done = sotto;
+      } nahole {
+        start = i + 1;
+        i = i + 1;
+      }
+    } nahole {
+      i = i + 1;
+    }
+  }
+  ferot bits;
+}
+// flag string value (or null when allow_null, for
+// Style modifier fields) into dst word 0
+kaj rtsd_flags_value(ps: songkhya, which: songkhya,
+    allow_null: bul, dst: songkhya) -> bul {
+  jodi rtsd_peek(ps) == 110 {
+    jodi allow_null == mittha { ferot mittha; }
+    jodi rtsd_lit(ps, "null") == mittha { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, 0);
+    ferot sotto;
+  }
+  dhoro str: songkhya = rt_buf(2);
+  jodi rtsd_string(ps, str) == mittha { ferot mittha; }
+  dhoro bits: songkhya = rtsd_flags_from_ptr(which,
+    rt_w(str, 0), rt_w(str, 1));
+  jodi bits < 0 { ferot mittha; }
+  dhoro z: songkhya = rt_wset(dst, 0, bits);
+  ferot sotto;
+}
+// enum variant name to code, or -1 (kind ids as in
+// rtsd_enum_write)
+kaj rtsd_enum_from_ptr(kind: songkhya, p: songkhya,
+    len: songkhya) -> songkhya {
+  jodi kind == 0 {
+    jodi rtsd_str_is(p, len, "Vertical") { ferot 0; }
+    jodi rtsd_str_is(p, len, "Horizontal") { ferot 1; }
+    ferot 0 - 1;
+  }
+  jodi kind == 1 {
+    jodi rtsd_str_is(p, len, "Left") { ferot 0; }
+    jodi rtsd_str_is(p, len, "Center") { ferot 1; }
+    jodi rtsd_str_is(p, len, "Right") { ferot 2; }
+    ferot 0 - 1;
+  }
+  jodi kind == 2 {
+    jodi rtsd_str_is(p, len, "Top") { ferot 0; }
+    jodi rtsd_str_is(p, len, "Center") { ferot 1; }
+    jodi rtsd_str_is(p, len, "Bottom") { ferot 2; }
+    ferot 0 - 1;
+  }
+  jodi kind == 3 {
+    jodi rtsd_str_is(p, len, "Legacy") { ferot 0; }
+    jodi rtsd_str_is(p, len, "Start") { ferot 1; }
+    jodi rtsd_str_is(p, len, "End") { ferot 2; }
+    jodi rtsd_str_is(p, len, "Center") { ferot 3; }
+    jodi rtsd_str_is(p, len, "SpaceBetween") { ferot 4; }
+    jodi rtsd_str_is(p, len, "SpaceEvenly") { ferot 5; }
+    jodi rtsd_str_is(p, len, "SpaceAround") { ferot 6; }
+    ferot 0 - 1;
+  }
+  jodi kind == 4 {
+    jodi rtsd_str_is(p, len, "Plain") { ferot 0; }
+    jodi rtsd_str_is(p, len, "Rounded") { ferot 1; }
+    jodi rtsd_str_is(p, len, "Double") { ferot 2; }
+    jodi rtsd_str_is(p, len, "Thick") { ferot 3; }
+    ferot 0 - 1;
+  }
+  jodi kind == 5 {
+    jodi rtsd_str_is(p, len, "Always") { ferot 0; }
+    jodi rtsd_str_is(p, len, "WhenSelected") { ferot 1; }
+    jodi rtsd_str_is(p, len, "Never") { ferot 2; }
+    ferot 0 - 1;
+  }
+  jodi kind == 6 {
+    jodi rtsd_str_is(p, len, "TopToBottom") { ferot 0; }
+    jodi rtsd_str_is(p, len, "BottomToTop") { ferot 1; }
+    ferot 0 - 1;
+  }
+  jodi kind == 7 {
+    jodi rtsd_str_is(p, len, "LeftToRight") { ferot 0; }
+    jodi rtsd_str_is(p, len, "RightToLeft") { ferot 1; }
+    ferot 0 - 1;
+  }
+  jodi kind == 8 {
+    jodi rtsd_str_is(p, len, "VerticalRight") { ferot 0; }
+    jodi rtsd_str_is(p, len, "VerticalLeft") { ferot 1; }
+    jodi rtsd_str_is(p, len, "HorizontalBottom") {
+      ferot 2;
+    }
+    jodi rtsd_str_is(p, len, "HorizontalTop") { ferot 3; }
+    ferot 0 - 1;
+  }
+  jodi rtsd_str_is(p, len, "Forward") { ferot 0; }
+  jodi rtsd_str_is(p, len, "Backward") { ferot 1; }
+  ferot 0 - 1;
+}
+kaj rtsd_enum_value(ps: songkhya, kind: songkhya,
+    dst: songkhya) -> bul {
+  dhoro str: songkhya = rt_buf(2);
+  jodi rtsd_string(ps, str) == mittha { ferot mittha; }
+  dhoro code: songkhya = rtsd_enum_from_ptr(kind,
+    rt_w(str, 0), rt_w(str, 1));
+  jodi code < 0 { ferot mittha; }
+  dhoro z: songkhya = rt_wset(dst, 0, code);
+  ferot sotto;
+}
+// alignment value for Line/Text: string, or null for
+// Left (our default where upstream has None)
+kaj rtsd_alignment_value(ps: songkhya,
+    dst: songkhya) -> bul {
+  jodi rtsd_peek(ps) == 110 {
+    jodi rtsd_lit(ps, "null") == mittha { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, RAT_ALIGN_LEFT);
+    ferot sotto;
+  }
+  ferot rtsd_enum_value(ps, 1, dst);
+}
+kaj rtsd_bool_value(ps: songkhya, dst: songkhya) -> bul {
+  jodi rtsd_peek(ps) == 116 {
+    jodi rtsd_lit(ps, "true") == mittha { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, 1);
+    ferot sotto;
+  }
+  jodi rtsd_lit(ps, "false") == mittha { ferot mittha; }
+  dhoro z: songkhya = rt_wset(dst, 0, 0);
+  ferot sotto;
+}
+// selected value: null (-1) or a capped usize
+kaj rtsd_selected_value(ps: songkhya,
+    dst: songkhya) -> bul {
+  jodi rtsd_peek(ps) == 110 {
+    jodi rtsd_lit(ps, "null") == mittha { ferot mittha; }
+    dhoro z: songkhya = rt_wset(dst, 0, 0 - 1);
+    ferot sotto;
+  }
+  ferot rtsd_int(ps, 0, 1000000000, dst);
+}
+
+// ================= parse: objects into temp bufs =================
+// Each returns a fresh temp buf, or 0 on error. The
+// public wrappers copy the words into the target
+// handle only after the whole input parses, so a
+// failed parse leaves the target untouched.
+kaj rtsd_parse_style_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_style_buf();
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "fg") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          jodi rtsd_color_or_null(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 0, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "bg") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          jodi rtsd_color_or_null(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 1, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "underline_color") {
+        jodi (seen & 4) != 0 { ok = mittha; }
+        seen = rt_or(seen, 4);
+        jodi ok {
+          jodi rtsd_color_or_null(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 4, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "add_modifier") {
+        jodi (seen & 8) != 0 { ok = mittha; }
+        seen = rt_or(seen, 8);
+        jodi ok {
+          jodi rtsd_flags_value(ps, 0, sotto, dst)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 2, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "sub_modifier") {
+        jodi (seen & 16) != 0 { ok = mittha; }
+        seen = rt_or(seen, 16);
+        jodi ok {
+          jodi rtsd_flags_value(ps, 0, sotto, dst)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 3, rt_w(dst, 0));
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  ferot buf;
+}
+// {"k1":v1,"k2":v2} both required, values in [lo, hi];
+// Position/Size/Margin (u16) and Offset (i32)
+kaj rtsd_parse_pair_buf(ps: songkhya, k1: &lekha,
+    k2: &lekha, lo: songkhya, hi: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, k1) {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          jodi rtsd_int(ps, lo, hi, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 0, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, k2) {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          jodi rtsd_int(ps, lo, hi, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 1, rt_w(dst, 0));
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 3 { ferot 0; }
+  ferot buf;
+}
+// four required u16 fields by name; Rect
+// (x/y/width/height) and Padding (left/right/top/
+// bottom) share the shape
+kaj rtsd_parse_quad_buf(ps: songkhya, k1: &lekha,
+    k2: &lekha, k3: &lekha, k4: &lekha,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_buf(4);
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    dhoro bodlano idx: songkhya = 0 - 1;
+    dhoro bodlano bit: songkhya = 0;
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, k1) { idx = 0; bit = 1; }
+      jodi rtsd_key_is(key, k2) { idx = 1; bit = 2; }
+      jodi rtsd_key_is(key, k3) { idx = 2; bit = 4; }
+      jodi rtsd_key_is(key, k4) { idx = 3; bit = 8; }
+      jodi idx < 0 {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      } nahole {
+        jodi (seen & bit) != 0 { ok = mittha; }
+        seen = rt_or(seen, bit);
+        jodi ok {
+          jodi rtsd_int(ps, 0, 65535, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, idx,
+            rt_w(dst, 0));
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 15 { ferot 0; }
+  ferot buf;
+}
+// externally tagged constraint into a 3-word record
+kaj rtsd_parse_constraint_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin != 2 { ferot 0; }
+  dhoro key: songkhya = rt_buf(2);
+  jodi rtsd_key(ps, key) == mittha { ferot 0; }
+  dhoro buf: songkhya = rt_buf(3);
+  dhoro bodlano ok: bul = mittha;
+  jodi rtsd_key_is(key, "Ratio") {
+    dhoro ab: songkhya = rtsd_arr_begin(ps);
+    jodi ab == 2 {
+      dhoro d1: songkhya = rt_buf(1);
+      dhoro d2: songkhya = rt_buf(1);
+      ok = sotto;
+      jodi rtsd_int(ps, 0, 4294967295, d1) == mittha {
+        ok = mittha;
+      }
+      jodi ok {
+        jodi rtsd_arr_next(ps) != 1 { ok = mittha; }
+      }
+      jodi ok {
+        jodi rtsd_int(ps, 0, 4294967295, d2) == mittha {
+          ok = mittha;
+        }
+      }
+      jodi ok {
+        jodi rtsd_arr_next(ps) != 2 { ok = mittha; }
+      }
+      jodi ok {
+        dhoro z1: songkhya = rt_wset(buf, 0, RAT_CON_RATIO);
+        dhoro z2: songkhya = rt_wset(buf, 1, rt_w(d1, 0));
+        dhoro z3: songkhya = rt_wset(buf, 2, rt_w(d2, 0));
+      }
+    }
+  } nahole {
+    dhoro bodlano kind: songkhya = 0;
+    jodi rtsd_key_is(key, "Min") { kind = RAT_CON_MIN; }
+    jodi rtsd_key_is(key, "Max") { kind = RAT_CON_MAX; }
+    jodi rtsd_key_is(key, "Length") {
+      kind = RAT_CON_LENGTH;
+    }
+    jodi rtsd_key_is(key, "Percentage") {
+      kind = RAT_CON_PERCENTAGE;
+    }
+    jodi rtsd_key_is(key, "Fill") { kind = RAT_CON_FILL; }
+    jodi kind != 0 {
+      dhoro d1: songkhya = rt_buf(1);
+      jodi rtsd_int(ps, 0, 65535, d1) {
+        dhoro z1: songkhya = rt_wset(buf, 0, kind);
+        dhoro z2: songkhya = rt_wset(buf, 1, rt_w(d1, 0));
+        ok = sotto;
+      }
+    }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi rtsd_obj_next(ps) != 2 { ferot 0; }
+  ferot buf;
+}
+// {"Space":n} / {"Overlap":n} into dst word 0 as the
+// signed spacing
+kaj rtsd_spacing_value(ps: songkhya, dst: songkhya,
+    depth: songkhya) -> bul {
+  jodi depth > 128 { ferot mittha; }
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin != 2 { ferot mittha; }
+  dhoro key: songkhya = rt_buf(2);
+  jodi rtsd_key(ps, key) == mittha { ferot mittha; }
+  dhoro d1: songkhya = rt_buf(1);
+  dhoro bodlano ok: bul = mittha;
+  jodi rtsd_key_is(key, "Space") {
+    jodi rtsd_int(ps, 0, 65535, d1) {
+      dhoro z: songkhya = rt_wset(dst, 0, rt_w(d1, 0));
+      ok = sotto;
+    }
+  } nahole jodi rtsd_key_is(key, "Overlap") {
+    jodi rtsd_int(ps, 0, 65535, d1) {
+      dhoro z: songkhya = rt_wset(dst, 0, 0 - rt_w(d1, 0));
+      ok = sotto;
+    }
+  }
+  jodi ok == mittha { ferot mittha; }
+  jodi rtsd_obj_next(ps) != 2 { ferot mittha; }
+  ferot sotto;
+}
+
+// layout into a fresh Layout temp buf (14 words);
+// construction goes through the existing setters and
+// constraint adder on the temp handle
+kaj rtsd_parse_layout_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro bodlano layout: Layout = rat_layout_new(
+    RAT_DIR_VERTICAL);
+  dhoro buf: songkhya = layout.st;
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "direction") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          jodi rtsd_enum_value(ps, 0, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 0, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "constraints") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          dhoro ab: songkhya = rtsd_arr_begin(ps);
+          jodi ab == 0 { ok = mittha; }
+          dhoro bodlano adone: bul = mittha;
+          jodi ab == 1 { adone = sotto; }
+          jotokkhon adone == mittha {
+            jodi rt_w(buf, 3) >= 10000 { ok = mittha; }
+            jodi ok {
+              dhoro rec: songkhya =
+                rtsd_parse_constraint_buf(ps, depth + 1);
+              jodi rec == 0 {
+                ok = mittha;
+              } nahole {
+                dhoro c: songkhya = rt_layout_add(buf,
+                  rt_w(rec, 0), rt_w(rec, 1), rt_w(rec, 2));
+              }
+            }
+            jodi ok {
+              dhoro nxt: songkhya = rtsd_arr_next(ps);
+              jodi nxt == 2 { adone = sotto; }
+              jodi nxt == 0 { ok = mittha; }
+            }
+            jodi ok == mittha { adone = sotto; }
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "margin") {
+        jodi (seen & 4) != 0 { ok = mittha; }
+        seen = rt_or(seen, 4);
+        jodi ok {
+          dhoro m: songkhya = rtsd_parse_pair_buf(ps,
+            "horizontal", "vertical", 0, 65535,
+            depth + 1);
+          jodi m == 0 {
+            ok = mittha;
+          } nahole {
+            dhoro z1: songkhya = rt_wset(buf, 12,
+              rt_w(m, 0));
+            dhoro z2: songkhya = rt_wset(buf, 13,
+              rt_w(m, 1));
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "flex") {
+        jodi (seen & 8) != 0 { ok = mittha; }
+        seen = rt_or(seen, 8);
+        jodi ok {
+          jodi rtsd_enum_value(ps, 3, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 8, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "spacing") {
+        jodi (seen & 16) != 0 { ok = mittha; }
+        seen = rt_or(seen, 16);
+        jodi ok {
+          jodi rtsd_spacing_value(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 1, rt_w(dst, 0));
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 31 { ferot 0; }
+  ferot buf;
+}
+// diff_option value into dst word 0 as the packed
+// cell word (kind + width * 4): "None" / "Skip" /
+// "AlwaysUpdate" strings, or {"ForcedWidth":n} with
+// n in 1..65535 (upstream NonZeroU16)
+kaj rtsd_diff_option_value(ps: songkhya,
+    dst: songkhya, depth: songkhya) -> bul {
+  jodi depth > 128 { ferot mittha; }
+  jodi rtsd_peek(ps) == 34 {
+    dhoro str: songkhya = rt_buf(2);
+    jodi rtsd_string(ps, str) == mittha {
+      ferot mittha;
+    }
+    jodi rtsd_str_is(rt_w(str, 0), rt_w(str, 1),
+        "None") {
+      dhoro z0: songkhya = rt_wset(dst, 0,
+        RAT_CELL_DIFF_NONE);
+      ferot sotto;
+    }
+    jodi rtsd_str_is(rt_w(str, 0), rt_w(str, 1),
+        "Skip") {
+      dhoro z1: songkhya = rt_wset(dst, 0,
+        RAT_CELL_DIFF_SKIP);
+      ferot sotto;
+    }
+    jodi rtsd_str_is(rt_w(str, 0), rt_w(str, 1),
+        "AlwaysUpdate") {
+      dhoro z2: songkhya = rt_wset(dst, 0,
+        RAT_CELL_DIFF_ALWAYS_UPDATE);
+      ferot sotto;
+    }
+    ferot mittha;
+  }
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin != 2 { ferot mittha; }
+  dhoro key: songkhya = rt_buf(2);
+  jodi rtsd_key(ps, key) == mittha { ferot mittha; }
+  jodi rtsd_key_is(key, "ForcedWidth") == mittha {
+    ferot mittha;
+  }
+  dhoro d1: songkhya = rt_buf(1);
+  jodi rtsd_int(ps, 1, 65535, d1) == mittha {
+    ferot mittha;
+  }
+  jodi rtsd_obj_next(ps) != 2 { ferot mittha; }
+  dhoro z3: songkhya = rt_wset(dst, 0,
+    RAT_CELL_DIFF_FORCED_WIDTH + rt_w(d1, 0) * 4);
+  ferot sotto;
+}
+// cell into a fresh 8-word temp; symbol null is the
+// wide-char following cell "", unless every other
+// field is the fresh-empty default, where it is the
+// fresh cell (see header). diff_option/skip parse
+// into storage (words 6/7).
+kaj rtsd_parse_cell_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_buf(8);
+  dhoro z0: songkhya = rt_cell_reset(buf);
+  dhoro bodlano sym_null: songkhya = 0;
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "symbol") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          jodi rtsd_peek(ps) == 110 {
+            jodi rtsd_lit(ps, "null") == mittha {
+              ok = mittha;
+            }
+            jodi ok {
+              sym_null = 1;
+              dhoro z: songkhya = rt_set_text(buf, 0, 1,
+                rt_lekha_ptr(""), 0);
+            }
+          } nahole {
+            dhoro str: songkhya = rt_buf(2);
+            jodi rtsd_string(ps, str) == mittha {
+              ok = mittha;
+            }
+            jodi ok {
+              dhoro z: songkhya = rt_set_text(buf, 0, 1,
+                rt_w(str, 0), rt_w(str, 1));
+            }
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "fg") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          jodi rtsd_color_value(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 2, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "bg") {
+        jodi (seen & 4) != 0 { ok = mittha; }
+        seen = rt_or(seen, 4);
+        jodi ok {
+          jodi rtsd_color_value(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 3, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "underline_color") {
+        jodi (seen & 8) != 0 { ok = mittha; }
+        seen = rt_or(seen, 8);
+        jodi ok {
+          jodi rtsd_color_value(ps, dst, depth + 1)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 5, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "modifier") {
+        jodi (seen & 16) != 0 { ok = mittha; }
+        seen = rt_or(seen, 16);
+        jodi ok {
+          jodi rtsd_flags_value(ps, 0, mittha, dst)
+              == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 4, rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "diff_option") {
+        jodi (seen & 32) != 0 { ok = mittha; }
+        seen = rt_or(seen, 32);
+        jodi ok {
+          jodi rtsd_diff_option_value(ps, dst,
+              depth + 1) == mittha { ok = mittha; }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 6,
+            rt_w(dst, 0));
+        }
+      } nahole jodi rtsd_key_is(key, "skip") {
+        jodi (seen & 64) != 0 { ok = mittha; }
+        seen = rt_or(seen, 64);
+        jodi ok {
+          jodi rtsd_bool_value(ps, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 7,
+            rt_w(dst, 0));
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 127 { ferot 0; }
+  // null symbol with every other field at the
+  // fresh-empty default is upstream Cell::EMPTY:
+  // build the fresh cell (" ", unset colours) so it
+  // re-serializes to the same null JSON and snapshots
+  // as a space. Colours compare to Reset (0), the
+  // parsed form of the default.
+  jodi sym_null == 1 {
+    dhoro bodlano fresh: bul = sotto;
+    jodi rt_w(buf, 2) != RAT_COLOR_RESET {
+      fresh = mittha;
+    }
+    jodi rt_w(buf, 3) != RAT_COLOR_RESET {
+      fresh = mittha;
+    }
+    jodi rt_w(buf, 5) != RAT_COLOR_RESET {
+      fresh = mittha;
+    }
+    jodi rt_w(buf, 4) != 0 { fresh = mittha; }
+    jodi rt_w(buf, 6) != 0 { fresh = mittha; }
+    jodi rt_w(buf, 7) != 0 { fresh = mittha; }
+    jodi fresh {
+      dhoro z: songkhya = rt_cell_reset(buf);
+    }
+  }
+  ferot buf;
+}
+// buffer into a fresh Buffer temp buf (5 words);
+// content cells collect first so field order does
+// not matter, then the count must equal width*height
+kaj rtsd_parse_buffer_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro bodlano area: songkhya = 0;
+  dhoro cells: songkhya = rt_buf(3);
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "area") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          area = rtsd_parse_quad_buf(ps, "x", "y",
+            "width", "height", depth + 1);
+          jodi area == 0 { ok = mittha; }
+        }
+      } nahole jodi rtsd_key_is(key, "content") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          dhoro ab: songkhya = rtsd_arr_begin(ps);
+          jodi ab == 0 { ok = mittha; }
+          dhoro bodlano adone: bul = mittha;
+          jodi ab == 1 { adone = sotto; }
+          jotokkhon adone == mittha {
+            jodi rt_w(cells, 1) >= 1000000 { ok = mittha; }
+            jodi ok {
+              dhoro cell: songkhya =
+                rtsd_parse_cell_buf(ps, depth + 1);
+              jodi cell == 0 {
+                ok = mittha;
+              } nahole {
+                dhoro rec: songkhya = rt_arr_push(cells,
+                  0, 8);
+                dhoro bodlano w: songkhya = 0;
+                jotokkhon w < 8 {
+                  dhoro z: songkhya = rt_wset(rec, w,
+                    rt_w(cell, w));
+                  w = w + 1;
+                }
+              }
+            }
+            jodi ok {
+              dhoro nxt: songkhya = rtsd_arr_next(ps);
+              jodi nxt == 2 { adone = sotto; }
+              jodi nxt == 0 { ok = mittha; }
+            }
+            jodi ok == mittha { adone = sotto; }
+          }
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 3 { ferot 0; }
+  dhoro total: songkhya = rt_w(area, 2) * rt_w(area, 3);
+  jodi total > 1000000 { ferot 0; }
+  jodi rt_w(cells, 1) != total { ferot 0; }
+  dhoro buf: songkhya = rt_buffer_buf(rt_w(area, 0),
+    rt_w(area, 1), rt_w(area, 2), rt_w(area, 3));
+  jodi total > 0 {
+    onirapod {
+      dhoro c: songkhya = memkopi(rt_w(buf, 4),
+        rt_w(cells, 0), total * 8 * 8);
+    }
+  }
+  ferot buf;
+}
+
+// span into a fresh span temp buf (extension shape)
+kaj rtsd_parse_span_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro content: songkhya = rt_buf(2);
+  dhoro bodlano style: songkhya = 0;
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "content") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          jodi rtsd_string(ps, content) == mittha {
+            ok = mittha;
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "style") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          style = rtsd_parse_style_buf(ps, depth + 1);
+          jodi style == 0 { ok = mittha; }
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi seen != 3 { ferot 0; }
+  ferot rt_span_buf(rt_w(content, 0), rt_w(content, 1),
+    style);
+}
+// line into a fresh line temp buf (extension shape);
+// alignment missing/null is Left
+kaj rtsd_parse_line_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_line_buf();
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "spans") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          dhoro ab: songkhya = rtsd_arr_begin(ps);
+          jodi ab == 0 { ok = mittha; }
+          dhoro bodlano adone: bul = mittha;
+          jodi ab == 1 { adone = sotto; }
+          jotokkhon adone == mittha {
+            dhoro span: songkhya =
+              rtsd_parse_span_buf(ps, depth + 1);
+            jodi span == 0 {
+              ok = mittha;
+            } nahole {
+              dhoro c: songkhya = rt_line_push_span(buf,
+                span);
+            }
+            jodi ok {
+              dhoro nxt: songkhya = rtsd_arr_next(ps);
+              jodi nxt == 2 { adone = sotto; }
+              jodi nxt == 0 { ok = mittha; }
+            }
+            jodi ok == mittha { adone = sotto; }
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "style") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          dhoro style: songkhya =
+            rtsd_parse_style_buf(ps, depth + 1);
+          jodi style == 0 {
+            ok = mittha;
+          } nahole {
+            dhoro z: songkhya = rt_wset(buf, 4,
+              rt_style_copy(style));
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "alignment") {
+        jodi (seen & 4) != 0 { ok = mittha; }
+        seen = rt_or(seen, 4);
+        jodi ok {
+          jodi rtsd_alignment_value(ps, dst) == mittha {
+            ok = mittha;
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, 3, rt_w(dst, 0));
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi (seen & 3) != 3 { ferot 0; }
+  ferot buf;
+}
+// text into a fresh text temp buf (extension shape);
+// alignment is accepted and dropped (no storage,
+// see header)
+kaj rtsd_parse_text_buf(ps: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro buf: songkhya = rt_text_buf();
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi rtsd_key_is(key, "lines") {
+        jodi (seen & 1) != 0 { ok = mittha; }
+        seen = rt_or(seen, 1);
+        jodi ok {
+          dhoro ab: songkhya = rtsd_arr_begin(ps);
+          jodi ab == 0 { ok = mittha; }
+          dhoro bodlano adone: bul = mittha;
+          jodi ab == 1 { adone = sotto; }
+          jotokkhon adone == mittha {
+            dhoro line: songkhya =
+              rtsd_parse_line_buf(ps, depth + 1);
+            jodi line == 0 {
+              ok = mittha;
+            } nahole {
+              dhoro c: songkhya = rt_text_push_line(buf,
+                line);
+            }
+            jodi ok {
+              dhoro nxt: songkhya = rtsd_arr_next(ps);
+              jodi nxt == 2 { adone = sotto; }
+              jodi nxt == 0 { ok = mittha; }
+            }
+            jodi ok == mittha { adone = sotto; }
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "style") {
+        jodi (seen & 2) != 0 { ok = mittha; }
+        seen = rt_or(seen, 2);
+        jodi ok {
+          dhoro style: songkhya =
+            rtsd_parse_style_buf(ps, depth + 1);
+          jodi style == 0 {
+            ok = mittha;
+          } nahole {
+            dhoro z: songkhya = rt_wset(buf, 3,
+              rt_style_copy(style));
+          }
+        }
+      } nahole jodi rtsd_key_is(key, "alignment") {
+        jodi (seen & 4) != 0 { ok = mittha; }
+        seen = rt_or(seen, 4);
+        jodi ok {
+          jodi rtsd_alignment_value(ps, dst) == mittha {
+            ok = mittha;
+          }
+        }
+      } nahole {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi (seen & 3) != 3 { ferot 0; }
+  ferot buf;
+}
+// state objects: which 0 list (offset/selected),
+// 1 table (+ selected_column, missing is null),
+// 2 scrollbar (content_length/position/
+// viewport_content_length). Temp bufs come from the
+// existing constructors, so render caches and modes
+// reset to fresh-state values.
+kaj rtsd_parse_state_buf(ps: songkhya, which: songkhya,
+    depth: songkhya) -> songkhya {
+  jodi depth > 128 { ferot 0; }
+  dhoro bodlano buf: songkhya = 0;
+  jodi which == 0 {
+    dhoro st: ListState = rat_list_state_new();
+    buf = st.st;
+  }
+  jodi which == 1 {
+    dhoro st: TableState = rat_table_state_new();
+    buf = st.st;
+  }
+  jodi which == 2 {
+    dhoro st: ScrollbarState = rat_scrollbar_state_new(0);
+    buf = st.st;
+  }
+  dhoro begin: songkhya = rtsd_obj_begin(ps);
+  jodi begin == 0 { ferot 0; }
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano ok: bul = sotto;
+  dhoro bodlano done: bul = mittha;
+  jodi begin == 1 { done = sotto; }
+  jotokkhon done == mittha {
+    dhoro key: songkhya = rt_buf(2);
+    dhoro dst: songkhya = rt_buf(1);
+    dhoro bodlano idx: songkhya = 0 - 1;
+    dhoro bodlano bit: songkhya = 0;
+    dhoro bodlano is_selected: bul = mittha;
+    jodi rtsd_key(ps, key) == mittha { ok = mittha; }
+    jodi ok {
+      jodi which == 2 {
+        jodi rtsd_key_is(key, "content_length") {
+          idx = 0;
+          bit = 1;
+        }
+        jodi rtsd_key_is(key, "position") {
+          idx = 1;
+          bit = 2;
+        }
+        jodi rtsd_key_is(key, "viewport_content_length") {
+          idx = 2;
+          bit = 4;
+        }
+      } nahole {
+        jodi rtsd_key_is(key, "offset") {
+          idx = 0;
+          bit = 1;
+        }
+        jodi rtsd_key_is(key, "selected") {
+          idx = 1;
+          bit = 2;
+          is_selected = sotto;
+        }
+        jodi which == 1 {
+          jodi rtsd_key_is(key, "selected_column") {
+            idx = 2;
+            bit = 4;
+            is_selected = sotto;
+          }
+        }
+      }
+      jodi idx < 0 {
+        jodi rtsd_skip_value(ps, depth + 1) == mittha {
+          ok = mittha;
+        }
+      } nahole {
+        jodi (seen & bit) != 0 { ok = mittha; }
+        seen = rt_or(seen, bit);
+        jodi ok {
+          jodi is_selected {
+            jodi rtsd_selected_value(ps, dst) == mittha {
+              ok = mittha;
+            }
+          } nahole {
+            jodi rtsd_int(ps, 0, 1000000000, dst)
+                == mittha { ok = mittha; }
+          }
+        }
+        jodi ok {
+          dhoro z: songkhya = rt_wset(buf, idx,
+            rt_w(dst, 0));
+        }
+      }
+    }
+    jodi ok {
+      dhoro nxt: songkhya = rtsd_obj_next(ps);
+      jodi nxt == 2 { done = sotto; }
+      jodi nxt == 0 { ok = mittha; }
+    }
+    jodi ok == mittha { done = sotto; }
+  }
+  jodi ok == mittha { ferot 0; }
+  jodi which == 0 {
+    jodi seen != 3 { ferot 0; }
+  }
+  jodi which == 1 {
+    jodi (seen & 3) != 3 { ferot 0; }
+  }
+  jodi which == 2 {
+    jodi seen != 7 { ferot 0; }
+  }
+  ferot buf;
+}
+
+// ================= parse: public wrappers =================
+// copy n temp words into the target handle buf; a
+// forged target (st == 0) is an error
+kaj rtsd_commit(target: songkhya, temp: songkhya,
+    words: songkhya) -> bul {
+  jodi target == 0 { ferot mittha; }
+  jodi temp == 0 { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < words {
+    dhoro z: songkhya = rt_wset(target, i, rt_w(temp, i));
+    i = i + 1;
+  }
+  ferot sotto;
+}
+kaj rat_serde_parse_color(s: &lekha) -> songkhya {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro dst: songkhya = rt_buf(1);
+  jodi rtsd_color_value(ps, dst, 0) == mittha {
+    ferot 0 - 2;
+  }
+  jodi rtsd_at_end(ps) == mittha { ferot 0 - 2; }
+  ferot rt_w(dst, 0);
+}
+kaj rat_serde_parse_modifier(s: &lekha) -> songkhya {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro dst: songkhya = rt_buf(1);
+  jodi rtsd_flags_value(ps, 0, mittha, dst) == mittha {
+    ferot 0 - 1;
+  }
+  jodi rtsd_at_end(ps) == mittha { ferot 0 - 1; }
+  ferot rt_w(dst, 0);
+}
+kaj rat_serde_parse_borders(s: &lekha) -> songkhya {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro dst: songkhya = rt_buf(1);
+  jodi rtsd_flags_value(ps, 1, mittha, dst) == mittha {
+    ferot 0 - 1;
+  }
+  jodi rtsd_at_end(ps) == mittha { ferot 0 - 1; }
+  ferot rt_w(dst, 0);
+}
+kaj rat_serde_parse_spacing(s: &lekha) -> songkhya {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro dst: songkhya = rt_buf(1);
+  jodi rtsd_spacing_value(ps, dst, 0) == mittha {
+    ferot 2147483647;
+  }
+  jodi rtsd_at_end(ps) == mittha { ferot 2147483647; }
+  ferot rt_w(dst, 0);
+}
+kaj rtsd_parse_enum(s: &lekha, kind: songkhya)
+    -> songkhya {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro dst: songkhya = rt_buf(1);
+  jodi rtsd_enum_value(ps, kind, dst) == mittha {
+    ferot 0 - 1;
+  }
+  jodi rtsd_at_end(ps) == mittha { ferot 0 - 1; }
+  ferot rt_w(dst, 0);
+}
+kaj rat_serde_parse_direction(s: &lekha) -> songkhya {
+  ferot rtsd_parse_enum(s, 0);
+}
+kaj rat_serde_parse_alignment(s: &lekha) -> songkhya {
+  ferot rtsd_parse_enum(s, 1);
+}
+kaj rat_serde_parse_vertical_alignment(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 2);
+}
+kaj rat_serde_parse_flex(s: &lekha) -> songkhya {
+  ferot rtsd_parse_enum(s, 3);
+}
+kaj rat_serde_parse_border_type(s: &lekha) -> songkhya {
+  ferot rtsd_parse_enum(s, 4);
+}
+kaj rat_serde_parse_highlight_spacing(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 5);
+}
+kaj rat_serde_parse_list_direction(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 6);
+}
+kaj rat_serde_parse_render_direction(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 7);
+}
+kaj rat_serde_parse_scrollbar_orientation(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 8);
+}
+kaj rat_serde_parse_scroll_direction(s: &lekha)
+    -> songkhya {
+  ferot rtsd_parse_enum(s, 9);
+}
+kaj rat_serde_parse_style(s: &lekha,
+    style: &bodlano Style) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_style_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(style.st, temp, 5);
+}
+kaj rat_serde_parse_rect(s: &lekha,
+    rect: &bodlano Rect) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_quad_buf(ps, "x", "y",
+    "width", "height", 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(rect.st, temp, 4);
+}
+kaj rat_serde_parse_position(s: &lekha,
+    pos: &bodlano Position) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_pair_buf(ps, "x", "y",
+    0, 65535, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(pos.st, temp, 2);
+}
+kaj rat_serde_parse_size(s: &lekha,
+    size: &bodlano Size) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_pair_buf(ps, "width",
+    "height", 0, 65535, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(size.st, temp, 2);
+}
+kaj rat_serde_parse_margin(s: &lekha,
+    margin: &bodlano Margin) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_pair_buf(ps,
+    "horizontal", "vertical", 0, 65535, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(margin.st, temp, 2);
+}
+kaj rat_serde_parse_offset(s: &lekha,
+    offset: &bodlano Offset) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_pair_buf(ps, "x", "y",
+    0 - 2147483648, 2147483647, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(offset.st, temp, 2);
+}
+kaj rat_serde_parse_padding(s: &lekha,
+    padding: &bodlano Padding) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_quad_buf(ps, "left",
+    "right", "top", "bottom", 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(padding.st, temp, 4);
+}
+kaj rat_serde_parse_constraint(s: &lekha,
+    con: &bodlano Constraint) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_constraint_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(con.st, temp, 3);
+}
+kaj rat_serde_parse_layout(s: &lekha,
+    layout: &bodlano Layout) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_layout_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(layout.st, temp, 14);
+}
+kaj rat_serde_parse_cell(s: &lekha,
+    cell: &bodlano Cell) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_cell_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(cell.st, temp, 8);
+}
+kaj rat_serde_parse_buffer(s: &lekha,
+    buf: &bodlano Buffer) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_buffer_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(buf.st, temp, 5);
+}
+kaj rat_serde_parse_span(s: &lekha,
+    span: &bodlano Span) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_span_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(span.st, temp, 3);
+}
+kaj rat_serde_parse_line(s: &lekha,
+    line: &bodlano Line) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_line_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(line.st, temp, 5);
+}
+kaj rat_serde_parse_text(s: &lekha,
+    text: &bodlano Text) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_text_buf(ps, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(text.st, temp, 4);
+}
+kaj rat_serde_parse_list_state(s: &lekha,
+    state: &bodlano ListState) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_state_buf(ps, 0, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(state.st, temp, 8);
+}
+kaj rat_serde_parse_table_state(s: &lekha,
+    state: &bodlano TableState) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_state_buf(ps, 1, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(state.st, temp, 8);
+}
+kaj rat_serde_parse_scrollbar_state(s: &lekha,
+    state: &bodlano ScrollbarState) -> bul {
+  dhoro ps: songkhya = rtsd_ps_new(s);
+  dhoro temp: songkhya = rtsd_parse_state_buf(ps, 2, 0);
+  jodi temp == 0 { ferot mittha; }
+  jodi rtsd_at_end(ps) == mittha { ferot mittha; }
+  ferot rtsd_commit(state.st, temp, 3);
+}

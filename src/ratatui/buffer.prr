@@ -3,17 +3,57 @@
 // (CL52 per-module cap); not a standalone import.
 
 // ================= Cell / Buffer =================
-// A fresh or reset cell: symbol " ", fg = bg = -1
-// (unset), modifier 0. Applying a style to a cell is
-// upstream Cell::set_style: set fg/bg replace, modifier
-// becomes (old - style.sub) + style.add.
+// Cell record layout (8 words): 0 symbol ptr, 1 symbol
+// byte length, 2 fg, 3 bg, 4 modifier bits, 5 underline
+// colour, 6 diff_option packed as kind + width * 4
+// (kind is a RAT_CELL_DIFF_* code 0..3 in the low two
+// bits; width is the ForcedWidth width 1..65535, 0 for
+// every other kind), 7 skip flag 0/1 (the deprecated
+// upstream Cell.skip). A fresh or reset cell: symbol
+// " ", fg = bg = underline = -1 (unset), modifier 0,
+// diff_option None (word 6 = 0), skip false (word 7 =
+// 0). Applying a style to a cell is upstream
+// Cell::set_style: set fg/bg replace, modifier becomes
+// (old - style.sub) + style.add; diff_option/skip are
+// not style and survive set_style/set_string.
 kaj rt_cell_reset(rec: songkhya) -> songkhya {
   dhoro z1: songkhya = rt_set_text(rec, 0, 1, rt_lekha_ptr(" "), 1);
   dhoro z2: songkhya = rt_wset(rec, 2, 0 - 1);
   dhoro z3: songkhya = rt_wset(rec, 3, 0 - 1);
   dhoro z4: songkhya = rt_wset(rec, 4, 0);
   dhoro z5: songkhya = rt_wset(rec, 5, 0 - 1);
+  dhoro z6: songkhya = rt_wset(rec, 6, 0);
+  dhoro z7: songkhya = rt_wset(rec, 7, 0);
   ferot 1;
+}
+// diff_option kind (RAT_CELL_DIFF_*) of a cell record
+kaj rt_cell_diff_kind(rec: songkhya) -> songkhya {
+  ferot rt_w(rec, 6) % 4;
+}
+// ForcedWidth width of a cell record, 0 for other kinds
+kaj rt_cell_diff_width(rec: songkhya) -> songkhya {
+  ferot rt_w(rec, 6) / 4;
+}
+// upstream Cell::is_skip: diff_option Skip always
+// skips; the deprecated skip flag skips only when
+// diff_option is None (AlwaysUpdate/ForcedWidth win
+// over the flag)
+kaj rt_cell_is_skip(rec: songkhya) -> bul {
+  jodi rt_cell_diff_kind(rec) == RAT_CELL_DIFF_SKIP {
+    ferot sotto;
+  }
+  jodi rt_cell_diff_kind(rec) == RAT_CELL_DIFF_NONE {
+    jodi rt_w(rec, 7) != 0 { ferot sotto; }
+  }
+  ferot mittha;
+}
+// upstream Cell::cell_width: the ForcedWidth width
+// when forced, else the symbol display width
+kaj rt_cell_width(rec: songkhya) -> songkhya {
+  jodi rt_cell_diff_kind(rec) == RAT_CELL_DIFF_FORCED_WIDTH {
+    ferot rt_cell_diff_width(rec);
+  }
+  ferot rt_ptr_width(rt_w(rec, 0), rt_w(rec, 1));
 }
 kaj rt_cell_apply_style(rec: songkhya, style_buf: songkhya) -> songkhya {
   jodi style_buf == 0 { ferot 0; }
@@ -31,9 +71,58 @@ kaj rt_cell_apply_style(rec: songkhya, style_buf: songkhya) -> songkhya {
   ferot 1;
 }
 kaj rat_cell_new() -> Cell {
-  dhoro buf: songkhya = rt_buf(6);
+  dhoro buf: songkhya = rt_buf(8);
   dhoro z: songkhya = rt_cell_reset(buf);
   ferot Cell { st: buf };
+}
+// Set a cell's diff_option (upstream Cell.diff_option).
+// kind is a RAT_CELL_DIFF_* code; width is read only
+// for RAT_CELL_DIFF_FORCED_WIDTH and must be 1..65535
+// there (upstream NonZeroU16), ignored otherwise.
+// Returns 1 on success; 0 (cell unchanged) on a forged
+// handle, an out-of-range kind, or a bad forced width.
+kaj rat_cell_set_diff_option(cell: &bodlano Cell,
+    kind: songkhya, width: songkhya) -> songkhya {
+  jodi cell.st == 0 { ferot 0; }
+  jodi kind < 0 { ferot 0; }
+  jodi kind > 3 { ferot 0; }
+  dhoro bodlano w: songkhya = 0;
+  jodi kind == RAT_CELL_DIFF_FORCED_WIDTH {
+    jodi width < 1 { ferot 0; }
+    jodi width > 65535 { ferot 0; }
+    w = width;
+  }
+  dhoro z: songkhya = rt_wset(cell.st, 6, kind + w * 4);
+  ferot 1;
+}
+// diff_option kind of a cell (RAT_CELL_DIFF_*), -1 on
+// a forged handle
+kaj rat_cell_diff_option_kind(cell: &Cell) -> songkhya {
+  jodi cell.st == 0 { ferot 0 - 1; }
+  ferot rt_cell_diff_kind(cell.st);
+}
+// ForcedWidth width of a cell, 0 for other kinds, -1
+// on a forged handle
+kaj rat_cell_diff_option_width(cell: &Cell) -> songkhya {
+  jodi cell.st == 0 { ferot 0 - 1; }
+  ferot rt_cell_diff_width(cell.st);
+}
+// Set the deprecated skip flag (upstream Cell.skip);
+// any nonzero value stores 1. Returns 1, or 0 on a
+// forged handle. The flag only takes effect in diff
+// while diff_option is None (see rt_cell_is_skip).
+kaj rat_cell_set_skip(cell: &bodlano Cell,
+    skip: songkhya) -> songkhya {
+  jodi cell.st == 0 { ferot 0; }
+  dhoro bodlano v: songkhya = 0;
+  jodi skip != 0 { v = 1; }
+  dhoro z: songkhya = rt_wset(cell.st, 7, v);
+  ferot 1;
+}
+// skip flag of a cell (0/1), -1 on a forged handle
+kaj rat_cell_skip(cell: &Cell) -> songkhya {
+  jodi cell.st == 0 { ferot 0 - 1; }
+  ferot rt_w(cell.st, 7);
 }
 bastobayon Cell {
   kaj symbol(&ami, out: &bodlano nijlekha) -> bul {
@@ -68,6 +157,39 @@ bastobayon Cell {
   kaj reset(&ami) -> songkhya {
     ferot rt_cell_reset(ami.st);
   }
+  kaj diff_option_kind(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0 - 1; }
+    ferot rt_cell_diff_kind(ami.st);
+  }
+  kaj diff_option_width(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0 - 1; }
+    ferot rt_cell_diff_width(ami.st);
+  }
+  kaj set_diff_option(&ami, kind: songkhya,
+      width: songkhya) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    jodi kind < 0 { ferot 0; }
+    jodi kind > 3 { ferot 0; }
+    dhoro bodlano w: songkhya = 0;
+    jodi kind == RAT_CELL_DIFF_FORCED_WIDTH {
+      jodi width < 1 { ferot 0; }
+      jodi width > 65535 { ferot 0; }
+      w = width;
+    }
+    dhoro z: songkhya = rt_wset(ami.st, 6, kind + w * 4);
+    ferot 1;
+  }
+  kaj skip(&ami) -> songkhya {
+    jodi ami.st == 0 { ferot 0 - 1; }
+    ferot rt_w(ami.st, 7);
+  }
+  kaj set_skip(&ami, skip: songkhya) -> songkhya {
+    jodi ami.st == 0 { ferot 0; }
+    dhoro bodlano v: songkhya = 0;
+    jodi skip != 0 { v = 1; }
+    dhoro z: songkhya = rt_wset(ami.st, 7, v);
+    ferot 1;
+  }
 }
 kaj rt_buffer_buf(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhya {
   dhoro buf: songkhya = rt_buf(5);
@@ -77,11 +199,11 @@ kaj rt_buffer_buf(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhy
   dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
   dhoro z3: songkhya = rt_wset(buf, 2, cw);
   dhoro z4: songkhya = rt_wset(buf, 3, ch);
-  dhoro cells: songkhya = rt_buf(cw * ch * 6);
+  dhoro cells: songkhya = rt_buf(cw * ch * 8);
   dhoro z5: songkhya = rt_wset(buf, 4, cells);
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < cw * ch {
-    dhoro z6: songkhya = rt_cell_reset(cells + i * 6 * 8);
+    dhoro z6: songkhya = rt_cell_reset(cells + i * 8 * 8);
     i = i + 1;
   }
   ferot buf;
@@ -100,7 +222,7 @@ kaj rt_cell_at(buf: songkhya, x: songkhya, y: songkhya) -> songkhya {
   jodi x >= rt_w(buf, 0) + rt_w(buf, 2) { ferot 0; }
   jodi y >= rt_w(buf, 1) + rt_w(buf, 3) { ferot 0; }
   dhoro idx: songkhya = (y - rt_w(buf, 1)) * rt_w(buf, 2) + (x - rt_w(buf, 0));
-  ferot rt_w(buf, 4) + idx * 6 * 8;
+  ferot rt_w(buf, 4) + idx * 8 * 8;
 }
 kaj rt_cell_append(rec: songkhya, p: songkhya, len: songkhya) -> songkhya {
   dhoro old_p: songkhya = rt_w(rec, 0);
@@ -177,6 +299,8 @@ kaj rt_buffer_set_ptr(buf: songkhya, x: songkhya, y: songkhya, p: songkhya, len:
           dhoro z5: songkhya = rt_wset(skip, 3, 0 - 1);
           dhoro z6: songkhya = rt_wset(skip, 4, 0);
           dhoro z8: songkhya = rt_wset(skip, 5, 0 - 1);
+          dhoro z9: songkhya = rt_wset(skip, 6, 0);
+          dhoro z10: songkhya = rt_wset(skip, 7, 0);
           dhoro z7: songkhya = rt_cell_apply_style(skip, style_buf);
         }
         cx = cx + wdt;
@@ -221,9 +345,60 @@ bastobayon Buffer {
     jodi rec == 0 { ferot 0 - 1; }
     ferot rt_w(rec, 5);
   }
+  // diff_option kind (RAT_CELL_DIFF_*) of the cell at
+  // (x, y), -1 outside the buffer
+  kaj cell_diff_option_kind(&ami, x: songkhya,
+      y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot rt_cell_diff_kind(rec);
+  }
+  // ForcedWidth width of the cell at (x, y), 0 for
+  // other kinds and outside the buffer
+  kaj cell_diff_option_width(&ami, x: songkhya,
+      y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0; }
+    ferot rt_cell_diff_width(rec);
+  }
+  // skip flag (0/1) of the cell at (x, y), 0 outside
+  kaj cell_skip(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0; }
+    ferot rt_w(rec, 7);
+  }
+  // set diff_option of the cell at (x, y); same
+  // validation as rat_cell_set_diff_option, 0 outside
+  kaj cell_set_diff_option(&ami, x: songkhya,
+      y: songkhya, kind: songkhya,
+      width: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0; }
+    jodi kind < 0 { ferot 0; }
+    jodi kind > 3 { ferot 0; }
+    dhoro bodlano w: songkhya = 0;
+    jodi kind == RAT_CELL_DIFF_FORCED_WIDTH {
+      jodi width < 1 { ferot 0; }
+      jodi width > 65535 { ferot 0; }
+      w = width;
+    }
+    dhoro z: songkhya = rt_wset(rec, 6, kind + w * 4);
+    ferot 1;
+  }
+  // set the skip flag of the cell at (x, y); any
+  // nonzero value stores 1, 0 outside the buffer
+  kaj cell_set_skip(&ami, x: songkhya, y: songkhya,
+      skip: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0; }
+    dhoro bodlano v: songkhya = 0;
+    jodi skip != 0 { v = 1; }
+    dhoro z: songkhya = rt_wset(rec, 7, v);
+    ferot 1;
+  }
   // snapshot copy of one cell (default cell outside)
   kaj cell_at(&ami, x: songkhya, y: songkhya) -> Cell {
-    dhoro buf: songkhya = rt_buf(6);
+    dhoro buf: songkhya = rt_buf(8);
     dhoro z0: songkhya = rt_cell_reset(buf);
     dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
     jodi rec != 0 {
@@ -232,6 +407,8 @@ bastobayon Buffer {
       dhoro z3: songkhya = rt_wset(buf, 3, rt_w(rec, 3));
       dhoro z4: songkhya = rt_wset(buf, 4, rt_w(rec, 4));
       dhoro z5: songkhya = rt_wset(buf, 5, rt_w(rec, 5));
+      dhoro z6: songkhya = rt_wset(buf, 6, rt_w(rec, 6));
+      dhoro z7: songkhya = rt_wset(buf, 7, rt_w(rec, 7));
     }
     ferot Cell { st: buf };
   }
@@ -300,40 +477,68 @@ bastobayon Buffer {
     dhoro n: songkhya = rt_w(ami.st, 2) * rt_w(ami.st, 3);
     dhoro bodlano i: songkhya = 0;
     jotokkhon i < n {
-      dhoro z: songkhya = rt_cell_reset(rt_w(ami.st, 4) + i * 6 * 8);
+      dhoro z: songkhya = rt_cell_reset(rt_w(ami.st, 4) + i * 8 * 8);
       i = i + 1;
     }
     ferot n;
   }
   // differing cells between self and other over the
   // union of both areas; a cell present on one side
-  // only counts as differing
+  // only counts as differing. Diff options are read
+  // from other (the "next" side, as in
+  // rat_buffer_diff_len): an is_skip cell in other
+  // never counts, an AlwaysUpdate cell in other
+  // always counts, and a ForcedWidth(w) cell in other
+  // covers the next w - 1 cells in scan order (flat,
+  // across row ends, like rt_diff_scan), which do not
+  // count. diff_option/skip words themselves compare,
+  // so changing only the option counts unless the
+  // next side skips. With default options everywhere
+  // this is exactly the old union-area count.
   kaj diff_count(&ami, other: &Buffer) -> songkhya {
     dhoro bodlano mine: Rect = ami.area();
     dhoro bodlano theirs: Rect = other.area();
     dhoro bodlano both: Rect = mine.union(&theirs);
     dhoro bodlano count: songkhya = 0;
+    dhoro bodlano trailing: songkhya = 0;
     dhoro bodlano yy: songkhya = both.y();
     jotokkhon yy < both.bottom() {
       dhoro bodlano xx: songkhya = both.x();
       jotokkhon xx < both.right() {
-        dhoro a: songkhya = rt_cell_at(ami.st, xx, yy);
-        dhoro b: songkhya = rt_cell_at(other.st, xx, yy);
-        dhoro bodlano differ: bul = mittha;
-        jodi a == 0 {
-          jodi b != 0 { differ = sotto; }
-        } nahole jodi b == 0 {
-          differ = sotto;
+        jodi trailing > 0 {
+          trailing = trailing - 1;
         } nahole {
-          jodi rt_ptr_eq(rt_w(a, 0), rt_w(a, 1), rt_w(b, 0), rt_w(b, 1)) == mittha {
+          dhoro a: songkhya = rt_cell_at(ami.st, xx, yy);
+          dhoro b: songkhya = rt_cell_at(other.st, xx, yy);
+          dhoro bodlano differ: bul = mittha;
+          jodi a == 0 {
+            jodi b != 0 { differ = sotto; }
+          } nahole jodi b == 0 {
             differ = sotto;
+          } nahole {
+            jodi rt_ptr_eq(rt_w(a, 0), rt_w(a, 1), rt_w(b, 0), rt_w(b, 1)) == mittha {
+              differ = sotto;
+            }
+            jodi rt_w(a, 2) != rt_w(b, 2) { differ = sotto; }
+            jodi rt_w(a, 3) != rt_w(b, 3) { differ = sotto; }
+            jodi rt_w(a, 4) != rt_w(b, 4) { differ = sotto; }
+            jodi rt_w(a, 5) != rt_w(b, 5) { differ = sotto; }
+            jodi rt_w(a, 6) != rt_w(b, 6) { differ = sotto; }
+            jodi rt_w(a, 7) != rt_w(b, 7) { differ = sotto; }
           }
-          jodi rt_w(a, 2) != rt_w(b, 2) { differ = sotto; }
-          jodi rt_w(a, 3) != rt_w(b, 3) { differ = sotto; }
-          jodi rt_w(a, 4) != rt_w(b, 4) { differ = sotto; }
-          jodi rt_w(a, 5) != rt_w(b, 5) { differ = sotto; }
+          jodi b != 0 {
+            jodi rt_cell_is_skip(b) { differ = mittha; }
+            jodi rt_cell_diff_kind(b) ==
+                RAT_CELL_DIFF_ALWAYS_UPDATE {
+              differ = sotto;
+            }
+            jodi rt_cell_diff_kind(b) ==
+                RAT_CELL_DIFF_FORCED_WIDTH {
+              trailing = rt_cell_diff_width(b) - 1;
+            }
+          }
+          jodi differ { count = count + 1; }
         }
-        jodi differ { count = count + 1; }
         xx = xx + 1;
       }
       yy = yy + 1;
@@ -367,7 +572,7 @@ bastobayon Buffer {
 
 // ---- Buffer extras (upstream Buffer::with_lines /
 // filled / resize / merge / diff) ----
-// copy one 6-word cell record onto another
+// copy one 8-word cell record onto another
 kaj rt_cell_copy_rec(dst: songkhya, src: songkhya) -> songkhya {
   jodi dst == 0 { ferot 0; }
   jodi src == 0 { ferot rt_cell_reset(dst); }
@@ -376,6 +581,8 @@ kaj rt_cell_copy_rec(dst: songkhya, src: songkhya) -> songkhya {
   dhoro z3: songkhya = rt_wset(dst, 3, rt_w(src, 3));
   dhoro z4: songkhya = rt_wset(dst, 4, rt_w(src, 4));
   dhoro z5: songkhya = rt_wset(dst, 5, rt_w(src, 5));
+  dhoro z6: songkhya = rt_wset(dst, 6, rt_w(src, 6));
+  dhoro z7: songkhya = rt_wset(dst, 7, rt_w(src, 7));
   ferot 1;
 }
 // point an existing Buffer handle at a fresh buffer
@@ -410,7 +617,8 @@ kaj rat_buffer_with_lines(text: &Text) -> Buffer {
   ferot buf;
 }
 // upstream Buffer::filled: every cell is a copy of the
-// given cell (symbol, fg, bg, modifier, underline).
+// given cell (symbol, fg, bg, modifier, underline,
+// diff_option, skip).
 kaj rat_buffer_filled(area: &Rect, cell: &Cell) -> Buffer {
   dhoro buf: songkhya = rt_buffer_buf(area.x(), area.y(),
     area.width(), area.height());
@@ -418,7 +626,7 @@ kaj rat_buffer_filled(area: &Rect, cell: &Cell) -> Buffer {
   dhoro n: songkhya = rt_w(buf, 2) * rt_w(buf, 3);
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < n {
-    dhoro z: songkhya = rt_cell_copy_rec(cells + i * 6 * 8, cell.st);
+    dhoro z: songkhya = rt_cell_copy_rec(cells + i * 8 * 8, cell.st);
     i = i + 1;
   }
   ferot Buffer { st: buf };
@@ -439,8 +647,8 @@ kaj rat_buffer_resize(buf: &bodlano Buffer, area: &Rect) -> songkhya {
   dhoro keep: songkhya = rt_min(old_n, rt_w(nb, 2) * rt_w(nb, 3));
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < keep {
-    dhoro z: songkhya = rt_cell_copy_rec(new_cells + i * 6 * 8,
-      old_cells + i * 6 * 8);
+    dhoro z: songkhya = rt_cell_copy_rec(new_cells + i * 8 * 8,
+      old_cells + i * 8 * 8);
     i = i + 1;
   }
   ferot rt_buffer_replace(buf.st, nb);
@@ -483,30 +691,46 @@ kaj rat_buffer_merge(buf: &bodlano Buffer, other: &Buffer) -> songkhya {
 // counts the updates prev -> next would emit, and
 // rat_buffer_diff_nth_x / _y / _cell read the n-th
 // update (0-based; x/y are -1 and the cell is a reset
-// cell when n is out of range). This is the classic
-// upstream diff rule: row-major over the zipped cell
-// vectors (the shorter height wins; coordinates come
-// from prev's area), a cell is emitted when it differs
-// from prev or sits in the invalidation shadow of a
-// wide glyph, and empty-symbol skip cells in next are
-// never emitted. Unset fg/bg/underline (-1) compare
-// equal to Reset, as upstream cells store Reset. It
-// does not reproduce the full 0.30.2 BufferDiff
-// trailing-cell / CellDiffOption machinery (forced
-// width, always-update, deferred leading cells); for
-// well-formed buffers without diff options the emitted
-// set matches on the cases pinned in tests. The older
-// Buffer.diff_count method is a different, symmetric
-// union-area count and is unchanged.
+// cell when n is out of range). Row-major over the
+// zipped cell vectors (the shorter height wins;
+// coordinates come from prev's area), a cell is
+// emitted when it differs from prev or sits in the
+// invalidation shadow of a wide glyph, and
+// empty-symbol skip cells in next are never emitted.
+// CellDiffOption is honoured as upstream
+// buffer/diff.rs: an is_skip cell in next (diff_option
+// Skip, or skip flag with diff_option None) is never
+// emitted; an AlwaysUpdate cell in next is always
+// emitted (even with an empty symbol, where the
+// empty-symbol gate would otherwise win); a
+// ForcedWidth(w) cell in next covers the next w - 1
+// cells in scan order, which are trailing and never
+// emitted, and its cell width for the invalidation
+// shadow is w (prev's forced width counts too).
+// Trailing cells consume the invalidation shadow as
+// they pass, so the first cell after a forced-width
+// region is not force-emitted by that region alone.
+// Unset fg/bg/underline (-1) compare equal to Reset,
+// as upstream cells store Reset; diff_option/skip
+// words compare raw. With default options everywhere
+// the emitted set is byte-identical to the classic
+// rule pinned in tests/scenes. Deferred leading-cell
+// handling of the full 0.30.2 BufferDiff is not
+// reproduced. The older Buffer.diff_count method is
+// a different, union-area count (see its comment).
 kaj rt_cell_eq_upstream(a: songkhya, b: songkhya) -> bul {
   jodi rt_ptr_eq(rt_w(a, 0), rt_w(a, 1), rt_w(b, 0), rt_w(b, 1)) == mittha {
     ferot mittha;
   }
   dhoro bodlano k: songkhya = 2;
-  jotokkhon k < 6 {
+  jotokkhon k < 8 {
     dhoro bodlano va: songkhya = rt_w(a, k);
     dhoro bodlano vb: songkhya = rt_w(b, k);
-    jodi k != 4 {
+    dhoro bodlano is_color: bul = mittha;
+    jodi k == 2 { is_color = sotto; }
+    jodi k == 3 { is_color = sotto; }
+    jodi k == 5 { is_color = sotto; }
+    jodi is_color {
       jodi va == 0 - 1 { va = RAT_COLOR_RESET; }
       jodi vb == 0 - 1 { vb = RAT_COLOR_RESET; }
     }
@@ -524,26 +748,45 @@ kaj rt_diff_scan(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya {
   dhoro next_n: songkhya = rt_w(next.st, 2) * rt_w(next.st, 3);
   dhoro total: songkhya = rt_min(prev_n, next_n);
   dhoro bodlano invalidated: songkhya = 0;
+  dhoro bodlano trailing: songkhya = 0;
   dhoro bodlano seen: songkhya = 0;
   dhoro bodlano i: songkhya = 0;
   jotokkhon i < total {
-    dhoro prec: songkhya = rt_w(prev.st, 4) + i * 6 * 8;
-    dhoro nrec: songkhya = rt_w(next.st, 4) + i * 6 * 8;
-    dhoro bodlano emit: bul = mittha;
-    jodi rt_cell_eq_upstream(prec, nrec) == mittha { emit = sotto; }
-    jodi invalidated > 0 { emit = sotto; }
-    jodi rt_w(nrec, 1) == 0 { emit = mittha; }
-    jodi emit {
-      jodi n >= 0 {
-        jodi seen == n { ferot i; }
+    dhoro prec: songkhya = rt_w(prev.st, 4) + i * 8 * 8;
+    dhoro nrec: songkhya = rt_w(next.st, 4) + i * 8 * 8;
+    jodi trailing > 0 {
+      // covered by an earlier ForcedWidth cell: never
+      // emitted; consumes one step of the invalidation
+      // shadow as it passes
+      trailing = trailing - 1;
+      jodi invalidated > 0 { invalidated = invalidated - 1; }
+    } nahole {
+      dhoro bodlano emit: bul = mittha;
+      jodi rt_cell_eq_upstream(prec, nrec) == mittha { emit = sotto; }
+      jodi invalidated > 0 { emit = sotto; }
+      jodi rt_cell_diff_kind(nrec) ==
+          RAT_CELL_DIFF_ALWAYS_UPDATE { emit = sotto; }
+      jodi rt_w(nrec, 1) == 0 {
+        jodi rt_cell_diff_kind(nrec) !=
+            RAT_CELL_DIFF_ALWAYS_UPDATE { emit = mittha; }
       }
-      seen = seen + 1;
+      jodi rt_cell_is_skip(nrec) { emit = mittha; }
+      jodi emit {
+        jodi n >= 0 {
+          jodi seen == n { ferot i; }
+        }
+        seen = seen + 1;
+      }
+      dhoro cur_w: songkhya = rt_cell_width(nrec);
+      dhoro prev_w: songkhya = rt_cell_width(prec);
+      dhoro affected: songkhya = rt_max(cur_w, prev_w);
+      invalidated = rt_max(affected, invalidated);
+      jodi invalidated > 0 { invalidated = invalidated - 1; }
+      jodi rt_cell_diff_kind(nrec) ==
+          RAT_CELL_DIFF_FORCED_WIDTH {
+        trailing = rt_cell_diff_width(nrec) - 1;
+      }
     }
-    dhoro cur_w: songkhya = rt_ptr_width(rt_w(nrec, 0), rt_w(nrec, 1));
-    dhoro prev_w: songkhya = rt_ptr_width(rt_w(prec, 0), rt_w(prec, 1));
-    dhoro affected: songkhya = rt_max(cur_w, prev_w);
-    invalidated = rt_max(affected, invalidated);
-    jodi invalidated > 0 { invalidated = invalidated - 1; }
     i = i + 1;
   }
   jodi n >= 0 { ferot 0 - 1; }
@@ -567,13 +810,13 @@ kaj rat_buffer_diff_nth_y(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya
   ferot rt_w(prev.st, 1) + i / rt_w(prev.st, 2);
 }
 kaj rat_buffer_diff_nth_cell(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell {
-  dhoro buf: songkhya = rt_buf(6);
+  dhoro buf: songkhya = rt_buf(8);
   dhoro z0: songkhya = rt_cell_reset(buf);
   jodi n < 0 { ferot Cell { st: buf }; }
   dhoro i: songkhya = rt_diff_scan(prev, next, n);
   jodi i >= 0 {
     dhoro z1: songkhya = rt_cell_copy_rec(buf,
-      rt_w(next.st, 4) + i * 6 * 8);
+      rt_w(next.st, 4) + i * 8 * 8);
   }
   ferot Cell { st: buf };
 }
@@ -695,6 +938,11 @@ kaj rat_line_theke(content: &lekha) -> Line { ferot rat_line_from(content); }
 kaj rat_text_notun() -> Text { ferot rat_text_new(); }
 kaj rat_text_theke(content: &lekha) -> Text { ferot rat_text_from(content); }
 kaj rat_sel_notun() -> Cell { ferot rat_cell_new(); }
+kaj rat_sel_parthokko_bikolpo_bosao(cell: &bodlano Cell, kind: songkhya, width: songkhya) -> songkhya { ferot rat_cell_set_diff_option(cell, kind, width); }
+kaj rat_sel_parthokko_bikolpo_dhoron(cell: &Cell) -> songkhya { ferot rat_cell_diff_option_kind(cell); }
+kaj rat_sel_parthokko_bikolpo_prostho(cell: &Cell) -> songkhya { ferot rat_cell_diff_option_width(cell); }
+kaj rat_sel_laf_bosao(cell: &bodlano Cell, skip: songkhya) -> songkhya { ferot rat_cell_set_skip(cell, skip); }
+kaj rat_sel_laf(cell: &Cell) -> songkhya { ferot rat_cell_skip(cell); }
 kaj rat_buffer_notun(area: &Rect) -> Buffer { ferot rat_buffer_new(area); }
 kaj rat_buffer_khali(w: songkhya, h: songkhya) -> Buffer { ferot rat_buffer_empty(w, h); }
 kaj rat_border_chinho(border_type: songkhya, position: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_border_symbol(border_type, position, out); }
@@ -828,6 +1076,11 @@ kaj rat_span_pichhone_shada(span: &Span) -> Span { ferot rat_span_on_white(span)
 কাজ রাট_টেক্সট_নতুন() -> Text { ferot rat_text_new(); }
 কাজ রাট_টেক্সট_থেকে(content: &lekha) -> Text { ferot rat_text_from(content); }
 কাজ রাট_সেল_নতুন() -> Cell { ferot rat_cell_new(); }
+কাজ রাট_সেল_পার্থক্য_বিকল্প_বসাও(cell: &bodlano Cell, kind: songkhya, width: songkhya) -> songkhya { ferot rat_cell_set_diff_option(cell, kind, width); }
+কাজ রাট_সেল_পার্থক্য_বিকল্প_ধরন(cell: &Cell) -> songkhya { ferot rat_cell_diff_option_kind(cell); }
+কাজ রাট_সেল_পার্থক্য_বিকল্প_প্রস্থ(cell: &Cell) -> songkhya { ferot rat_cell_diff_option_width(cell); }
+কাজ রাট_সেল_লাফ_বসাও(cell: &bodlano Cell, skip: songkhya) -> songkhya { ferot rat_cell_set_skip(cell, skip); }
+কাজ রাট_সেল_লাফ(cell: &Cell) -> songkhya { ferot rat_cell_skip(cell); }
 কাজ রাট_বাফার_নতুন(area: &Rect) -> Buffer { ferot rat_buffer_new(area); }
 কাজ রাট_বাফার_খালি(w: songkhya, h: songkhya) -> Buffer { ferot rat_buffer_empty(w, h); }
 কাজ রাট_বর্ডার_চিহ্ন(border_type: songkhya, position: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_border_symbol(border_type, position, out); }

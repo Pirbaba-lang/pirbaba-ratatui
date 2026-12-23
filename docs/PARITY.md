@@ -1,25 +1,31 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 10 (core + List/Table/Tabs/
+Honest matrix for Step 11 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
-+ crossterm backend/events + Flex layout), measured
++ crossterm backend/events + Flex layout + serde
+JSON), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
 (tests/cases) and/or the 77 differential buffer scenes
 + 11 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
-byte-for-byte in CI), plus the pty end-to-end proof
+byte-for-byte in CI, plus 103 serde records exact
+with both-direction roundtrips), plus the pty
+end-to-end proof
 (tools/pty-harness). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **22 have, 20 partial, 3 missing** (45 rows).
-Step 10 was structural (module split + widget style
-storage widened to keep sub_modifier and underline
-colour); no row flipped, the Style extras and
-calendar partial reasons narrowed. Step 9 hardened
+Counts: **22 have, 21 partial, 2 missing** (45 rows).
+Step 11 added serde support (exact upstream JSON
+shapes for core types + widget states, Cell
+diff_option/skip storage with diff honouring),
+flipping the serde row missing -> partial; the
+Buffer extras partial reason narrowed. Step 10 was
+structural (module split + widget style storage
+widened); no row flipped then. Step 9 hardened
 parity across core and widgets
 (Buffer extras, shade, Color parsing, Masked,
 Stylize, Block titles/custom border set, Paragraph
@@ -46,7 +52,7 @@ solver divergence).
 | Span / Line / Text | have | styled spans, line alignment/style, multi-line text |
 | Unicode cell width | have | combining marks width 0, wide CJK width 2, control width 0 |
 | Buffer set_string/span/line/style, reset, diff, snapshot | have | wide-char skip cells; snapshot rows joined by newline |
-| Cell | have | symbol, fg, bg, modifier, reset, snapshot copy via cell_at |
+| Cell | have | symbol, fg, bg, modifier, underline, diff_option/skip storage + diff honouring, reset, snapshot copy via cell_at |
 | Block borders + border types | have | plain, rounded, double, thick; corners only where both sides meet |
 | Block title / alignment / padding / inner | have | multiple titles, top/bottom, per-title alignment/style, truncated to the titles area |
 | Paragraph wrap (trim) / alignment / scroll / block | have | word wrap, left/center/right, vertical + horizontal scroll (wrap and center/right ignore x, as upstream) |
@@ -58,7 +64,7 @@ solver divergence).
 | Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
 | Style extras | partial | underline colour (Style/Cell/Buffer + widget-stored styles, SGR 58); Stylize shorthands for Style/Span/Line/Text (+ Span color shorthands); no not_* forms, widget Stylize, or underline-variant modifiers |
 | Text extras | partial | Masked as free fns (per-codepoint, value not retained); grapheme handling simplified vs unicode-segmentation |
-| Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* accessors (classic diff rule); no BufferDiff iterator / CellDiffOption semantics |
+| Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* honour CellDiffOption Skip/AlwaysUpdate/ForcedWidth + deprecated skip; no BufferDiff iterator type; ansi diff emitter + buffer clone drop diff_option/skip |
 | Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
 | Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); wrap edge cases simplified vs upstream WordWrapper; text style not applied to the whole area |
 | Terminal / backends | partial | test backend + ANSI emitter + crossterm backend; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
@@ -82,7 +88,7 @@ solver divergence).
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
 | Flex layout modes | have | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing + margin, Layout default Start; layout matrix exact 1820/1820 in CI 51265936972, one degenerate record's vertex flips between oracle runs (see below) |
-| serde support | missing | no serialization of style/color/buffer types |
+| serde support | partial | exact upstream JSON shapes (Color Display string + legacy object parse, Modifier/Borders bitflags strings, Style skip-none/empty, geometry, Constraint/Spacing/Layout, Cell/Buffer, widget states/enums) differential-proven 103 records both roundtrip directions; Span/Line/Text shapes are a documented extension (upstream has no text serde); no palette/TestBackend serde, BorderType Quadrant unparseable, unset colour serializes as Reset (lossy) |
 
 ## Interactive backend route
 

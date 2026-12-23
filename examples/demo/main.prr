@@ -313,5 +313,25 @@ kaj mul() -> songkhya {
   dhoro p3: songkhya = chhapao("flush changed cells: ");
   dhoro p4: songkhya = print_num(changed);
   dhoro p5: songkhya = chhapao_line("");
+
+  // Step 11: serde round-trip of a styled Style.
+  dhoro bodlano serde_style: Style = rat_style_new();
+  dhoro sd1: songkhya = serde_style.fg(rat_color_rgb(255, 0, 255));
+  dhoro sd2: songkhya = serde_style.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano serde_json: nijlekha = nijlekha_notun();
+  dhoro sd3: songkhya = nijlekha_shuru(&bodlano serde_json);
+  dhoro sdok: bul = rat_serde_style_json(&serde_style,
+    &bodlano serde_json);
+  dhoro bodlano serde_back: Style = rat_style_new();
+  dhoro sdparse: bul = rat_serde_parse_style(
+    "{\"fg\":\"#FF00FF\",\"add_modifier\":\"BOLD\"}",
+    &bodlano serde_back);
+  dhoro sd4: songkhya = chhapao("serde style=");
+  dhoro sd5: songkhya = nijlekha_chhapao(&serde_json);
+  jodi serde_back.fg_color() == rat_color_rgb(255, 0, 255) {
+    dhoro sd6: songkhya = chhapao_line(" roundtrip=ok");
+  } nahole {
+    dhoro sd7: songkhya = chhapao_line(" roundtrip=FAIL");
+  }
   ferot 0;
 }

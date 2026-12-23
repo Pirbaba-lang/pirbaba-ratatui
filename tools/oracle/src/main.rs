@@ -12,10 +12,13 @@
 //! `symbol()` returns " "), so this mirrors the width
 //! skipping in upstream's own buffer view instead.
 
-use ratatui::buffer::{Buffer, Cell as BufferCell, CellWidth};
+use ratatui::buffer::{Buffer, Cell as BufferCell, CellDiffOption, CellWidth};
 use ratatui::backend::{Backend, CrosstermBackend};
 use ratatui::{Terminal, TerminalOptions, Viewport};
-use ratatui::layout::{Alignment, Constraint, Direction, Flex, Layout, Position, Rect};
+use ratatui::layout::{
+    Alignment, Constraint, Direction, Flex, Layout, Margin, Offset, Position, Rect, Size,
+    Spacing, VerticalAlignment,
+};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Masked, Span, Text};
 use ratatui::symbols;
@@ -25,9 +28,10 @@ use ratatui::widgets::canvas::{
 use ratatui::widgets::calendar::{CalendarEventStore, Monthly};
 use ratatui::widgets::{
     Axis, Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Chart, Clear, Dataset, Fill,
-    Gauge, GraphType, LegendPosition, LineGauge, List, ListDirection, ListState, MascotEyeColor,
-    Padding, Paragraph, RatatuiLogo, RatatuiMascot, RenderDirection, Row, Scrollbar,
-    ScrollbarOrientation, ScrollbarState, Sparkline, SparklineBar, StatefulWidget, Table, TableState, Tabs,
+    Gauge, GraphType, HighlightSpacing, LegendPosition, LineGauge, List, ListDirection,
+    ListState, MascotEyeColor, Padding, Paragraph, RatatuiLogo, RatatuiMascot, RenderDirection,
+    Row, ScrollDirection, Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline,
+    SparklineBar, StatefulWidget, Table, TableState, Tabs,
     Widget, Wrap,
 };
 use time::{Date, Month};
@@ -1211,7 +1215,403 @@ fn scene_sparkline_bars() {
     print_scene("sparkline-bars", &buf);
 }
 
+
+// ---- Step 11: serde differential (oracle side) ----
+// `serde` mode prints one record per value:
+//   SERDE <family> <name> <json>
+// json is serde_json compact output (no spaces except
+// inside strings; Modifier/Borders strings contain
+// " | ", so parsers split on the first three spaces
+// only). tools/scenes `serde` mode prints the identical
+// table built through the Pirbaba rat_serde_* API;
+// scripts/scene_compare.sh diffs the two byte for byte
+// and round-trips each side's records through the other
+// side's parser (`serde-check` here, `serde-parse`
+// there). Span/Line/Text have no upstream serde in
+// 0.30.2 and are excluded (Pirbaba-side extension only).
+// BorderType is limited to Plain/Rounded/Double/Thick:
+// upstream also has QuadrantInside/QuadrantOutside and
+// dashed variants, which the Pirbaba port does not
+// model yet. Flex SpaceEvenly is a real upstream
+// variant and is included, in variant order between
+// SpaceBetween and SpaceAround.
+fn serde_rec<T: serde::Serialize>(family: &str, name: &str, value: &T) {
+    let json = serde_json::to_string(value).expect("serde_rec: serialize");
+    println!("SERDE {family} {name} {json}");
+}
+
+#[allow(deprecated)]
+fn serde_cell_skip_true() -> BufferCell {
+    let mut cell = BufferCell::new("x");
+    cell.skip = true;
+    cell
+}
+
+fn serde_records() {
+    // color
+    serde_rec("color", "reset", &Color::Reset);
+    serde_rec("color", "black", &Color::Black);
+    serde_rec("color", "red", &Color::Red);
+    serde_rec("color", "gray", &Color::Gray);
+    serde_rec("color", "dark-gray", &Color::DarkGray);
+    serde_rec("color", "light-red", &Color::LightRed);
+    serde_rec("color", "white", &Color::White);
+    serde_rec("color", "rgb-000000", &Color::Rgb(0, 0, 0));
+    serde_rec("color", "rgb-ff00ff", &Color::Rgb(255, 0, 255));
+    serde_rec("color", "rgb-010203", &Color::Rgb(1, 2, 3));
+    serde_rec("color", "indexed-0", &Color::Indexed(0));
+    serde_rec("color", "indexed-10", &Color::Indexed(10));
+    serde_rec("color", "indexed-255", &Color::Indexed(255));
+    // modifier
+    serde_rec("modifier", "empty", &Modifier::empty());
+    serde_rec("modifier", "bold", &Modifier::BOLD);
+    serde_rec("modifier", "bold-italic", &(Modifier::BOLD | Modifier::ITALIC));
+    serde_rec(
+        "modifier",
+        "underlined-crossed-out",
+        &(Modifier::UNDERLINED | Modifier::CROSSED_OUT),
+    );
+    serde_rec("modifier", "all", &Modifier::all());
+    // borders
+    serde_rec("borders", "empty", &Borders::empty());
+    serde_rec("borders", "top", &Borders::TOP);
+    serde_rec("borders", "top-left", &(Borders::TOP | Borders::LEFT));
+    serde_rec("borders", "all", &Borders::ALL);
+    serde_rec("borders", "right-bottom", &(Borders::RIGHT | Borders::BOTTOM));
+    // style
+    serde_rec("style", "default", &Style::default());
+    serde_rec("style", "fg-red", &Style::new().fg(Color::Red));
+    serde_rec(
+        "style",
+        "full",
+        &Style {
+            fg: Some(Color::Rgb(10, 20, 30)),
+            bg: Some(Color::White),
+            underline_color: Some(Color::Indexed(3)),
+            add_modifier: Modifier::UNDERLINED,
+            sub_modifier: Modifier::CROSSED_OUT,
+        },
+    );
+    serde_rec(
+        "style",
+        "add-bold-italic",
+        &Style::new().add_modifier(Modifier::BOLD | Modifier::ITALIC),
+    );
+    // reset-fields: fg/bg/underline all Some(Reset) with
+    // empty add/sub. Style::reset() is NOT this value
+    // (its sub_modifier is Modifier::all()), so both
+    // sides construct it field-wise.
+    serde_rec(
+        "style",
+        "reset-fields",
+        &Style {
+            fg: Some(Color::Reset),
+            bg: Some(Color::Reset),
+            underline_color: Some(Color::Reset),
+            add_modifier: Modifier::empty(),
+            sub_modifier: Modifier::empty(),
+        },
+    );
+    // rect / position / size / margin / offset / padding
+    serde_rec("rect", "zero", &Rect::new(0, 0, 0, 0));
+    serde_rec("rect", "1-2-3-4", &Rect::new(1, 2, 3, 4));
+    serde_rec("rect", "max", &Rect::new(0, 0, 65535, 65535));
+    serde_rec("position", "origin", &Position { x: 0, y: 0 });
+    serde_rec("position", "10-20", &Position { x: 10, y: 20 });
+    serde_rec(
+        "size",
+        "zero",
+        &Size {
+            width: 0,
+            height: 0,
+        },
+    );
+    serde_rec(
+        "size",
+        "80x24",
+        &Size {
+            width: 80,
+            height: 24,
+        },
+    );
+    serde_rec(
+        "margin",
+        "zero",
+        &Margin {
+            horizontal: 0,
+            vertical: 0,
+        },
+    );
+    serde_rec(
+        "margin",
+        "2-1",
+        &Margin {
+            horizontal: 2,
+            vertical: 1,
+        },
+    );
+    serde_rec("offset", "zero", &Offset { x: 0, y: 0 });
+    serde_rec("offset", "neg3-7", &Offset { x: -3, y: 7 });
+    serde_rec("padding", "zero", &Padding::new(0, 0, 0, 0));
+    serde_rec("padding", "1-2-3-4", &Padding::new(1, 2, 3, 4));
+    // constraint / spacing
+    serde_rec("constraint", "min-0", &Constraint::Min(0));
+    serde_rec("constraint", "max-20", &Constraint::Max(20));
+    serde_rec("constraint", "length-10", &Constraint::Length(10));
+    serde_rec("constraint", "percentage-50", &Constraint::Percentage(50));
+    serde_rec("constraint", "percentage-100", &Constraint::Percentage(100));
+    serde_rec("constraint", "ratio-1-3", &Constraint::Ratio(1, 3));
+    serde_rec("constraint", "fill-1", &Constraint::Fill(1));
+    serde_rec("constraint", "fill-0", &Constraint::Fill(0));
+    serde_rec("spacing", "space-0", &Spacing::Space(0));
+    serde_rec("spacing", "space-2", &Spacing::Space(2));
+    serde_rec("spacing", "overlap-1", &Spacing::Overlap(1));
+    // enums
+    serde_rec("direction", "horizontal", &Direction::Horizontal);
+    serde_rec("direction", "vertical", &Direction::Vertical);
+    serde_rec("alignment", "left", &Alignment::Left);
+    serde_rec("alignment", "center", &Alignment::Center);
+    serde_rec("alignment", "right", &Alignment::Right);
+    serde_rec("vertical-alignment", "top", &VerticalAlignment::Top);
+    serde_rec("vertical-alignment", "center", &VerticalAlignment::Center);
+    serde_rec("vertical-alignment", "bottom", &VerticalAlignment::Bottom);
+    serde_rec("flex", "legacy", &Flex::Legacy);
+    serde_rec("flex", "start", &Flex::Start);
+    serde_rec("flex", "end", &Flex::End);
+    serde_rec("flex", "center", &Flex::Center);
+    serde_rec("flex", "space-between", &Flex::SpaceBetween);
+    serde_rec("flex", "space-evenly", &Flex::SpaceEvenly);
+    serde_rec("flex", "space-around", &Flex::SpaceAround);
+    serde_rec("border-type", "plain", &BorderType::Plain);
+    serde_rec("border-type", "rounded", &BorderType::Rounded);
+    serde_rec("border-type", "double", &BorderType::Double);
+    serde_rec("border-type", "thick", &BorderType::Thick);
+    serde_rec("highlight-spacing", "always", &HighlightSpacing::Always);
+    serde_rec(
+        "highlight-spacing",
+        "when-selected",
+        &HighlightSpacing::WhenSelected,
+    );
+    serde_rec("highlight-spacing", "never", &HighlightSpacing::Never);
+    serde_rec("list-direction", "top-to-bottom", &ListDirection::TopToBottom);
+    serde_rec("list-direction", "bottom-to-top", &ListDirection::BottomToTop);
+    serde_rec(
+        "render-direction",
+        "left-to-right",
+        &RenderDirection::LeftToRight,
+    );
+    serde_rec(
+        "render-direction",
+        "right-to-left",
+        &RenderDirection::RightToLeft,
+    );
+    serde_rec(
+        "scrollbar-orientation",
+        "vertical-right",
+        &ScrollbarOrientation::VerticalRight,
+    );
+    serde_rec(
+        "scrollbar-orientation",
+        "vertical-left",
+        &ScrollbarOrientation::VerticalLeft,
+    );
+    serde_rec(
+        "scrollbar-orientation",
+        "horizontal-bottom",
+        &ScrollbarOrientation::HorizontalBottom,
+    );
+    serde_rec(
+        "scrollbar-orientation",
+        "horizontal-top",
+        &ScrollbarOrientation::HorizontalTop,
+    );
+    serde_rec("scroll-direction", "forward", &ScrollDirection::Forward);
+    serde_rec("scroll-direction", "backward", &ScrollDirection::Backward);
+    // layout
+    serde_rec("layout", "default", &Layout::default());
+    serde_rec(
+        "layout",
+        "custom",
+        &Layout::horizontal([
+            Constraint::Length(10),
+            Constraint::Ratio(1, 3),
+            Constraint::Fill(1),
+        ])
+        .horizontal_margin(2)
+        .vertical_margin(1)
+        .flex(Flex::End)
+        .spacing(Spacing::Overlap(1)),
+    );
+    // cell
+    serde_rec("cell", "empty", &BufferCell::EMPTY);
+    let mut styled = BufferCell::new("x");
+    styled.fg = Color::Red;
+    styled.bg = Color::Blue;
+    styled.modifier = Modifier::BOLD;
+    serde_rec("cell", "styled-x", &styled);
+    serde_rec("cell", "wide", &BufferCell::new("世"));
+    let mut diff_skip = BufferCell::new("x");
+    diff_skip.diff_option = CellDiffOption::Skip;
+    serde_rec("cell", "diff-skip", &diff_skip);
+    let mut diff_forced = BufferCell::new("x");
+    diff_forced.diff_option =
+        CellDiffOption::ForcedWidth(std::num::NonZeroU16::new(2).expect("nonzero"));
+    serde_rec("cell", "diff-forced-width-2", &diff_forced);
+    serde_rec("cell", "skip-true", &serde_cell_skip_true());
+    // buffer
+    serde_rec(
+        "buffer",
+        "empty-2x2",
+        &Buffer::empty(Rect::new(0, 0, 2, 2)),
+    );
+    let mut lines = Buffer::with_lines(["ab", "cd"]);
+    lines.content[0].fg = Color::Red;
+    serde_rec("buffer", "with-lines", &lines);
+    let mut rgb_cell = BufferCell::new("x");
+    rgb_cell.fg = Color::Rgb(1, 2, 3);
+    serde_rec(
+        "buffer",
+        "rgb-1x1",
+        &Buffer::filled(Rect::new(0, 0, 1, 1), rgb_cell),
+    );
+    // states
+    serde_rec("list-state", "default", &ListState::default());
+    let mut list_state = ListState::default();
+    *list_state.offset_mut() = 4;
+    list_state.select(Some(8));
+    serde_rec("list-state", "offset4-selected8", &list_state);
+    serde_rec("table-state", "default", &TableState::default());
+    let mut table_state = TableState::default();
+    *table_state.offset_mut() = 4;
+    table_state.select(Some(8));
+    table_state.select_column(Some(0));
+    serde_rec(
+        "table-state",
+        "offset4-selected8-column0",
+        &table_state,
+    );
+    let mut table_state2 = TableState::default();
+    table_state2.select(Some(1));
+    serde_rec("table-state", "selected1-no-column", &table_state2);
+    serde_rec("scrollbar-state", "new-10", &ScrollbarState::new(10));
+    serde_rec(
+        "scrollbar-state",
+        "content10-pos8-viewport0",
+        &ScrollbarState::new(10).position(8),
+    );
+    serde_rec(
+        "scrollbar-state",
+        "content100-pos50-viewport10",
+        &ScrollbarState::new(100)
+            .viewport_content_length(10)
+            .position(50),
+    );
+}
+
+// `serde-check` mode: read SERDE records from stdin,
+// deserialize each JSON payload into its family type,
+// re-serialize, and print the record again. Any
+// malformed line or deserialize failure exits nonzero
+// with a message on stderr.
+fn serde_roundtrip<T>(json: &str) -> Result<String, String>
+where
+    T: serde::Serialize + serde::de::DeserializeOwned,
+{
+    let value: T =
+        serde_json::from_str(json).map_err(|e| format!("deserialize: {e}"))?;
+    serde_json::to_string(&value).map_err(|e| format!("serialize: {e}"))
+}
+
+fn serde_check() -> i32 {
+    use std::io::BufRead;
+    let stdin = std::io::stdin();
+    for (lineno, line) in stdin.lock().lines().enumerate() {
+        let line = match line {
+            Ok(line) => line,
+            Err(e) => {
+                eprintln!("serde-check: read error: {e}");
+                return 1;
+            }
+        };
+        if line.is_empty() {
+            continue;
+        }
+        let mut parts = line.splitn(4, ' ');
+        let (Some(tag), Some(family), Some(name), Some(json)) =
+            (parts.next(), parts.next(), parts.next(), parts.next())
+        else {
+            eprintln!("serde-check: line {}: malformed record: {line}", lineno + 1);
+            return 1;
+        };
+        if tag != "SERDE" {
+            eprintln!("serde-check: line {}: bad tag: {line}", lineno + 1);
+            return 1;
+        }
+        let roundtripped = match family {
+            "color" => serde_roundtrip::<Color>(json),
+            "modifier" => serde_roundtrip::<Modifier>(json),
+            "borders" => serde_roundtrip::<Borders>(json),
+            "style" => serde_roundtrip::<Style>(json),
+            "rect" => serde_roundtrip::<Rect>(json),
+            "position" => serde_roundtrip::<Position>(json),
+            "size" => serde_roundtrip::<Size>(json),
+            "margin" => serde_roundtrip::<Margin>(json),
+            "offset" => serde_roundtrip::<Offset>(json),
+            "padding" => serde_roundtrip::<Padding>(json),
+            "constraint" => serde_roundtrip::<Constraint>(json),
+            "spacing" => serde_roundtrip::<Spacing>(json),
+            "direction" => serde_roundtrip::<Direction>(json),
+            "alignment" => serde_roundtrip::<Alignment>(json),
+            "vertical-alignment" => serde_roundtrip::<VerticalAlignment>(json),
+            "flex" => serde_roundtrip::<Flex>(json),
+            "border-type" => serde_roundtrip::<BorderType>(json),
+            "highlight-spacing" => serde_roundtrip::<HighlightSpacing>(json),
+            "list-direction" => serde_roundtrip::<ListDirection>(json),
+            "render-direction" => serde_roundtrip::<RenderDirection>(json),
+            "scrollbar-orientation" => {
+                serde_roundtrip::<ScrollbarOrientation>(json)
+            }
+            "scroll-direction" => serde_roundtrip::<ScrollDirection>(json),
+            "layout" => serde_roundtrip::<Layout>(json),
+            "cell" => serde_roundtrip::<BufferCell>(json),
+            "buffer" => serde_roundtrip::<Buffer>(json),
+            "list-state" => serde_roundtrip::<ListState>(json),
+            "table-state" => serde_roundtrip::<TableState>(json),
+            "scrollbar-state" => serde_roundtrip::<ScrollbarState>(json),
+            other => Err(format!("unknown family: {other}")),
+        };
+        match roundtripped {
+            Ok(json) => println!("SERDE {family} {name} {json}"),
+            Err(e) => {
+                eprintln!(
+                    "serde-check: line {}: {family} {name}: {e}",
+                    lineno + 1
+                );
+                return 1;
+            }
+        }
+    }
+    0
+}
+
 fn main() {
+    // Step 11 serde modes; no argument keeps the
+    // original scene/byte/layout output byte-identical.
+    let args: Vec<String> = std::env::args().skip(1).collect();
+    match args.first().map(String::as_str) {
+        None => {}
+        Some("serde") if args.len() == 1 => {
+            serde_records();
+            return;
+        }
+        Some("serde-check") if args.len() == 1 => {
+            std::process::exit(serde_check());
+        }
+        _ => {
+            eprintln!("usage: ratatui-oracle [serde|serde-check]");
+            std::process::exit(2);
+        }
+    }
     scene_plain_title();
     scene_rounded_centered();
     scene_double_borders();

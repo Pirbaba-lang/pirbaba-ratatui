@@ -10,7 +10,20 @@ name = "ratatui-oracle"
 path = "src/main.rs"
 
 [dependencies]
-ratatui = "=0.30.2"
+# Step 11 serde differential: the serde feature turns
+# on Serialize/Deserialize for the style/layout/buffer/
+# state types; underline-color is already in ratatui
+# 0.30.2's default features and is named explicitly so
+# the Cell/Style JSON shape (underline_color field)
+# cannot silently change if defaults ever move. Scene
+# and byte-scene output does not serialize, so enabling
+# serde does not change it.
+ratatui = { version = "=0.30.2", features = ["serde", "underline-color"] }
 crossterm = "=0.29.0"
 # calendar Monthly display_date type (ratatui-widgets 0.3.2 calendar feature)
 time = { version = "=0.3.47", default-features = false }
+# serde differential record writer/parser (Step 11);
+# exact pins, latest 1.0.x on the crates.io index at
+# pin time (2026-12-23).
+serde = "=1.0.230"
+serde_json = "=1.0.157"

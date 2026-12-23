@@ -18,7 +18,9 @@ mode incl. /dev/tty, alternate screen, viewport
 Fullscreen/Inline/Fixed, NO_COLOR, SIGWINCH resize,
 cursor get, underline colour, key/mouse/paste/focus
 parser incl. kitty functional/media/modifier keys,
-over direct libc FFI). Everything else (macros, serde,
+over direct libc FFI). Serde-format JSON serialization (exact upstream
+shapes, differential-proven in CI) covers the core
+types and widget states. Everything else (macros,
 termion/termwiz/termina backends) is missing and
 listed honestly in [docs/PARITY.md](docs/PARITY.md).
 
@@ -112,13 +114,13 @@ pty (incl. resize).
 
 ## Status
 
-0.10.0, Step 10 structural (module split +
-style-storage widening), on released Pirbaba
-0.13.1. The library body lives in src/ratatui/*.prr
+0.11.0, Step 11 serde support (exact-format JSON
+for core types + widget states, Cell diff_option/
+skip storage), on released Pirbaba 0.13.1. The library body lives in src/ratatui/*.prr
 (core, layout, style, buffer, widgets, block,
 terminal, list, table, tabs, scrollbar, gauge,
 sparkline, barchart, canvas, chart, backend, events,
-fill_logo, calendar, aliases), spliced by
+fill_logo, calendar, serde, aliases), spliced by
 src/lib.prr in original source order under the
 ~1 MiB per-module cap (CL52); largest module is
 canvas.prr at ~128 KB. Widget-stored styles keep
@@ -130,11 +132,11 @@ Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
 between oracle runs, so an occasional rerun can show
 1819/1820 on that record alone. No matrix class is
 excluded.
-Free-function aliases: 270 English / 270 Banglish /
-270 Bangla (type names English-only, CL1; method
+Free-function aliases: 349 English / 349 Banglish /
+349 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
-20 partial / 3 missing (docs/PARITY.md). Compiler
-problems RT1-RT11 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
+21 partial / 2 missing (docs/PARITY.md). Compiler
+problems RT1-RT12 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
 direct libc FFI, not fixed. Not 1.0, no API freeze.
 
 ## License

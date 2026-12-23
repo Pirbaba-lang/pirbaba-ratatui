@@ -400,6 +400,39 @@ error location does not map to source
   pub(crate)-style field visibility (CL53) would let
   split libraries keep handle internals private.
 
+
+### RT12: std JSON has no builder API; exact-format
+writers must hand-roll
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium-low (workaround shipped; every
+  library emitting exact JSON shapes pays it).
+- Status: workaround (own writer + parser in tree).
+- Evidence: Step 11 serde support. std JSON
+  (std/json.prr, in `byabohar std`) is a DOM:
+  json_parse/json_get/json_at/json_as_* and
+  json_stringify of a parsed DOM, with duplicate
+  keys first-match and no builder API (LANGUAGE.md
+  states this). Emitting an exact external shape
+  (serde field order, skip-none/empty fields,
+  externally-tagged enums) cannot be built with it,
+  and importing all of std breaks this library's
+  lean-import method-cap budget (alloc/string only).
+  Step 11 therefore hand-rolls a writer + strict
+  recursive-descent parser (~1,500 lines of
+  src/ratatui/serde.prr) with serde_json escaping,
+  depth cap, duplicate-known-field rejection and
+  trailing-garbage checks.
+- Expected: a std JSON builder (object/array/string/
+  number/bool/null constructors + stringify) usable
+  without importing the whole std surface, or a
+  documented lean json module import.
+- Workaround in tree: rtsd_* writer/parser in
+  src/ratatui/serde.prr.
+- Ask: std JSON builder API (trilingual), ideally
+  importable as its own module so lean libraries do
+  not pay the full std method surface.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -518,6 +551,16 @@ style storage to a packed add/sub/underline word.
 The split surfaced RT11 above (cross-module forward
 references) and the CL53 gopon tax; both worked
 around in tree. RT1-RT10 unchanged.
+
+## Step 11 note
+
+Step 11 (serde support, package 0.11.0) added
+src/ratatui/serde.prr (exact upstream JSON shapes)
+and Cell diff_option/skip storage. It surfaced RT12
+above (std JSON builder gap). RT1-RT11 unchanged,
+workarounds held; serde module splices after
+calendar, before aliases, so no new ghoshona decls
+were needed (RT11 ordering respected by layout).
 
 ## Fixed
 

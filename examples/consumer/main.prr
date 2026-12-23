@@ -8,7 +8,7 @@ byabohar ratatui;
 // counts, gauge/sparkline/barchart/canvas/chart,
 // fill/logo/mascot/calendar sizes, Flex layout).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -161,6 +161,13 @@ kaj mul() -> songkhya {
   // Step 9 surface: Masked width (per codepoint).
   dhoro q2b: songkhya = chhapao(" masked=");
   dhoro q1b: songkhya = print_num(rat_masked_width("hunter2", "*"));
+  // Step 11 surface: serde Style JSON byte length.
+  dhoro bodlano serde_json: nijlekha = nijlekha_notun();
+  dhoro sd1: songkhya = nijlekha_shuru(&bodlano serde_json);
+  dhoro sdok: bul = rat_serde_style_json(&style,
+    &bodlano serde_json);
+  dhoro q0b: songkhya = chhapao(" serde=");
+  dhoro q9b: songkhya = print_num(nijlekha_doirgho(&serde_json));
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

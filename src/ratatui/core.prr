@@ -102,6 +102,23 @@ sthir RAT_MOD_REVERSED: songkhya = 64;
 sthir RAT_MOD_HIDDEN: songkhya = 128;
 sthir RAT_MOD_CROSSED_OUT: songkhya = 256;
 
+// ---- cell diff options (buffer::CellDiffOption) ----
+// Kind codes for rat_cell_set_diff_option and friends.
+// ForcedWidth carries a width 1..65535 (upstream
+// NonZeroU16); the other kinds carry no width.
+sthir RAT_CELL_DIFF_NONE: songkhya = 0;
+sthir RAT_CELL_DIFF_SKIP: songkhya = 1;
+sthir RAT_CELL_DIFF_ALWAYS_UPDATE: songkhya = 2;
+sthir RAT_CELL_DIFF_FORCED_WIDTH: songkhya = 3;
+sthir rat_sel_parthokko_kichu_na: songkhya = 0;
+sthir rat_sel_parthokko_laf: songkhya = 1;
+sthir rat_sel_parthokko_sobshomoy_halanabad: songkhya = 2;
+sthir rat_sel_parthokko_jor_prostho: songkhya = 3;
+স্থির রাট_সেল_পার্থক্য_কিছু_না: সংখ্যা = ০;
+স্থির রাট_সেল_পার্থক্য_লাফ: সংখ্যা = ১;
+স্থির রাট_সেল_পার্থক্য_সবসময়_হালনাগাদ: সংখ্যা = ২;
+স্থির রাট_সেল_পার্থক্য_জোর_প্রস্থ: সংখ্যা = ৩;
+
 // ---- border bits (widgets::Borders) ----
 sthir RAT_BORDER_NONE: songkhya = 0;
 sthir RAT_BORDER_TOP: songkhya = 1;
