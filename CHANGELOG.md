@@ -7,6 +7,15 @@ Pirbaba 0.13.1. Semantics pinned to ratatui-core
 0.1.2 (ratatui 0.30.2's layout crate; the upstream
 clone is ahead and was not used for solver semantics).
 
+**CI red, not proven:** fc6aa4d CI 51263521498 red
+both jobs (cases 1543/1690, layout matrix 419/1820);
+one fix round 7dfe928 CI 51263796960 red both jobs
+(cases 1579/1690, run_tests 18/27, scenes 57/61,
+bytes 6/6, layout matrix 978/1820). Boundary-position
+indexing in the LP is off by one (extent substituted
+at v(2n) instead of v(2n+1)); see docs/PARITY.md.
+Last proven release remains 0.6.0.
+
 - Flex modes Legacy (Layout default) / Start (Table
   default) / End / Center / SpaceBetween /
   SpaceEvenly / SpaceAround, with spacers
@@ -36,8 +45,8 @@ clone is ahead and was not used for solver semantics).
   flex + 4 undersized calendar; one old no-Fill
   expectation corrected to upstream 15/5). Aliases
   stay 130 per language (method-only API; flex
-  constants are trilingual). Parity 19 have /
-  23 partial / 3 missing.
+  constants are trilingual). Parity 18 have /
+  24 partial / 3 missing (Flex partial until proven).
 
 Not yet: macros, serde, termion/termwiz/termina
 backends, viewport, cursor get, SIGWINCH resize,

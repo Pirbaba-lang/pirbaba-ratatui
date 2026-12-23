@@ -14,7 +14,9 @@ byte-for-byte in CI), plus the pty end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **19 have, 23 partial, 3 missing** (45 rows).
+Counts: **18 have, 24 partial, 3 missing** (45 rows).
+Step 7 CI is red (see Layout solver divergence), so
+Flex counts as partial, not have.
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -61,7 +63,7 @@ Counts: **19 have, 23 partial, 3 missing** (45 rows).
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
-| Flex layout modes | have | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing, measured by the layout matrix differential vs real ratatui 0.30.2 |
+| Flex layout modes | partial | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing implemented, but solver boundary indexing is off by one; layout matrix exact 978/1820 in CI 51263796960 |
 | serde support | missing | no serialization of style/color/buffer types |
 
 ## Interactive backend route
@@ -97,19 +99,41 @@ same configure order, spacer/flex rules and strengths
 linear program with a Bland-rule dictionary simplex.
 Positions round half away from zero, as upstream.
 
-Remaining divergence classes, measured by the layout
-matrix differential in CI (flex modes x constraint
-families x extents x spacings, rects and spacers
-compared byte-for-byte against real ratatui 0.30.2):
+Measured verdict (Step 7, Pirbaba 0.13.1): first push
+fc6aa4d CI 51263521498 red both jobs (cases
+1543/1690, scenes 54/61, bytes 6/6, layout matrix
+419/1820); one consolidated fix round 7dfe928 CI
+51263796960 red both jobs (cases 1579/1690,
+run_tests 18/27, scenes 57/61, bytes 6/6, layout
+matrix 978/1820, 842 mismatches: Legacy 108, Start
+98, End 108, Center 178, SpaceBetween 31,
+SpaceEvenly 115, SpaceAround 204; 554 in the
+spacing-0 family sweep, 288 in the spacing sweep).
+No matrix class is excluded.
+
+Root cause identified from the CI scene artifact:
+boundary positions run v0..v(2n+1) (spacer, segment,
+spacer, ..., segment, spacer), but the LP substitutes
+the extent at v(2n) and allocates only v1..v(2n-1) as
+position variables. The last segment therefore always
+ends at the extent and the last spacer's end term
+aliases an error variable, so multi-segment splits
+collapse (for example Length(10)+Length(10) in width
+21 Legacy gives two full-width rects at x=0 instead
+of 10/11). The fix is a one-index shift: internal
+positions v1..v(2n), extent at v(2n+1), bounds and
+position extraction widened by one. That fix is not
+in this tree; Step 7 stopped after one fix round.
+
+Remaining divergence classes after that fix, to be
+measured by the same matrix:
 
 - Degenerate optima: where several vertices share the
   minimum weighted error (for example equal Length
   segments that must shrink), kasuari's dual pivot
   order and this primal Bland order can pick different
-  vertices. Mismatch classes from the matrix are
-  recorded here after each CI verdict; classes are
-  excluded from the matrix only with their counts
-  stated, never silently.
+  vertices. Mismatch classes are recorded here with
+  counts, never silently excluded.
 - More than 10 constraints: all-pairs spacer/fill
   equality constraints become adjacent-pair chains
   (same feasible set; objective differs only where

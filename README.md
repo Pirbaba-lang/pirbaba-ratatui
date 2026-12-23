@@ -108,32 +108,31 @@ runs the interactive demo on a pty.
 
 ## Status
 
-0.6.0, Step 6 small widgets (Fill, RatatuiLogo,
-RatatuiMascot, calendar Monthly). Proven in CI run
-51261384983 (commit 4151e3f, Pirbaba 0.13.1, both
-jobs green; first push 59ece21 red on the RT10
-const/fn collision, fixed in one round). Cases PASS
-1539/1539 (1323 Steps 1-5 + 34 Fill + 53 Logo +
-69 Mascot + 60 calendar), run_tests 27/27,
-differential buffer scenes exact 61/61 and byte
-scenes exact 6/6 vs real ratatui 0.30.2, and the
-interactive demo proven on a real pty (Step 5).
+0.7.0, Step 7 layout Flex hardening: **CI red, not
+proven**. First push fc6aa4d (CI 51263521498, both
+jobs red: cases 1543/1690, run_tests 12/27, scenes
+54/61, bytes 6/6, layout matrix 419/1820) and one
+consolidated fix round 7dfe928 (CI 51263796960, both
+jobs red: cases 1579/1690, run_tests 18/27, scenes
+57/61, bytes 6/6, layout matrix 978/1820; pty step
+skipped after the differential failure). The last
+proven release remains 0.6.0 Step 6 (CI 51261384983
+green, cases 1539/1539, scenes 61/61 + bytes 6/6).
 Free-function aliases: 130 English / 130 Banglish /
 130 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 18 have /
-23 partial / 4 missing (docs/PARITY.md). Compiler
-problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md;
-Step 6 found RT10 (const/fn collision diagnostic;
-calendar today extends RT8's
-extern surface with libc time/localtime_r/gmtime_r).
-RT3 is worked around with direct libc FFI, not fixed.
-The layout solver builds upstream's weighted
-cassowary constraint system (Flex modes, spacers,
-strength hierarchy) and solves the same objective as
-a linear program; degenerate optima can pick a
-different vertex than kasuari in rare mixes, measured
-by the CI layout matrix — see docs/PARITY.md.
-Not 1.0, no API freeze.
+24 partial / 3 missing (docs/PARITY.md; Flex is
+partial until the solver is proven). Compiler
+problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 7
+found no new Pirbaba problem. RT3 is worked around
+with direct libc FFI, not fixed. The layout solver
+builds upstream's weighted cassowary constraint
+system (Flex modes, spacers, strength hierarchy) and
+solves the same objective as a linear program, but
+the boundary-position indexing is off by one (the
+extent is substituted at v(2n) instead of v(2n+1)),
+so multi-segment splits are wrong; see
+docs/PARITY.md. Not 1.0, no API freeze.
 
 ## License
 
