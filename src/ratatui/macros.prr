@@ -1105,21 +1105,21 @@ kaj rat_row_barbar(cell: &TableCell, n: songkhya) -> Row {
 // rat_style_from_color for the Color form).
 makro rat_span {
   ($c) => { rat_span_new(($c)) };
-  ($s, $c) => { rat_span_styled(($c), &($s)) };
-  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
-  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+  ($s, $c) => { rat_span_styled(($c), &$s) };
+  ($s, $t, $a) => { rat_span_styled_format(&$s, ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&$s, ($t), ($a), ($b)) }
 }
 makro rat_span_banao {
   ($c) => { rat_span_new(($c)) };
-  ($s, $c) => { rat_span_styled(($c), &($s)) };
-  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
-  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+  ($s, $c) => { rat_span_styled(($c), &$s) };
+  ($s, $t, $a) => { rat_span_styled_format(&$s, ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&$s, ($t), ($a), ($b)) }
 }
 ম্যাক্রো রাট_স্প্যান {
   ($c) => { rat_span_new(($c)) };
-  ($s, $c) => { rat_span_styled(($c), &($s)) };
-  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
-  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+  ($s, $c) => { rat_span_styled(($c), &$s) };
+  ($s, $t, $a) => { rat_span_styled_format(&$s, ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&$s, ($t), ($a), ($b)) }
 }
 // span!("... {}", ...) without a style.
 makro rat_span_fmt {
@@ -1147,24 +1147,24 @@ makro rat_span_fmt_num_banao {
 // line![] / line![s1, ...]: Span values.
 makro rat_line {
   () => { rat_line_new() };
-  ($a) => { rat_line_of1(&($a)) };
-  ($a, $b) => { rat_line_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_line_of1(&$a) };
+  ($a, $b) => { rat_line_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_line_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_line_of4(&$a, &$b, &$c, &$d) }
 }
 makro rat_line_banao {
   () => { rat_line_new() };
-  ($a) => { rat_line_of1(&($a)) };
-  ($a, $b) => { rat_line_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_line_of1(&$a) };
+  ($a, $b) => { rat_line_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_line_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_line_of4(&$a, &$b, &$c, &$d) }
 }
 ম্যাক্রো রাট_লাইন {
   () => { rat_line_new() };
-  ($a) => { rat_line_of1(&($a)) };
-  ($a, $b) => { rat_line_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_line_of1(&$a) };
+  ($a, $b) => { rat_line_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_line_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_line_of4(&$a, &$b, &$c, &$d) }
 }
 // line!["a", ...]: string contents.
 makro rat_line_text {
@@ -1187,35 +1187,35 @@ makro rat_line_text_banao {
 }
 // line![span; n].
 makro rat_line_repeat {
-  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+  ($s, $n) => { rat_line_repeat(&$s, ($n)) }
 }
 makro rat_line_repeat_banao {
-  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+  ($s, $n) => { rat_line_repeat(&$s, ($n)) }
 }
 ম্যাক্রো রাট_লাইন_বারবার {
-  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+  ($s, $n) => { rat_line_repeat(&$s, ($n)) }
 }
 // text![] / text![l1, ...]: Line values.
 makro rat_text {
   () => { rat_text_new() };
-  ($a) => { rat_text_of1(&($a)) };
-  ($a, $b) => { rat_text_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_text_of1(&$a) };
+  ($a, $b) => { rat_text_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_text_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_text_of4(&$a, &$b, &$c, &$d) }
 }
 makro rat_text_banao {
   () => { rat_text_new() };
-  ($a) => { rat_text_of1(&($a)) };
-  ($a, $b) => { rat_text_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_text_of1(&$a) };
+  ($a, $b) => { rat_text_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_text_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_text_of4(&$a, &$b, &$c, &$d) }
 }
 ম্যাক্রো রাট_লেখা {
   () => { rat_text_new() };
-  ($a) => { rat_text_of1(&($a)) };
-  ($a, $b) => { rat_text_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_text_of1(&$a) };
+  ($a, $b) => { rat_text_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_text_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_text_of4(&$a, &$b, &$c, &$d) }
 }
 // text!["a", ...]: string contents.
 makro rat_text_text {
@@ -1238,35 +1238,35 @@ makro rat_text_text_banao {
 }
 // text![line; n].
 makro rat_text_repeat {
-  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+  ($l, $n) => { rat_text_repeat(&$l, ($n)) }
 }
 makro rat_text_repeat_banao {
-  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+  ($l, $n) => { rat_text_repeat(&$l, ($n)) }
 }
 ম্যাক্রো রাট_লেখা_বারবার {
-  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+  ($l, $n) => { rat_text_repeat(&$l, ($n)) }
 }
 // row![] / row![c1, ...]: TableCell values.
 makro rat_row {
   () => { rat_row_new() };
-  ($a) => { rat_row_of1(&($a)) };
-  ($a, $b) => { rat_row_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_row_of1(&$a) };
+  ($a, $b) => { rat_row_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_row_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_row_of4(&$a, &$b, &$c, &$d) }
 }
 makro rat_row_banao {
   () => { rat_row_new() };
-  ($a) => { rat_row_of1(&($a)) };
-  ($a, $b) => { rat_row_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_row_of1(&$a) };
+  ($a, $b) => { rat_row_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_row_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_row_of4(&$a, &$b, &$c, &$d) }
 }
 ম্যাক্রো রাট_সারি {
   () => { rat_row_new() };
-  ($a) => { rat_row_of1(&($a)) };
-  ($a, $b) => { rat_row_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_row_of1(&$a) };
+  ($a, $b) => { rat_row_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_row_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_row_of4(&$a, &$b, &$c, &$d) }
 }
 // row!["a", ...]: string contents.
 makro rat_row_text {
@@ -1289,50 +1289,50 @@ makro rat_row_text_banao {
 }
 // row![cell; n].
 makro rat_row_repeat {
-  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+  ($c, $n) => { rat_row_repeat(&$c, ($n)) }
 }
 makro rat_row_repeat_banao {
-  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+  ($c, $n) => { rat_row_repeat(&$c, ($n)) }
 }
 ম্যাক্রো রাট_সারি_বারবার {
-  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+  ($c, $n) => { rat_row_repeat(&$c, ($n)) }
 }
 // vertical![c1, ...]: Constraint values from
 // rat_constraint_length and friends.
 makro rat_vertical {
-  ($a) => { rat_vertical_of1(&($a)) };
-  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_vertical_of1(&$a) };
+  ($a, $b) => { rat_vertical_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_vertical_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&$a, &$b, &$c, &$d) }
 }
 makro rat_vertical_banao {
-  ($a) => { rat_vertical_of1(&($a)) };
-  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_vertical_of1(&$a) };
+  ($a, $b) => { rat_vertical_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_vertical_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&$a, &$b, &$c, &$d) }
 }
 ম্যাক্রো রাট_খাড়া {
-  ($a) => { rat_vertical_of1(&($a)) };
-  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_vertical_of1(&$a) };
+  ($a, $b) => { rat_vertical_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_vertical_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&$a, &$b, &$c, &$d) }
 }
 // horizontal![c1, ...]: Constraint values.
 makro rat_horizontal {
-  ($a) => { rat_horizontal_of1(&($a)) };
-  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_horizontal_of1(&$a) };
+  ($a, $b) => { rat_horizontal_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_horizontal_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&$a, &$b, &$c, &$d) }
 }
 makro rat_horizontal_banao {
-  ($a) => { rat_horizontal_of1(&($a)) };
-  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_horizontal_of1(&$a) };
+  ($a, $b) => { rat_horizontal_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_horizontal_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&$a, &$b, &$c, &$d) }
 }
 ম্যাক্রো রাট_আড়াআড়ি {
-  ($a) => { rat_horizontal_of1(&($a)) };
-  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
-  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
-  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+  ($a) => { rat_horizontal_of1(&$a) };
+  ($a, $b) => { rat_horizontal_of2(&$a, &$b) };
+  ($a, $b, $c) => { rat_horizontal_of3(&$a, &$b, &$c) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&$a, &$b, &$c, &$d) }
 }
