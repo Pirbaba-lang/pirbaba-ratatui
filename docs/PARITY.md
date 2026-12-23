@@ -63,7 +63,7 @@ Flex counts as partial, not have.
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
-| Flex layout modes | partial | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing implemented, but solver boundary indexing is off by one; layout matrix exact 978/1820 in CI 51263796960 |
+| Flex layout modes | partial | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing + margin, Layout default Start; layout matrix exact 1819/1820 in CI 51265585853, sole mismatch a degenerate record whose vertex flips between oracle runs (see below) |
 | serde support | missing | no serialization of style/color/buffer types |
 
 ## Interactive backend route
@@ -90,50 +90,51 @@ environment-independent.
 ## Layout solver divergence
 
 Upstream ratatui-core 0.1.2 builds a cassowary system
-over boundary positions (spacers and segments
-alternating) with a strength hierarchy, and kasuari
-minimises the strength-weighted sum of constraint
-errors. This package builds the identical system —
-same configure order, spacer/flex rules and strengths
-(scaled by 1e-6) — and solves the same objective as a
-linear program with a Bland-rule dictionary simplex.
-Positions round half away from zero, as upstream.
+over boundary positions v0..v(2n+1) (spacers and
+segments alternating) with a strength hierarchy, and
+kasuari minimises the strength-weighted sum of
+constraint errors. This package builds the same
+system — same configure order and spacer/flex rules,
+strengths scaled by 1e-6 with the REQUIRED-derived
+spacer tier (equality/min/fixed) kept above the
+STRONG-derived Min/Max tier, as kasuari's symbolic
+hierarchy orders them — and solves the same objective
+as a linear program with a Bland-rule dictionary
+simplex. Degenerate optima are tie-broken by a small
+epsilon on every error weight except the last
+segment's own constraints, so Legacy excess/shrink
+lands on the last segment. Positions round half away
+from zero, as upstream. Layout default flex is Start.
 
 Measured verdict (Step 7, Pirbaba 0.13.1): first push
-fc6aa4d CI 51263521498 red both jobs (cases
-1543/1690, scenes 54/61, bytes 6/6, layout matrix
-419/1820); one consolidated fix round 7dfe928 CI
-51263796960 red both jobs (cases 1579/1690,
-run_tests 18/27, scenes 57/61, bytes 6/6, layout
-matrix 978/1820, 842 mismatches: Legacy 108, Start
-98, End 108, Center 178, SpaceBetween 31,
-SpaceEvenly 115, SpaceAround 204; 554 in the
-spacing-0 family sweep, 288 in the spacing sweep).
-No matrix class is excluded.
+fc6aa4d CI 51263521498 red (matrix 419/1820); fix
+round 7dfe928 CI 51263796960 red (978/1820);
+boundary-indexing + Start-default + empty-spacer
+round cf21e7e CI 51264547051 red (1784/1820, cases
+1703/1725, scenes 61/61); degenerate tie-break rounds
+fad4453 (1748/1820) and 3067915 (1819/1820, cases
+job green); final code head 432e6bd CI 51265585853:
+cases 1725/1725, run_tests 27/27, scenes 61/61,
+bytes 6/6, layout matrix 1819/1820. No matrix class
+is excluded. The differential job is red on the
+single record below, so the pty step was skipped and
+has not rerun in Step 7.
 
-Root cause identified from the CI scene artifact:
-boundary positions run v0..v(2n+1) (spacer, segment,
-spacer, ..., segment, spacer), but the LP substitutes
-the extent at v(2n) and allocates only v1..v(2n-1) as
-position variables. The last segment therefore always
-ends at the extent and the last spacer's end term
-aliases an error variable, so multi-segment splits
-collapse (for example Length(10)+Length(10) in width
-21 Legacy gives two full-width rects at x=0 instead
-of 10/11). The fix is a one-index shift: internal
-positions v1..v(2n), extent at v(2n+1), bounds and
-position extraction widened by one. That fix is not
-in this tree; Step 7 stopped after one fix round.
+Sole remaining mismatch class (1 record):
+f0-fam34 seq 137, Legacy Length(3)+Min(4)+Length(1)+
+Min(4) in extent 10. Both 1/4/1/4 and 2/4/0/4 are
+optimal vertices with equal strength-weighted error
+(Length error 2 either way, Min constraints exact),
+and the oracle itself flips between them across CI
+runs (1/4/1/4 in CI 51264547051, 51265016130 and
+51265386568; 2/4/0/4 in CI 51265585853), consistent
+with kasuari hash-order pivot nondeterminism. This
+solver returns 1/4/1/4. Flex stays partial until a
+run proves 1820/1820 or the harness recognises
+equal-error optima; the matrix is not weakened.
 
-Remaining divergence classes after that fix, to be
-measured by the same matrix:
+Other known divergence:
 
-- Degenerate optima: where several vertices share the
-  minimum weighted error (for example equal Length
-  segments that must shrink), kasuari's dual pivot
-  order and this primal Bland order can pick different
-  vertices. Mismatch classes are recorded here with
-  counts, never silently excluded.
 - More than 10 constraints: all-pairs spacer/fill
   equality constraints become adjacent-pair chains
   (same feasible set; objective differs only where

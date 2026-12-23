@@ -7,14 +7,20 @@ Pirbaba 0.13.1. Semantics pinned to ratatui-core
 0.1.2 (ratatui 0.30.2's layout crate; the upstream
 clone is ahead and was not used for solver semantics).
 
-**CI red, not proven:** fc6aa4d CI 51263521498 red
-both jobs (cases 1543/1690, layout matrix 419/1820);
-one fix round 7dfe928 CI 51263796960 red both jobs
-(cases 1579/1690, run_tests 18/27, scenes 57/61,
-bytes 6/6, layout matrix 978/1820). Boundary-position
-indexing in the LP is off by one (extent substituted
-at v(2n) instead of v(2n+1)); see docs/PARITY.md.
-Last proven release remains 0.6.0.
+**Measured:** code head 432e6bd, CI 51265585853:
+cases 1725/1725, run_tests 27/27, scenes 61/61,
+bytes 6/6, layout matrix 1819/1820. The single
+mismatching record is a degenerate optimum whose
+vertex flips between oracle runs (real ratatui
+returned both optima in different CI runs); see
+docs/PARITY.md. The differential job is therefore
+red and the pty step was skipped, not rerun.
+Fix rounds after the first red pushes corrected the
+LP boundary indexing (extent at v(2n+1)), the
+Layout default flex (Start, not Legacy), the
+zero-constraint spacer per flex mode, the spacer
+strength tier, Fill(0) pair normalisation, and
+degenerate-optima tie-breaking.
 
 - Flex modes Legacy / Start (Layout and Table
   default) / End / Center / SpaceBetween /
@@ -41,9 +47,10 @@ Last proven release remains 0.6.0.
   spacers byte-compared against real ratatui 0.30.2.
   Degenerate-optima vertex differences vs kasuari, if
   any, are documented by class in docs/PARITY.md.
-- Cases grow 1539 -> 1690 (137 layout Flex + 10 Table
-  flex + 4 undersized calendar; one old no-Fill
-  expectation corrected to upstream 15/5). Aliases
+- Cases grow 1539 -> 1725 (137 layout Flex + 10 Table
+  flex + 4 undersized calendar + 35 zero-constraint
+  spacer; old expectations corrected to upstream
+  Start semantics where they assumed Legacy). Aliases
   stay 130 per language (method-only API; flex
   constants are trilingual). Parity 18 have /
   24 partial / 3 missing (Flex partial until proven).

@@ -142,17 +142,20 @@ Unset fg/bg in a Style or Cell is `-1`, distinct from
 Solver: the same weighted constraint system upstream
 ratatui-core 0.1.2 builds for its cassowary solver
 (boundary positions, spacers, flex rules, strength
-hierarchy: spacer/Min>=/Max<= strongest, then Length,
-Percentage, Ratio, Min==/Max==, Fill/Min grow, spacer
-grow, all-segment-equal weakest), solved as a linear
-program minimising the strength-weighted constraint
-error (kasuari's objective) with a Bland-rule simplex.
-Percentage/Ratio are proportions of the full extent,
-spacing included (0.30.2 semantics). Positions round
-half away from zero. Degenerate optima can pick a
-different vertex than kasuari's pivot order in rare
-mixes; the CI layout matrix measures this (see
-docs/PARITY.md). For more than 10 constraints the
+hierarchy: spacer equality/min/fixed strongest, then
+Min>=/Max<=, Length, Percentage, Ratio, Min==/Max==,
+Fill/Min grow, spacer grow, all-segment-equal
+weakest), solved as a linear program minimising the
+strength-weighted constraint error (kasuari's
+objective) with a Bland-rule simplex. Percentage/Ratio
+are proportions of the full extent, spacing included
+(0.30.2 semantics). Positions round half away from
+zero. Zero constraints give one spacer: full area for
+Center/SpaceEvenly/SpaceAround, empty at the start
+otherwise. Degenerate optima are tie-broken toward
+the last segment absorbing Legacy excess/shrink; one
+matrix record's vertex flips between oracle runs
+(see docs/PARITY.md). For more than 10 constraints the
 all-pairs spacer/fill equality constraints become
 adjacent-pair chains.
 

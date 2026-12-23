@@ -108,16 +108,20 @@ runs the interactive demo on a pty.
 
 ## Status
 
-0.7.0, Step 7 layout Flex hardening: **CI red, not
-proven**. First push fc6aa4d (CI 51263521498, both
-jobs red: cases 1543/1690, run_tests 12/27, scenes
-54/61, bytes 6/6, layout matrix 419/1820) and one
-consolidated fix round 7dfe928 (CI 51263796960, both
-jobs red: cases 1579/1690, run_tests 18/27, scenes
-57/61, bytes 6/6, layout matrix 978/1820; pty step
-skipped after the differential failure). The last
-proven release remains 0.6.0 Step 6 (CI 51261384983
-green, cases 1539/1539, scenes 61/61 + bytes 6/6).
+0.7.0, Step 7 layout Flex hardening: cases
+1725/1725, run_tests 27/27, scenes 61/61, bytes
+6/6, layout matrix **1819/1820** (CI 51265585853,
+code head 432e6bd; the pirbaba-ratatui job is green,
+the differential job red on the single matrix
+record below, so the pty step was skipped and has
+not rerun in Step 7). The one mismatching record
+(f0-fam34, Legacy Length(3)+Min(4)+Length(1)+Min(4)
+in extent 10) is a degenerate optimum whose vertex
+flips between oracle runs: real ratatui itself
+returned both 1/4/1/4 and 2/4/0/4 for it in
+different CI runs (equal strength-weighted error),
+and this solver returns one of the two. No matrix
+class is excluded. Flex therefore stays partial.
 Free-function aliases: 130 English / 130 Banglish /
 130 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 18 have /
@@ -127,12 +131,13 @@ problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 7
 found no new Pirbaba problem. RT3 is worked around
 with direct libc FFI, not fixed. The layout solver
 builds upstream's weighted cassowary constraint
-system (Flex modes, spacers, strength hierarchy) and
-solves the same objective as a linear program, but
-the boundary-position indexing is off by one (the
-extent is substituted at v(2n) instead of v(2n+1)),
-so multi-segment splits are wrong; see
-docs/PARITY.md. Not 1.0, no API freeze.
+system (Flex modes, spacers, strength hierarchy with
+the REQUIRED-derived spacer tier above the
+STRONG-derived Min/Max tier) and solves the same
+objective as a linear program; degenerate optima are
+tie-broken toward the last segment absorbing
+Legacy excess/shrink. Default flex is Start, as
+upstream. See docs/PARITY.md. Not 1.0, no API freeze.
 
 ## License
 
