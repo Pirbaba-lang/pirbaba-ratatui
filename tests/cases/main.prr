@@ -2141,6 +2141,1940 @@ kaj scrollbar_cases(out: &bodlano nijlekha) -> songkhya {
   ferot p * 1000 + t;
 }
 
+// Gauge / LineGauge cases for tests/cases/main.prr.
+// The coordinator adds one call in mul():
+//   r = gauge_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Returns pass * 1000 + total, counted by construction.
+// Expected snapshots are derived from the upstream
+// gauge.rs render math (derivations in the comments);
+// snapshot literals keep trailing spaces. percent/ratio
+// clamp here where upstream panics (documented
+// divergence), so the clamp cases pin our semantics.
+kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // ---- percent / ratio clamping and getters ----
+  dhoro bodlano g_over: Gauge = rat_gauge_new();
+  z = g_over.percent(150);
+  t = t + 1; p = p + eq_num("gauge percent over clamp", g_over.get_percent(), 100);
+  t = t + 1; p = p + eq_num("gauge percent over ratio", bul_num(g_over.get_ratio() == 1.0), 1);
+  z = g_over.percent(0 - 5);
+  t = t + 1; p = p + eq_num("gauge percent negative clamp", g_over.get_percent(), 0);
+  z = g_over.percent(42);
+  t = t + 1; p = p + eq_num("gauge percent value", g_over.get_percent(), 42);
+  // 42 / 100 and the 0.42 literal round to the same double
+  t = t + 1; p = p + eq_num("gauge percent ratio bits", bul_num(g_over.get_ratio() == 0.42), 1);
+  z = g_over.ratio(1.5);
+  t = t + 1; p = p + eq_num("gauge ratio over clamp", g_over.get_percent(), 100);
+  z = g_over.ratio(0.0 - 0.5);
+  t = t + 1; p = p + eq_num("gauge ratio negative clamp", g_over.get_percent(), 0);
+  z = g_over.ratio(0.0 / 0.0);
+  t = t + 1; p = p + eq_num("gauge ratio nan clamp", g_over.get_percent(), 0);
+  z = g_over.ratio(0.125);
+  // get_percent rounds halves away: 12.5 -> 13
+  t = t + 1; p = p + eq_num("gauge get percent half away", g_over.get_percent(), 13);
+  // ---- Gauge default label and fill, width 10 ----
+  // 0%: label "0%" (width 2) at col (10-2)/2 = 4, no fill
+  dhoro bodlano g0: Gauge = rat_gauge_new();
+  dhoro bodlano buf0: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area10: Rect = rat_rect_new(0, 0, 10, 1);
+  z = g0.render(&bodlano buf0, &area10);
+  z = snap(&buf0, out);
+  t = t + 1; p = p + eq_text("gauge zero snapshot", out, "    0%    ");
+  // 50%: round(10 * 0.5) = 5 filled, label "50%" at col
+  // (10-3)/2 = 3, so cells 0..2 show the block and the
+  // label covers cells 3..5
+  dhoro bodlano g50: Gauge = rat_gauge_new();
+  z = g50.percent(50);
+  dhoro bodlano buf50: Buffer = rat_buffer_empty(10, 1);
+  z = g50.render(&bodlano buf50, &area10);
+  z = snap(&buf50, out);
+  t = t + 1; p = p + eq_text("gauge fifty snapshot", out, "███50%    ");
+  // 100%: all filled, label "100%" at col (10-4)/2 = 3
+  dhoro bodlano g100: Gauge = rat_gauge_new();
+  z = g100.percent(100);
+  dhoro bodlano buf100: Buffer = rat_buffer_empty(10, 1);
+  z = g100.render(&bodlano buf100, &area10);
+  z = snap(&buf100, out);
+  t = t + 1; p = p + eq_text("gauge full snapshot", out, "███100%███");
+  // ratio 0.125: round(1.25) = 1 filled; default label
+  // round(12.5) = 13 (halves away), col (10-3)/2 = 3
+  dhoro bodlano g125: Gauge = rat_gauge_new();
+  z = g125.ratio(0.125);
+  dhoro bodlano buf125: Buffer = rat_buffer_empty(10, 1);
+  z = g125.render(&bodlano buf125, &area10);
+  z = snap(&buf125, out);
+  t = t + 1; p = p + eq_text("gauge eighth label snapshot", out, "█  13%    ");
+  // ---- non-unicode rounding of the filled end ----
+  // width 10, empty label: 0.25 -> round(2.5) = 3 (halves
+  // away), 0.24 -> round(2.4) = 2
+  dhoro bodlano gr25: Gauge = rat_gauge_new();
+  z = gr25.ratio(0.25);
+  z = gr25.label("");
+  dhoro bodlano bufr25: Buffer = rat_buffer_empty(10, 1);
+  z = gr25.render(&bodlano bufr25, &area10);
+  z = snap(&bufr25, out);
+  t = t + 1; p = p + eq_text("gauge round half up", out, "███       ");
+  dhoro bodlano gr24: Gauge = rat_gauge_new();
+  z = gr24.ratio(0.24);
+  z = gr24.label("");
+  dhoro bodlano bufr24: Buffer = rat_buffer_empty(10, 1);
+  z = gr24.render(&bodlano bufr24, &area10);
+  z = snap(&bufr24, out);
+  t = t + 1; p = p + eq_text("gauge round down", out, "██        ");
+  // use_unicode(mittha) is the default: 33% of 10 is
+  // round(3.3) = 3 filled, label "33%" at col 3
+  dhoro bodlano g33: Gauge = rat_gauge_new();
+  z = g33.percent(33);
+  z = g33.use_unicode(mittha);
+  dhoro bodlano buf33: Buffer = rat_buffer_empty(10, 1);
+  z = g33.render(&bodlano buf33, &area10);
+  z = snap(&buf33, out);
+  t = t + 1; p = p + eq_text("gauge no unicode snapshot", out, "███33%    ");
+  // ---- unicode eighths, width 8, empty label ----
+  // filled = 8 * ratio; whole cells floor(filled), then
+  // the eighths block for round(frac * 8)
+  dhoro bodlano area8: Rect = rat_rect_new(0, 0, 8, 1);
+  // 0.0625: filled 0.5, frac 0.5 -> round(4) = half block
+  dhoro bodlano gu1: Gauge = rat_gauge_new();
+  z = gu1.ratio(0.0625);
+  z = gu1.use_unicode(sotto);
+  z = gu1.label("");
+  dhoro bodlano bufu1: Buffer = rat_buffer_empty(8, 1);
+  z = gu1.render(&bodlano bufu1, &area8);
+  z = snap(&bufu1, out);
+  t = t + 1; p = p + eq_text("gauge unicode half", out, "▌       ");
+  // 0.03125: filled 0.25 -> round(2) = one quarter
+  dhoro bodlano gu2: Gauge = rat_gauge_new();
+  z = gu2.ratio(0.03125);
+  z = gu2.use_unicode(sotto);
+  z = gu2.label("");
+  dhoro bodlano bufu2: Buffer = rat_buffer_empty(8, 1);
+  z = gu2.render(&bodlano bufu2, &area8);
+  z = snap(&bufu2, out);
+  t = t + 1; p = p + eq_text("gauge unicode quarter", out, "▎       ");
+  // 0.09375: filled 0.75 -> round(6) = three quarters
+  dhoro bodlano gu3: Gauge = rat_gauge_new();
+  z = gu3.ratio(0.09375);
+  z = gu3.use_unicode(sotto);
+  z = gu3.label("");
+  dhoro bodlano bufu3: Buffer = rat_buffer_empty(8, 1);
+  z = gu3.render(&bodlano bufu3, &area8);
+  z = snap(&bufu3, out);
+  t = t + 1; p = p + eq_text("gauge unicode three quarters", out, "▊       ");
+  // 0.1875: filled 1.5 -> one full cell plus a half
+  dhoro bodlano gu4: Gauge = rat_gauge_new();
+  z = gu4.ratio(0.1875);
+  z = gu4.use_unicode(sotto);
+  z = gu4.label("");
+  dhoro bodlano bufu4: Buffer = rat_buffer_empty(8, 1);
+  z = gu4.render(&bodlano bufu4, &area8);
+  z = snap(&bufu4, out);
+  t = t + 1; p = p + eq_text("gauge unicode whole plus half", out, "█▌      ");
+  // 0.01: filled 0.08 -> round(0.64) = 1, one eighth
+  dhoro bodlano gu5: Gauge = rat_gauge_new();
+  z = gu5.ratio(0.01);
+  z = gu5.use_unicode(sotto);
+  z = gu5.label("");
+  dhoro bodlano bufu5: Buffer = rat_buffer_empty(8, 1);
+  z = gu5.render(&bodlano bufu5, &area8);
+  z = snap(&bufu5, out);
+  t = t + 1; p = p + eq_text("gauge unicode one eighth", out, "▏       ");
+  // 0.001: filled 0.008 -> round(0.064) = 0, no partial
+  // cell is drawn and the row stays blank
+  dhoro bodlano gu6: Gauge = rat_gauge_new();
+  z = gu6.ratio(0.001);
+  z = gu6.use_unicode(sotto);
+  z = gu6.label("");
+  dhoro bodlano bufu6: Buffer = rat_buffer_empty(8, 1);
+  z = gu6.render(&bodlano bufu6, &area8);
+  z = snap(&bufu6, out);
+  t = t + 1; p = p + eq_text("gauge unicode below eighth", out, "        ");
+  // 0.99: filled 7.92 -> 7 whole, round(0.92 * 8) =
+  // round(7.36) = 7, seven eighths in the last cell
+  dhoro bodlano gu7: Gauge = rat_gauge_new();
+  z = gu7.ratio(0.99);
+  z = gu7.use_unicode(sotto);
+  z = gu7.label("");
+  dhoro bodlano bufu7: Buffer = rat_buffer_empty(8, 1);
+  z = gu7.render(&bodlano bufu7, &area8);
+  z = snap(&bufu7, out);
+  t = t + 1; p = p + eq_text("gauge unicode seven eighths", out, "███████▉");
+  // 0.999: filled 7.992 -> round(0.992 * 8) = round(7.936)
+  // = 8, the full block, so the row reads full below 100%
+  dhoro bodlano gu8: Gauge = rat_gauge_new();
+  z = gu8.ratio(0.999);
+  z = gu8.use_unicode(sotto);
+  z = gu8.label("");
+  dhoro bodlano bufu8: Buffer = rat_buffer_empty(8, 1);
+  z = gu8.render(&bodlano bufu8, &area8);
+  z = snap(&bufu8, out);
+  t = t + 1; p = p + eq_text("gauge unicode rounds to full", out, "████████");
+  // 33% unicode with the default label: filled 3.3, the
+  // partial block (round(0.3 * 8) = 2) lands at col 3,
+  // exactly where the label starts, and the label wins
+  dhoro bodlano gu9: Gauge = rat_gauge_new();
+  z = gu9.percent(33);
+  z = gu9.use_unicode(sotto);
+  dhoro bodlano bufu9: Buffer = rat_buffer_empty(10, 1);
+  z = gu9.render(&bodlano bufu9, &area10);
+  z = snap(&bufu9, out);
+  t = t + 1; p = p + eq_text("gauge unicode label overwrites partial", out, "███33%    ");
+  // upstream's own untouched-cells cases: a prefilled
+  // "abcd" row, ratio 0 unicode draws nothing; ratio 0.5
+  // fills 2 whole cells, frac 0 draws no partial, and
+  // "cd" survives
+  dhoro bodlano blank_style: Style = rat_style_new();
+  dhoro bodlano area4: Rect = rat_rect_new(0, 0, 4, 1);
+  dhoro bodlano gu10: Gauge = rat_gauge_new();
+  z = gu10.ratio(0.0);
+  z = gu10.use_unicode(sotto);
+  z = gu10.label("");
+  dhoro bodlano bufu10: Buffer = rat_buffer_empty(4, 1);
+  z = bufu10.set_string(0, 0, "abcd", &blank_style);
+  z = gu10.render(&bodlano bufu10, &area4);
+  z = snap(&bufu10, out);
+  t = t + 1; p = p + eq_text("gauge unicode zero untouched", out, "abcd");
+  dhoro bodlano gu11: Gauge = rat_gauge_new();
+  z = gu11.ratio(0.5);
+  z = gu11.use_unicode(sotto);
+  z = gu11.label("");
+  dhoro bodlano bufu11: Buffer = rat_buffer_empty(4, 1);
+  z = bufu11.set_string(0, 0, "abcd", &blank_style);
+  z = gu11.render(&bodlano bufu11, &area4);
+  z = snap(&bufu11, out);
+  t = t + 1; p = p + eq_text("gauge unicode exact half untouched", out, "██cd");
+  // ---- custom label placement, 11x3 ----
+  // 50% of 11: round(5.5) = 6 filled; label "Hi" at col
+  // (11-2)/2 = 4, row 3/2 = 1. Rows 0/2 show 6 blocks,
+  // row 1 shows 4 blocks then the label.
+  dhoro bodlano glab: Gauge = rat_gauge_new();
+  z = glab.percent(50);
+  z = glab.label("Hi");
+  dhoro bodlano buflab: Buffer = rat_buffer_empty(11, 3);
+  dhoro bodlano area11x3: Rect = rat_rect_new(0, 0, 11, 3);
+  z = glab.render(&bodlano buflab, &area11x3);
+  z = snap(&buflab, out);
+  t = t + 1; p = p + eq_text("gauge custom label centered", out, "██████     \n████Hi     \n██████     ");
+  // label wider than the area: clamped to 5, col 0, the
+  // left part shows (upstream set_span truncation)
+  dhoro bodlano gwide: Gauge = rat_gauge_new();
+  z = gwide.percent(50);
+  z = gwide.label("HelloWorld");
+  dhoro bodlano bufwide: Buffer = rat_buffer_empty(5, 1);
+  dhoro bodlano area5: Rect = rat_rect_new(0, 0, 5, 1);
+  z = gwide.render(&bodlano bufwide, &area5);
+  z = snap(&bufwide, out);
+  t = t + 1; p = p + eq_text("gauge label truncated", out, "Hello");
+  // ---- label style inversion over the filled part ----
+  // gauge style fg red bg blue, 50% of 10, label "50%"
+  // at col 3: filled cell 0 is red on blue; label cell 3
+  // is swapped to blue on red; label cell 5 (past the
+  // filled end 5) keeps the gauge style red on blue
+  dhoro bodlano red_blue: Style = rat_style_new();
+  z = red_blue.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_blue.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano ginv: Gauge = rat_gauge_new();
+  z = ginv.percent(50);
+  z = ginv.gauge_style(&red_blue);
+  dhoro bodlano bufinv: Buffer = rat_buffer_empty(10, 1);
+  z = ginv.render(&bodlano bufinv, &area10);
+  t = t + 1; p = p + eq_num("gauge filled fg", bufinv.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("gauge filled bg", bufinv.cell_bg(0, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("gauge label over filled fg", bufinv.cell_fg(3, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("gauge label over filled bg", bufinv.cell_bg(3, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("gauge label over unfilled fg", bufinv.cell_fg(5, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("gauge unfilled fg", bufinv.cell_fg(9, 0), RAT_COLOR_RED);
+  // gauge style modifier patches the whole inner area,
+  // including under the label
+  dhoro bodlano bold_style: Style = rat_style_new();
+  z = bold_style.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano gbold: Gauge = rat_gauge_new();
+  z = gbold.percent(50);
+  z = gbold.gauge_style(&bold_style);
+  dhoro bodlano bufbold: Buffer = rat_buffer_empty(10, 1);
+  z = gbold.render(&bodlano bufbold, &area10);
+  t = t + 1; p = p + eq_num("gauge style modifier filled", bufbold.cell_modifier(0, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("gauge style modifier label", bufbold.cell_modifier(3, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("gauge style modifier unfilled", bufbold.cell_modifier(9, 0), RAT_MOD_BOLD);
+  // unset gauge fg/bg read as RESET on filled and label
+  // cells (upstream unwrap_or(Color::Reset)), distinct
+  // from the unset -1 an untouched cell keeps
+  t = t + 1; p = p + eq_num("gauge filled fg reset", buf50.cell_fg(0, 0), RAT_COLOR_RESET);
+  t = t + 1; p = p + eq_num("gauge label fg reset", buf50.cell_fg(3, 0), RAT_COLOR_RESET);
+  // ---- label_style / label_span ----
+  // explicit label "Hi" at col 4 (0% of 10), yellow fg
+  dhoro bodlano yellow: Style = rat_style_new();
+  z = yellow.fg(rat_color_named(RAT_COLOR_YELLOW));
+  dhoro bodlano gls: Gauge = rat_gauge_new();
+  z = gls.label("Hi");
+  z = gls.label_style(&yellow);
+  dhoro bodlano bufls: Buffer = rat_buffer_empty(10, 1);
+  z = gls.render(&bodlano bufls, &area10);
+  t = t + 1; p = p + eq_num("gauge label style fg", bufls.cell_fg(4, 0), RAT_COLOR_YELLOW);
+  // label_style does not reach the default label: the
+  // "50%" cell keeps the inverted Reset fg
+  dhoro bodlano gls2: Gauge = rat_gauge_new();
+  z = gls2.percent(50);
+  z = gls2.label_style(&yellow);
+  dhoro bodlano bufls2: Buffer = rat_buffer_empty(10, 1);
+  z = gls2.render(&bodlano bufls2, &area10);
+  t = t + 1; p = p + eq_num("gauge label style default untouched", bufls2.cell_fg(3, 0), RAT_COLOR_RESET);
+  // a styled span label keeps its fg over the filled
+  // part: "Hi" at col 4, filled end 5, so cell 4 is a
+  // label cell over fill and the span fg wins the patch
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano hi_span: Span = rat_span_styled("Hi", &green);
+  dhoro bodlano gspan: Gauge = rat_gauge_new();
+  z = gspan.percent(50);
+  z = gspan.label_span(&hi_span);
+  dhoro bodlano bufspan: Buffer = rat_buffer_empty(10, 1);
+  z = gspan.render(&bodlano bufspan, &area10);
+  z = snap(&bufspan, out);
+  t = t + 1; p = p + eq_text("gauge label span snapshot", out, "████Hi    ");
+  t = t + 1; p = p + eq_num("gauge label span fg", bufspan.cell_fg(4, 0), RAT_COLOR_GREEN);
+  // ---- base style and block ----
+  // base style green covers the clipped area; the gauge
+  // style red then patches the inner area, and the block
+  // border keeps the base green (blank block/border
+  // styles patch nothing)
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano gbase: Gauge = rat_gauge_new();
+  z = gbase.percent(50);
+  z = gbase.style(&green);
+  z = gbase.gauge_style(&red);
+  dhoro bodlano bufbase: Buffer = rat_buffer_empty(10, 1);
+  z = gbase.render(&bodlano bufbase, &area10);
+  t = t + 1; p = p + eq_num("gauge base then gauge style", bufbase.cell_fg(9, 0), RAT_COLOR_RED);
+  // bordered block with title, 12x3: inner 10x1 at (1,1)
+  // renders the 50% row inside the border
+  dhoro bodlano gblock: Block = rat_block_new();
+  z = gblock.borders(RAT_BORDER_ALL);
+  z = gblock.title("G");
+  dhoro bodlano gblk: Gauge = rat_gauge_new();
+  z = gblk.percent(50);
+  z = gblk.style(&green);
+  z = gblk.block(&gblock);
+  dhoro bodlano bufblk: Buffer = rat_buffer_empty(12, 3);
+  dhoro bodlano area12x3: Rect = rat_rect_new(0, 0, 12, 3);
+  z = gblk.render(&bodlano bufblk, &area12x3);
+  z = snap(&bufblk, out);
+  t = t + 1; p = p + eq_text("gauge in block snapshot", out, "┌G─────────┐\n│███50%    │\n└──────────┘");
+  t = t + 1; p = p + eq_num("gauge block border base fg", bufblk.cell_fg(0, 0), RAT_COLOR_GREEN);
+  // ---- tiny and empty areas ----
+  // upstream minimal buffer: 1x1 at 50%, label clamped
+  // to 1, filled round(0.5) = 1, the label char wins
+  dhoro bodlano gtiny: Gauge = rat_gauge_new();
+  z = gtiny.percent(50);
+  dhoro bodlano buftiny: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area1: Rect = rat_rect_new(0, 0, 1, 1);
+  z = gtiny.render(&bodlano buftiny, &area1);
+  z = snap(&buftiny, out);
+  t = t + 1; p = p + eq_text("gauge tiny snapshot", out, "5");
+  // zero height: clipped empty, returns 0, buffer blank
+  dhoro bodlano gzero: Gauge = rat_gauge_new();
+  z = gzero.percent(50);
+  dhoro bodlano bufzero: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area_zero_h: Rect = rat_rect_new(0, 0, 10, 0);
+  t = t + 1; p = p + eq_num("gauge zero height return", gzero.render(&bodlano bufzero, &area_zero_h), 0);
+  z = snap(&bufzero, out);
+  t = t + 1; p = p + eq_text("gauge zero height blank", out, "          ");
+  // area partly outside the buffer clips: x 8 width 10
+  // in a 10-wide buffer leaves 2 columns, 100% fills both
+  dhoro bodlano gclip: Gauge = rat_gauge_new();
+  z = gclip.percent(100);
+  z = gclip.label("");
+  dhoro bodlano bufclip: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area_clip: Rect = rat_rect_new(8, 0, 10, 1);
+  t = t + 1; p = p + eq_num("gauge clipped return", gclip.render(&bodlano bufclip, &area_clip), 1);
+  z = snap(&bufclip, out);
+  t = t + 1; p = p + eq_text("gauge clipped snapshot", out, "        ██");
+  // area fully outside: return 0, nothing drawn
+  dhoro bodlano bufout: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area_out: Rect = rat_rect_new(20, 0, 5, 1);
+  t = t + 1; p = p + eq_num("gauge outside return", gclip.render(&bodlano bufout, &area_out), 0);
+  // ---- Frame render_gauge ----
+  dhoro bodlano term: Terminal = rat_terminal_new_test(10, 1);
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano area_frame: Rect = frame.area();
+  z = frame.render_gauge(&g50, &area_frame);
+  z = nijlekha_khali(out);
+  z = bul_num(term.snapshot(out));
+  t = t + 1; p = p + eq_text("gauge frame snapshot", out, "███50%    ");
+  // Banglish alias smoke: same widget through the alias
+  dhoro bodlano galias: Gauge = rat_gauge_notun();
+  z = galias.percent(100);
+  dhoro bodlano bufalias: Buffer = rat_buffer_empty(10, 1);
+  z = rat_gauge_anko(&galias, &bodlano bufalias, &area10);
+  z = snap(&bufalias, out);
+  t = t + 1; p = p + eq_text("gauge alias snapshot", out, "███100%███");
+  // ---- LineGauge defaults and fill ----
+  // line-set constants are 0..9 in declaration order
+  t = t + 1; p = p + eq_num("line set constants", RAT_LINE_SET_NORMAL + RAT_LINE_SET_ROUNDED + RAT_LINE_SET_DOUBLE + RAT_LINE_SET_THICK + RAT_LINE_SET_LIGHT_DOUBLE_DASHED + RAT_LINE_SET_HEAVY_DOUBLE_DASHED + RAT_LINE_SET_LIGHT_TRIPLE_DASHED + RAT_LINE_SET_HEAVY_TRIPLE_DASHED + RAT_LINE_SET_LIGHT_QUADRUPLE_DASHED + RAT_LINE_SET_HEAVY_QUADRUPLE_DASHED, 45);
+  // ratio 0, width 10: default label "  0%" written 4,
+  // bar starts at 5, floor(5 * 0) = 0 filled, 5 unfilled
+  dhoro bodlano lg0: LineGauge = rat_line_gauge_new();
+  dhoro bodlano lbuf0: Buffer = rat_buffer_empty(10, 1);
+  z = lg0.render(&bodlano lbuf0, &area10);
+  z = snap(&lbuf0, out);
+  t = t + 1; p = p + eq_text("line gauge zero snapshot", out, "  0% ─────");
+  // ratio 0.5, width 14, thick filled / normal unfilled:
+  // label " 50%" written 4, start 5, span 9,
+  // floor(9 * 0.5) = 4 filled, 5 unfilled
+  dhoro bodlano area14: Rect = rat_rect_new(0, 0, 14, 1);
+  dhoro bodlano lg50: LineGauge = rat_line_gauge_new();
+  z = lg50.ratio(0.5);
+  z = lg50.filled_symbol("━");
+  dhoro bodlano lbuf50: Buffer = rat_buffer_empty(14, 1);
+  z = lg50.render(&bodlano lbuf50, &area14);
+  z = snap(&lbuf50, out);
+  t = t + 1; p = p + eq_text("line gauge fifty snapshot", out, " 50% ━━━━─────");
+  // ratio 1, width 10: label "100%", start 5, all 5 filled
+  dhoro bodlano lg100: LineGauge = rat_line_gauge_new();
+  z = lg100.ratio(1.0);
+  z = lg100.filled_symbol("━");
+  dhoro bodlano lbuf100: Buffer = rat_buffer_empty(10, 1);
+  z = lg100.render(&bodlano lbuf100, &area10);
+  z = snap(&lbuf100, out);
+  t = t + 1; p = p + eq_text("line gauge full snapshot", out, "100% ━━━━━");
+  // ratio 0.125: the default label formats 12.5 with
+  // ties to even, " 12%" (Gauge reads 13%); start 5,
+  // span 9, floor(9 * 0.125) = floor(1.125) = 1 filled
+  dhoro bodlano lg125: LineGauge = rat_line_gauge_new();
+  z = lg125.ratio(0.125);
+  z = lg125.filled_symbol("━");
+  dhoro bodlano lbuf125: Buffer = rat_buffer_empty(14, 1);
+  z = lg125.render(&bodlano lbuf125, &area14);
+  z = snap(&lbuf125, out);
+  t = t + 1; p = p + eq_text("line gauge eighth label snapshot", out, " 12% ━────────");
+  // percent extension clamps like Gauge percent
+  dhoro bodlano lgpct: LineGauge = rat_line_gauge_new();
+  z = lgpct.percent(150);
+  t = t + 1; p = p + eq_num("line gauge percent over clamp", lgpct.get_percent(), 100);
+  z = lgpct.percent(40);
+  t = t + 1; p = p + eq_num("line gauge percent value", bul_num(lgpct.get_ratio() == 0.4), 1);
+  z = lgpct.ratio(0.0 / 0.0);
+  t = t + 1; p = p + eq_num("line gauge ratio nan clamp", lgpct.get_percent(), 0);
+  // ---- LineGauge labels ----
+  // custom label "Load" written 4, same geometry as the
+  // 50% default-label case
+  dhoro bodlano lglab: LineGauge = rat_line_gauge_new();
+  z = lglab.ratio(0.5);
+  z = lglab.label("Load");
+  z = lglab.filled_symbol("━");
+  dhoro bodlano lbuflab: Buffer = rat_buffer_empty(14, 1);
+  z = lglab.render(&bodlano lbuflab, &area14);
+  z = snap(&lbuflab, out);
+  t = t + 1; p = p + eq_text("line gauge custom label", out, "Load ━━━━─────");
+  // empty label: written 0, start 1 (cell 0 is the gap),
+  // span 13, floor(13 * 0.5) = 6 filled, 7 unfilled
+  dhoro bodlano lgempty: LineGauge = rat_line_gauge_new();
+  z = lgempty.ratio(0.5);
+  z = lgempty.label("");
+  z = lgempty.filled_symbol("━");
+  dhoro bodlano lbufempty: Buffer = rat_buffer_empty(14, 1);
+  z = lgempty.render(&bodlano lbufempty, &area14);
+  z = snap(&lbufempty, out);
+  t = t + 1; p = p + eq_text("line gauge empty label", out, " ━━━━━━───────");
+  // styled label line: spans keep their fg; label "AB"
+  // written 2, start 3, ratio 0 so 7 unfilled cells
+  dhoro bodlano ab_line: Line = rat_line_new();
+  dhoro bodlano span_a: Span = rat_span_styled("A", &red);
+  dhoro bodlano span_b: Span = rat_span_styled("B", &green);
+  z = ab_line.push_span(&span_a);
+  z = ab_line.push_span(&span_b);
+  dhoro bodlano lgline: LineGauge = rat_line_gauge_new();
+  z = lgline.label_line(&ab_line);
+  dhoro bodlano lbufline: Buffer = rat_buffer_empty(10, 1);
+  z = lgline.render(&bodlano lbufline, &area10);
+  z = snap(&lbufline, out);
+  t = t + 1; p = p + eq_text("line gauge label line snapshot", out, "AB ───────");
+  t = t + 1; p = p + eq_num("line gauge label span fg first", lbufline.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("line gauge label span fg second", lbufline.cell_fg(1, 0), RAT_COLOR_GREEN);
+  // label_style extension reaches the explicit label
+  dhoro bodlano lgls: LineGauge = rat_line_gauge_new();
+  z = lgls.label("Hi");
+  z = lgls.label_style(&yellow);
+  dhoro bodlano lbufls: Buffer = rat_buffer_empty(10, 1);
+  z = lgls.render(&bodlano lbufls, &area10);
+  t = t + 1; p = p + eq_num("line gauge label style fg", lbufls.cell_fg(0, 0), RAT_COLOR_YELLOW);
+  // label filling the width leaves no bar: "Hello" in 5,
+  // start 6 is past the right edge; in 7 the bar span is
+  // 1 and ratio 1 fills it
+  dhoro bodlano lgwide: LineGauge = rat_line_gauge_new();
+  z = lgwide.ratio(1.0);
+  z = lgwide.label("Hello");
+  z = lgwide.filled_symbol("━");
+  dhoro bodlano lbufwide: Buffer = rat_buffer_empty(5, 1);
+  z = lgwide.render(&bodlano lbufwide, &area5);
+  z = snap(&lbufwide, out);
+  t = t + 1; p = p + eq_text("line gauge label fills width", out, "Hello");
+  dhoro bodlano area7: Rect = rat_rect_new(0, 0, 7, 1);
+  dhoro bodlano lbufwide7: Buffer = rat_buffer_empty(7, 1);
+  z = lgwide.render(&bodlano lbufwide7, &area7);
+  z = snap(&lbufwide7, out);
+  t = t + 1; p = p + eq_text("line gauge label plus one cell", out, "Hello ━");
+  // ---- LineGauge symbols and sets ----
+  // custom unfilled symbol: filled stays the default
+  // normal glyph, unfilled takes the custom one
+  dhoro bodlano lgcust: LineGauge = rat_line_gauge_new();
+  z = lgcust.ratio(0.5);
+  z = lgcust.unfilled_symbol("·");
+  dhoro bodlano lbufcust: Buffer = rat_buffer_empty(14, 1);
+  z = lgcust.render(&bodlano lbufcust, &area14);
+  z = snap(&lbufcust, out);
+  t = t + 1; p = p + eq_text("line gauge custom unfilled", out, " 50% ────·····");
+  // line_set DOUBLE: both parts take the double glyph,
+  // 9 bar cells at ratio 0.5 in width 14
+  dhoro bodlano lgdouble: LineGauge = rat_line_gauge_new();
+  z = lgdouble.ratio(0.5);
+  t = t + 1; p = p + eq_num("line gauge line set double return", lgdouble.line_set(RAT_LINE_SET_DOUBLE), 1);
+  dhoro bodlano lbufdouble: Buffer = rat_buffer_empty(14, 1);
+  z = lgdouble.render(&bodlano lbufdouble, &area14);
+  z = snap(&lbufdouble, out);
+  t = t + 1; p = p + eq_text("line gauge line set double", out, " 50% ═════════");
+  // line_set THICK then an unknown kind: the unknown
+  // kind returns 0 and the thick glyphs stay
+  dhoro bodlano lgthick: LineGauge = rat_line_gauge_new();
+  z = lgthick.ratio(0.5);
+  z = lgthick.line_set(RAT_LINE_SET_THICK);
+  t = t + 1; p = p + eq_num("line gauge line set unknown return", lgthick.line_set(99), 0);
+  dhoro bodlano lbufthick: Buffer = rat_buffer_empty(14, 1);
+  z = lgthick.render(&bodlano lbufthick, &area14);
+  z = snap(&lbufthick, out);
+  t = t + 1; p = p + eq_text("line gauge line set thick kept", out, " 50% ━━━━━━━━━");
+  // a dashed set takes its horizontal glyph for both
+  dhoro bodlano lgdash: LineGauge = rat_line_gauge_new();
+  z = lgdash.ratio(0.5);
+  z = lgdash.line_set(RAT_LINE_SET_LIGHT_TRIPLE_DASHED);
+  dhoro bodlano lbufdash: Buffer = rat_buffer_empty(14, 1);
+  z = lgdash.render(&bodlano lbufdash, &area14);
+  z = snap(&lbufdash, out);
+  t = t + 1; p = p + eq_text("line gauge line set dashed", out, " 50% ┄┄┄┄┄┄┄┄┄");
+  // ---- LineGauge styles ----
+  // filled red on black bold, unfilled blue: filled
+  // cells 5..8, unfilled 9..13 in the width-14 geometry
+  dhoro bodlano filled_st: Style = rat_style_new();
+  z = filled_st.fg(rat_color_named(RAT_COLOR_RED));
+  z = filled_st.bg(rat_color_named(RAT_COLOR_BLACK));
+  z = filled_st.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano unfilled_st: Style = rat_style_new();
+  z = unfilled_st.fg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano lgstyle: LineGauge = rat_line_gauge_new();
+  z = lgstyle.ratio(0.5);
+  z = lgstyle.filled_style(&filled_st);
+  z = lgstyle.unfilled_style(&unfilled_st);
+  dhoro bodlano lbufstyle: Buffer = rat_buffer_empty(14, 1);
+  z = lgstyle.render(&bodlano lbufstyle, &area14);
+  t = t + 1; p = p + eq_num("line gauge filled fg", lbufstyle.cell_fg(5, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("line gauge filled bg", lbufstyle.cell_bg(5, 0), RAT_COLOR_BLACK);
+  t = t + 1; p = p + eq_num("line gauge filled modifier", lbufstyle.cell_modifier(5, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("line gauge unfilled fg", lbufstyle.cell_fg(13, 0), RAT_COLOR_BLUE);
+  // unfilled style sets no bg, so the cell bg stays unset
+  t = t + 1; p = p + eq_num("line gauge unfilled bg unset", lbufstyle.cell_bg(13, 0), 0 - 1);
+  // deprecated gauge_style red on blue: filled red on
+  // Reset, unfilled blue (the old bg) on Reset
+  dhoro bodlano lgdep: LineGauge = rat_line_gauge_new();
+  z = lgdep.ratio(0.5);
+  z = lgdep.gauge_style(&red_blue);
+  dhoro bodlano lbufdep: Buffer = rat_buffer_empty(14, 1);
+  z = lgdep.render(&bodlano lbufdep, &area14);
+  t = t + 1; p = p + eq_num("line gauge gauge style filled fg", lbufdep.cell_fg(5, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("line gauge gauge style filled bg", lbufdep.cell_bg(5, 0), RAT_COLOR_RESET);
+  t = t + 1; p = p + eq_num("line gauge gauge style unfilled fg", lbufdep.cell_fg(13, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("line gauge gauge style unfilled bg", lbufdep.cell_bg(13, 0), RAT_COLOR_RESET);
+  // base style green reaches the label and, through the
+  // blank filled style, the filled cells
+  dhoro bodlano lgbase: LineGauge = rat_line_gauge_new();
+  z = lgbase.ratio(0.5);
+  z = lgbase.style(&green);
+  dhoro bodlano lbufbase: Buffer = rat_buffer_empty(14, 1);
+  z = lgbase.render(&bodlano lbufbase, &area14);
+  t = t + 1; p = p + eq_num("line gauge base label fg", lbufbase.cell_fg(1, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("line gauge base filled fg", lbufbase.cell_fg(5, 0), RAT_COLOR_GREEN);
+  // ---- LineGauge block, height, tiny ----
+  // bordered 14x3, title "L": inner 12x1 at (1,1), label
+  // " 50%" written 4, start 6, span 7, floor(3.5) = 3
+  // filled, 4 unfilled
+  dhoro bodlano lblock: Block = rat_block_new();
+  z = lblock.borders(RAT_BORDER_ALL);
+  z = lblock.title("L");
+  dhoro bodlano lgblk: LineGauge = rat_line_gauge_new();
+  z = lgblk.ratio(0.5);
+  z = lgblk.filled_symbol("━");
+  z = lgblk.block(&lblock);
+  dhoro bodlano lbufblk: Buffer = rat_buffer_empty(14, 3);
+  dhoro bodlano area14x3: Rect = rat_rect_new(0, 0, 14, 3);
+  z = lgblk.render(&bodlano lbufblk, &area14x3);
+  z = snap(&lbufblk, out);
+  t = t + 1; p = p + eq_text("line gauge in block snapshot", out, "┌L───────────┐\n│ 50% ━━━────│\n└────────────┘");
+  // height beyond one row: only the top row renders
+  dhoro bodlano lgtall: LineGauge = rat_line_gauge_new();
+  z = lgtall.ratio(0.5);
+  z = lgtall.filled_symbol("━");
+  dhoro bodlano lbuftall: Buffer = rat_buffer_empty(14, 3);
+  z = lgtall.render(&bodlano lbuftall, &area14x3);
+  z = snap(&lbuftall, out);
+  t = t + 1; p = p + eq_text("line gauge height one row", out, " 50% ━━━━─────\n              \n              ");
+  // upstream minimal buffer: 1x1 at ratio 0.5, the
+  // default label clips to its first space and no bar
+  // cell remains
+  dhoro bodlano lgtiny: LineGauge = rat_line_gauge_new();
+  z = lgtiny.ratio(0.5);
+  dhoro bodlano lbuftiny: Buffer = rat_buffer_empty(1, 1);
+  z = lgtiny.render(&bodlano lbuftiny, &area1);
+  z = snap(&lbuftiny, out);
+  t = t + 1; p = p + eq_text("line gauge tiny snapshot", out, " ");
+  // zero width and fully outside return 0
+  dhoro bodlano lbufzero: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area_zero_w: Rect = rat_rect_new(0, 0, 0, 1);
+  t = t + 1; p = p + eq_num("line gauge zero width return", lg50.render(&bodlano lbufzero, &area_zero_w), 0);
+  t = t + 1; p = p + eq_num("line gauge outside return", lg50.render(&bodlano lbufzero, &area_out), 0);
+  // Frame render_line_gauge and the Banglish aliases
+  dhoro bodlano term2: Terminal = rat_terminal_new_test(14, 1);
+  dhoro bodlano frame2: Frame = term2.frame();
+  dhoro bodlano area_frame2: Rect = frame2.area();
+  z = frame2.render_line_gauge(&lg50, &area_frame2);
+  z = nijlekha_khali(out);
+  z = bul_num(term2.snapshot(out));
+  t = t + 1; p = p + eq_text("line gauge frame snapshot", out, " 50% ━━━━─────");
+  dhoro bodlano lgalias: LineGauge = rat_line_gauge_notun();
+  z = lgalias.ratio(1.0);
+  z = lgalias.filled_symbol("━");
+  dhoro bodlano lbufalias: Buffer = rat_buffer_empty(10, 1);
+  z = rat_line_gauge_anko(&lgalias, &bodlano lbufalias, &area10);
+  z = snap(&lbufalias, out);
+  t = t + 1; p = p + eq_text("line gauge alias snapshot", out, "100% ━━━━━");
+  ferot p * 1000 + t;
+}
+
+// Sparkline cases for tests/cases/main.prr. The
+// coordinator adds one call in mul():
+//   r = sparkline_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Returns pass * 1000 + total, counted by construction.
+// Expected glyphs are derived from the upstream
+// formula by hand (derivations in comments; several
+// are upstream's own render-test expectations).
+// Buffers are pre-filled with x cells where untouched
+// columns matter, like upstream's Buffer::filled.
+// Ticks below are floor(value * height * sub_rows /
+// max) capped at height * sub_rows, Bar sub_rows = 8.
+kaj spark_fill(buf: &bodlano Buffer, w: songkhya, h: songkhya) -> songkhya {
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano y: songkhya = 0;
+  jotokkhon y < h {
+    dhoro bodlano x: songkhya = 0;
+    jotokkhon x < w {
+      dhoro nxt: songkhya = buf.set_string(x, y, "x", &plain);
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  ferot 1;
+}
+
+kaj sparkline_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // ---- defaults and data model ----
+  dhoro bodlano def: Sparkline = rat_sparkline_new();
+  t = t + 1; p = p + eq_num("sparkline empty count", def.data_count(), 0);
+  t = t + 1; p = p + eq_num("sparkline auto max default", bul_num(def.has_max()), 0);
+  t = t + 1; p = p + eq_num("sparkline max value auto", def.max_value(), 0 - 1);
+  t = t + 1; p = p + eq_num("sparkline direction default", def.get_direction(), RAT_SPARKLINE_LEFT_TO_RIGHT);
+  t = t + 1; p = p + eq_num("sparkline bar set default", def.get_bar_set(), RAT_BAR_SET_NINE_LEVELS);
+  t = t + 1; p = p + eq_num("sparkline marker default", def.get_marker(), RAT_MARKER_BAR);
+  z = def.push_value(5);
+  z = def.push_absent();
+  z = def.push_value(0 - 3);
+  t = t + 1; p = p + eq_num("sparkline push count", def.data_count(), 3);
+  t = t + 1; p = p + eq_num("sparkline value at", def.value_at(0), 5);
+  t = t + 1; p = p + eq_num("sparkline value absent", def.value_at(1), 0 - 1);
+  t = t + 1; p = p + eq_num("sparkline is absent", bul_num(def.is_absent(1)), 1);
+  t = t + 1; p = p + eq_num("sparkline negative clamps", def.value_at(2), 0);
+  t = t + 1; p = p + eq_num("sparkline value out of range", def.value_at(99), 0 - 1);
+  // ---- levels, automatic max (upstream it_draws) ----
+  // data 0..8, auto max 8, height 1: ticks = value, so
+  // the nine glyphs in order; columns past data stay x
+  dhoro bodlano lv: Sparkline = rat_sparkline_new();
+  dhoro bodlano lv_i: songkhya = 0;
+  jotokkhon lv_i <= 8 { z = lv.push_value(lv_i); lv_i = lv_i + 1; }
+  dhoro bodlano lv_buf: Buffer = rat_buffer_empty(12, 1);
+  z = spark_fill(&bodlano lv_buf, 12, 1);
+  dhoro bodlano area12x1: Rect = rat_rect_new(0, 0, 12, 1);
+  z = lv.render(&bodlano lv_buf, &area12x1);
+  z = snap(&lv_buf, out);
+  t = t + 1; p = p + eq_text("sparkline levels", out, " ▁▂▃▄▅▆▇█xxx");
+  // height 2 (upstream it_draws_double_height): ticks =
+  // value * 2; the top row shows ticks - 8 clamped
+  dhoro bodlano lv2_buf: Buffer = rat_buffer_empty(12, 2);
+  z = spark_fill(&bodlano lv2_buf, 12, 2);
+  dhoro bodlano area12x2: Rect = rat_rect_new(0, 0, 12, 2);
+  z = lv.render(&bodlano lv2_buf, &area12x2);
+  z = snap(&lv2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline levels double height", out, "     ▂▄▆█xxx\n ▂▄▆█████xxx");
+  // ---- quantization boundaries, explicit max ----
+  // max 16, height 1: ticks = floor(value / 2), so
+  // 0,1 -> 0; 2,3 -> 1; 4 -> 2; 6 -> 3; 8 -> 4;
+  // 10 -> 5; 12 -> 6; 14,15 -> 7; 16 -> 8
+  dhoro bodlano bd: Sparkline = rat_sparkline_new();
+  z = bd.max(16);
+  z = bd.push_value(0); z = bd.push_value(1); z = bd.push_value(2);
+  z = bd.push_value(3); z = bd.push_value(4); z = bd.push_value(6);
+  z = bd.push_value(8); z = bd.push_value(10); z = bd.push_value(12);
+  z = bd.push_value(14); z = bd.push_value(15); z = bd.push_value(16);
+  dhoro bodlano bd_buf: Buffer = rat_buffer_empty(12, 1);
+  z = bd.render(&bodlano bd_buf, &area12x1);
+  z = snap(&bd_buf, out);
+  t = t + 1; p = p + eq_text("sparkline quantization boundaries", out, "  ▁▁▂▃▄▅▆▇▇█");
+  // height 3, max 24: ticks = value; rows show ticks,
+  // ticks - 8, ticks - 16, each clamped to 0..8:
+  // 24 -> 8/8/8, 23 -> 8/8/7, 16 -> 8/8/0, 9 -> 8/1/0,
+  // 8 -> 8/0/0, 1 -> 1/0/0 (bottom row first)
+  dhoro bodlano h3: Sparkline = rat_sparkline_new();
+  z = h3.max(24);
+  z = h3.push_value(24); z = h3.push_value(23); z = h3.push_value(16);
+  z = h3.push_value(9); z = h3.push_value(8); z = h3.push_value(1);
+  dhoro bodlano h3_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano area6x3: Rect = rat_rect_new(0, 0, 6, 3);
+  z = h3.render(&bodlano h3_buf, &area6x3);
+  z = snap(&h3_buf, out);
+  t = t + 1; p = p + eq_text("sparkline three rows", out, "█▇    \n███▁  \n█████▁");
+  // ---- zero and empty ----
+  // all zero: auto max is 0, scale_height returns 0
+  // (upstream it_does_not_panic_if_max_is_zero)
+  dhoro bodlano zero: Sparkline = rat_sparkline_new();
+  z = zero.push_value(0); z = zero.push_value(0); z = zero.push_value(0);
+  dhoro bodlano zero_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano zero_buf, 6, 1);
+  dhoro bodlano area6x1: Rect = rat_rect_new(0, 0, 6, 1);
+  z = zero.render(&bodlano zero_buf, &area6x1);
+  z = snap(&zero_buf, out);
+  t = t + 1; p = p + eq_text("sparkline all zero", out, "   xxx");
+  // explicit max 0 renders empty too, then clear_max
+  // restores auto (max 2: ticks 0, 4, 8)
+  dhoro bodlano mz: Sparkline = rat_sparkline_new();
+  z = mz.push_value(0); z = mz.push_value(1); z = mz.push_value(2);
+  z = mz.max(0);
+  t = t + 1; p = p + eq_num("sparkline explicit zero has max", bul_num(mz.has_max()), 1);
+  dhoro bodlano mz_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano mz_buf, 6, 1);
+  z = mz.render(&bodlano mz_buf, &area6x1);
+  z = snap(&mz_buf, out);
+  t = t + 1; p = p + eq_text("sparkline max zero", out, "   xxx");
+  z = mz.clear_max();
+  t = t + 1; p = p + eq_num("sparkline clear max", bul_num(mz.has_max()), 0);
+  dhoro bodlano mz2_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano mz2_buf, 6, 1);
+  z = mz.render(&bodlano mz2_buf, &area6x1);
+  z = snap(&mz2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline auto max restored", out, " ▄█xxx");
+  // empty data touches nothing but still returns 1
+  dhoro bodlano empty: Sparkline = rat_sparkline_new();
+  dhoro bodlano empty_buf: Buffer = rat_buffer_empty(5, 2);
+  z = spark_fill(&bodlano empty_buf, 5, 2);
+  dhoro bodlano area5x2: Rect = rat_rect_new(0, 0, 5, 2);
+  dhoro empty_r: songkhya = empty.render(&bodlano empty_buf, &area5x2);
+  t = t + 1; p = p + eq_num("sparkline empty returns one", empty_r, 1);
+  z = snap(&empty_buf, out);
+  t = t + 1; p = p + eq_text("sparkline empty untouched", out, "xxxxx\nxxxxx");
+  // ---- absent values ----
+  // default absent symbol is one space, whole column
+  dhoro bodlano ab: Sparkline = rat_sparkline_new();
+  z = ab.push_absent(); z = ab.push_absent();
+  dhoro bodlano ab_buf: Buffer = rat_buffer_empty(4, 2);
+  z = spark_fill(&bodlano ab_buf, 4, 2);
+  dhoro bodlano area4x2: Rect = rat_rect_new(0, 0, 4, 2);
+  z = ab.render(&bodlano ab_buf, &area4x2);
+  z = snap(&ab_buf, out);
+  t = t + 1; p = p + eq_text("sparkline all absent", out, "  xx\n  xx");
+  // custom absent symbol and style; widget style blue,
+  // absent style red patched over it, present bar blue
+  dhoro bodlano blue: Style = rat_style_new();
+  z = blue.fg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano ab2: Sparkline = rat_sparkline_new();
+  z = ab2.style(&blue);
+  z = ab2.absent_value_style(&red);
+  z = ab2.absent_value_symbol("*");
+  z = ab2.max(4);
+  z = ab2.push_absent(); z = ab2.push_value(4); z = ab2.push_absent();
+  dhoro bodlano ab2_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano ab2_buf, 5, 1);
+  dhoro bodlano area5x1: Rect = rat_rect_new(0, 0, 5, 1);
+  z = ab2.render(&bodlano ab2_buf, &area5x1);
+  z = snap(&ab2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline absent symbol", out, "*█*xx");
+  t = t + 1; p = p + eq_num("sparkline absent style fg", ab2_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("sparkline present style fg", ab2_buf.cell_fg(1, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("sparkline untouched fg", ab2_buf.cell_fg(4, 0), 0 - 1);
+  // automatic max ignores absent items: max is 4
+  dhoro bodlano ab3: Sparkline = rat_sparkline_new();
+  z = ab3.push_absent(); z = ab3.push_value(4);
+  dhoro bodlano ab3_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano ab3_buf, 4, 1);
+  dhoro bodlano area4x1: Rect = rat_rect_new(0, 0, 4, 1);
+  z = ab3.render(&bodlano ab3_buf, &area4x1);
+  z = snap(&ab3_buf, out);
+  t = t + 1; p = p + eq_text("sparkline auto max ignores absent", out, " █xx");
+  // ---- value above max, explicit vs auto ----
+  // max 5: 10 caps to full, 5 full, 3 -> floor(24/5)=4
+  dhoro bodlano clamp: Sparkline = rat_sparkline_new();
+  z = clamp.max(5);
+  z = clamp.push_value(10); z = clamp.push_value(5); z = clamp.push_value(3);
+  dhoro bodlano clamp_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano clamp_buf, 5, 1);
+  z = clamp.render(&bodlano clamp_buf, &area5x1);
+  z = snap(&clamp_buf, out);
+  t = t + 1; p = p + eq_text("sparkline value above max", out, "██▄xx");
+  // explicit max larger than data scales down; the same
+  // data with auto max fills
+  dhoro bodlano big: Sparkline = rat_sparkline_new();
+  z = big.max(16);
+  z = big.push_value(8); z = big.push_value(4);
+  dhoro bodlano big_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano big_buf, 4, 1);
+  z = big.render(&bodlano big_buf, &area4x1);
+  z = snap(&big_buf, out);
+  t = t + 1; p = p + eq_text("sparkline explicit larger max", out, "▄▂xx");
+  dhoro bodlano big2: Sparkline = rat_sparkline_new();
+  z = big2.push_value(8); z = big2.push_value(4);
+  dhoro bodlano big2_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano big2_buf, 4, 1);
+  z = big2.render(&bodlano big2_buf, &area4x1);
+  z = snap(&big2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline auto max same data", out, "█▄xx");
+  // negative explicit max clamps to an explicit 0
+  z = big2.max(0 - 5);
+  t = t + 1; p = p + eq_num("sparkline negative max clamps", big2.max_value(), 0);
+  // ---- direction ----
+  // upstream it_renders_right_to_left: first item at
+  // the right edge, untouched columns on the left
+  dhoro bodlano rtl: Sparkline = rat_sparkline_new();
+  dhoro bodlano rtl_i: songkhya = 0;
+  jotokkhon rtl_i <= 8 { z = rtl.push_value(rtl_i); rtl_i = rtl_i + 1; }
+  z = rtl.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  dhoro bodlano rtl_buf: Buffer = rat_buffer_empty(12, 1);
+  z = spark_fill(&bodlano rtl_buf, 12, 1);
+  z = rtl.render(&bodlano rtl_buf, &area12x1);
+  z = snap(&rtl_buf, out);
+  t = t + 1; p = p + eq_text("sparkline right to left", out, "xxx█▇▆▅▄▃▂▁ ");
+  t = t + 1; p = p + eq_num("sparkline direction unknown rejected", rtl.direction(99), 0);
+  t = t + 1; p = p + eq_num("sparkline direction unchanged", rtl.get_direction(), RAT_SPARKLINE_RIGHT_TO_LEFT);
+  // short data right-to-left hugs the right edge
+  dhoro bodlano rtl2: Sparkline = rat_sparkline_new();
+  z = rtl2.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  z = rtl2.push_value(8); z = rtl2.push_value(4);
+  dhoro bodlano rtl2_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano rtl2_buf, 6, 1);
+  z = rtl2.render(&bodlano rtl2_buf, &area6x1);
+  z = snap(&rtl2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline rtl short data", out, "xxxx▄█");
+  // absent column right-to-left is the rightmost
+  dhoro bodlano rtl3: Sparkline = rat_sparkline_new();
+  z = rtl3.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  z = rtl3.absent_value_symbol("*");
+  z = rtl3.push_absent(); z = rtl3.push_value(8);
+  dhoro bodlano rtl3_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano rtl3_buf, 5, 1);
+  z = rtl3.render(&bodlano rtl3_buf, &area5x1);
+  z = snap(&rtl3_buf, out);
+  t = t + 1; p = p + eq_text("sparkline rtl absent", out, "xxx█*");
+  // ---- data longer than width, both directions ----
+  // first 3 items kept either way; auto max is over the
+  // whole dataset (5), ticks floor(v * 8 / 5): 1, 3, 4
+  dhoro bodlano trunc: Sparkline = rat_sparkline_new();
+  z = trunc.push_value(1); z = trunc.push_value(2); z = trunc.push_value(3);
+  z = trunc.push_value(4); z = trunc.push_value(5);
+  dhoro bodlano trunc_buf: Buffer = rat_buffer_empty(3, 1);
+  dhoro bodlano area3x1: Rect = rat_rect_new(0, 0, 3, 1);
+  z = trunc.render(&bodlano trunc_buf, &area3x1);
+  z = snap(&trunc_buf, out);
+  t = t + 1; p = p + eq_text("sparkline truncation ltr", out, "▁▃▄");
+  z = trunc.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  dhoro bodlano trunc2_buf: Buffer = rat_buffer_empty(3, 1);
+  z = trunc.render(&bodlano trunc2_buf, &area3x1);
+  z = snap(&trunc2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline truncation rtl", out, "▄▃▁");
+  // ---- bar sets ----
+  // THREE_LEVELS ticks 0..8: space space half half
+  // half half half full full
+  dhoro bodlano three: Sparkline = rat_sparkline_new();
+  z = three.bar_set(RAT_BAR_SET_THREE_LEVELS);
+  dhoro bodlano three_i: songkhya = 0;
+  jotokkhon three_i <= 8 { z = three.push_value(three_i); three_i = three_i + 1; }
+  dhoro bodlano three_buf: Buffer = rat_buffer_empty(9, 1);
+  dhoro bodlano area9x1: Rect = rat_rect_new(0, 0, 9, 1);
+  z = three.render(&bodlano three_buf, &area9x1);
+  z = snap(&three_buf, out);
+  t = t + 1; p = p + eq_text("sparkline three levels", out, "  ▄▄▄▄▄██");
+  t = t + 1; p = p + eq_num("sparkline bar set unknown rejected", three.bar_set(99), 0);
+  t = t + 1; p = p + eq_num("sparkline bar set custom via kind rejected", three.bar_set(RAT_BAR_SET_CUSTOM), 0);
+  t = t + 1; p = p + eq_num("sparkline bar set unchanged", three.get_bar_set(), RAT_BAR_SET_THREE_LEVELS);
+  // custom set, glyphs in ascending tick order
+  dhoro bodlano custom: Sparkline = rat_sparkline_new();
+  z = custom.bar_set_custom("a", "b", "c", "d", "e", "f", "g", "h", "i");
+  dhoro bodlano custom_i: songkhya = 0;
+  jotokkhon custom_i <= 8 { z = custom.push_value(custom_i); custom_i = custom_i + 1; }
+  dhoro bodlano custom_buf: Buffer = rat_buffer_empty(9, 1);
+  z = custom.render(&bodlano custom_buf, &area9x1);
+  z = snap(&custom_buf, out);
+  t = t + 1; p = p + eq_text("sparkline custom bar set", out, "abcdefghi");
+  t = t + 1; p = p + eq_num("sparkline custom bar set kind", custom.get_bar_set(), RAT_BAR_SET_CUSTOM);
+  // ---- block ----
+  // bordered block with title; inner area 12x2 holds
+  // the double-height levels, untouched inner cells
+  // stay spaces (the block style area, no x fill)
+  dhoro bodlano blk_spark: Sparkline = rat_sparkline_new();
+  dhoro bodlano blk_i: songkhya = 0;
+  jotokkhon blk_i <= 8 { z = blk_spark.push_value(blk_i); blk_i = blk_i + 1; }
+  dhoro bodlano blk: Block = rat_block_new();
+  z = blk.borders(RAT_BORDER_ALL);
+  z = blk.title("Spark");
+  z = blk_spark.block(&blk);
+  dhoro bodlano blk_buf: Buffer = rat_buffer_empty(14, 4);
+  dhoro bodlano area14x4: Rect = rat_rect_new(0, 0, 14, 4);
+  z = blk_spark.render(&bodlano blk_buf, &area14x4);
+  z = snap(&blk_buf, out);
+  t = t + 1; p = p + eq_text("sparkline in block", out, "┌Spark───────┐\n│     ▂▄▆█   │\n│ ▂▄▆█████   │\n└────────────┘");
+  // block with an empty inner area: borders only
+  dhoro bodlano tiny_blk_spark: Sparkline = rat_sparkline_new();
+  z = tiny_blk_spark.push_value(8);
+  dhoro bodlano tiny_blk: Block = rat_block_new();
+  z = tiny_blk.borders(RAT_BORDER_ALL);
+  z = tiny_blk_spark.block(&tiny_blk);
+  dhoro bodlano tiny_blk_buf: Buffer = rat_buffer_empty(2, 2);
+  dhoro bodlano area2x2: Rect = rat_rect_new(0, 0, 2, 2);
+  dhoro tiny_blk_r: songkhya = tiny_blk_spark.render(&bodlano tiny_blk_buf, &area2x2);
+  t = t + 1; p = p + eq_num("sparkline empty inner returns one", tiny_blk_r, 1);
+  z = snap(&tiny_blk_buf, out);
+  t = t + 1; p = p + eq_text("sparkline empty inner block", out, "┌┐\n└┘");
+  // ---- tiny and offset areas ----
+  // upstream render_in_minimal_buffer: 1x1, first item
+  // 1 of max 10 is 0 ticks, a styled space
+  dhoro bodlano tiny: Sparkline = rat_sparkline_new();
+  z = tiny.max(10);
+  z = tiny.push_value(1); z = tiny.push_value(2); z = tiny.push_value(3);
+  dhoro bodlano tiny_buf: Buffer = rat_buffer_empty(1, 1);
+  z = spark_fill(&bodlano tiny_buf, 1, 1);
+  dhoro bodlano area1x1: Rect = rat_rect_new(0, 0, 1, 1);
+  z = tiny.render(&bodlano tiny_buf, &area1x1);
+  z = snap(&tiny_buf, out);
+  t = t + 1; p = p + eq_text("sparkline tiny area", out, " ");
+  // area outside the buffer and zero-size area draw
+  // nothing and return 0
+  dhoro bodlano out_buf: Buffer = rat_buffer_empty(5, 2);
+  z = spark_fill(&bodlano out_buf, 5, 2);
+  dhoro bodlano area_out: Rect = rat_rect_new(20, 20, 5, 5);
+  t = t + 1; p = p + eq_num("sparkline outside buffer", tiny.render(&bodlano out_buf, &area_out), 0);
+  dhoro bodlano area_zero: Rect = rat_rect_new(0, 0, 0, 0);
+  t = t + 1; p = p + eq_num("sparkline zero area", tiny.render(&bodlano out_buf, &area_zero), 0);
+  z = snap(&out_buf, out);
+  t = t + 1; p = p + eq_text("sparkline outside untouched", out, "xxxxx\nxxxxx");
+  // offset area inside a larger buffer
+  dhoro bodlano off: Sparkline = rat_sparkline_new();
+  z = off.push_value(8); z = off.push_value(4);
+  dhoro bodlano off_buf: Buffer = rat_buffer_empty(10, 3);
+  z = spark_fill(&bodlano off_buf, 10, 3);
+  dhoro bodlano area_off: Rect = rat_rect_new(2, 1, 4, 1);
+  z = off.render(&bodlano off_buf, &area_off);
+  z = snap(&off_buf, out);
+  t = t + 1; p = p + eq_text("sparkline offset area", out, "xxxxxxxxxx\nxx█▄xxxxxx\nxxxxxxxxxx");
+  // area larger than the buffer clips to the buffer
+  dhoro bodlano clip_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano clip_buf, 4, 1);
+  dhoro bodlano area_big: Rect = rat_rect_new(0, 0, 40, 10);
+  z = lv.render(&bodlano clip_buf, &area_big);
+  z = snap(&clip_buf, out);
+  t = t + 1; p = p + eq_text("sparkline clips to buffer", out, " ▁▂▃");
+  // ---- widget style cells ----
+  // style applies to drawn columns only, including a
+  // zero bar; columns past the data keep no style
+  dhoro bodlano styled: Sparkline = rat_sparkline_new();
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.bg(rat_color_named(RAT_COLOR_BLUE));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  z = styled.style(&red_bold);
+  z = styled.push_value(8); z = styled.push_value(0);
+  dhoro bodlano styled_buf: Buffer = rat_buffer_empty(4, 1);
+  z = styled.render(&bodlano styled_buf, &area4x1);
+  t = t + 1; p = p + eq_num("sparkline style fg", styled_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("sparkline style bg", styled_buf.cell_bg(0, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("sparkline style modifier", styled_buf.cell_modifier(0, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("sparkline zero bar styled", styled_buf.cell_fg(1, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("sparkline past data unstyled", styled_buf.cell_fg(3, 0), 0 - 1);
+  // ---- per-bar styles ----
+  // widget blue; bar 0 red wins, bar 1 plain blue,
+  // absent bar green over blue
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano bars: Sparkline = rat_sparkline_new();
+  z = bars.style(&blue);
+  z = bars.absent_value_symbol("*");
+  z = bars.push_value_styled(8, &red);
+  z = bars.push_value(4);
+  z = bars.push_absent_styled(&green);
+  dhoro bodlano bars_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano bars_buf, 4, 1);
+  z = bars.render(&bodlano bars_buf, &area4x1);
+  z = snap(&bars_buf, out);
+  t = t + 1; p = p + eq_text("sparkline per-bar snapshot", out, "█▄*x");
+  t = t + 1; p = p + eq_num("sparkline per-bar fg", bars_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("sparkline plain bar fg", bars_buf.cell_fg(1, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("sparkline absent bar fg", bars_buf.cell_fg(2, 0), RAT_COLOR_GREEN);
+  // ---- single-width markers ----
+  // HalfBlock sub_rows 2 (upstream it_renders_half_block)
+  dhoro bodlano half: Sparkline = rat_sparkline_new();
+  z = half.marker(RAT_MARKER_HALF_BLOCK);
+  z = half.max(2);
+  z = half.push_value(0); z = half.push_value(1); z = half.push_value(2);
+  dhoro bodlano half_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano half_buf, 4, 1);
+  z = half.render(&bodlano half_buf, &area4x1);
+  z = snap(&half_buf, out);
+  t = t + 1; p = p + eq_text("sparkline half block marker", out, " ▄█x");
+  // half block over two rows: ticks = value, rows show
+  // ticks and ticks - 2 clamped to 0..2
+  dhoro bodlano half2: Sparkline = rat_sparkline_new();
+  z = half2.marker(RAT_MARKER_HALF_BLOCK);
+  z = half2.max(4);
+  dhoro bodlano half_i: songkhya = 0;
+  jotokkhon half_i <= 4 { z = half2.push_value(half_i); half_i = half_i + 1; }
+  dhoro bodlano half2_buf: Buffer = rat_buffer_empty(5, 2);
+  z = half2.render(&bodlano half2_buf, &area5x2);
+  z = snap(&half2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline half block two rows", out, "   ▄█\n ▄███");
+  // Block, Dot and Custom markers, sub_rows 1: any
+  // nonzero tick count is the glyph (upstream tests)
+  dhoro bodlano marks: Sparkline = rat_sparkline_new();
+  z = marks.max(1);
+  z = marks.push_value(0); z = marks.push_value(1);
+  z = marks.push_value(0); z = marks.push_value(1);
+  z = marks.marker(RAT_MARKER_BLOCK);
+  dhoro bodlano marks_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano marks_buf, 5, 1);
+  z = marks.render(&bodlano marks_buf, &area5x1);
+  z = snap(&marks_buf, out);
+  t = t + 1; p = p + eq_text("sparkline block marker", out, " █ █x");
+  z = marks.marker(RAT_MARKER_DOT);
+  dhoro bodlano marks2_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano marks2_buf, 5, 1);
+  z = marks.render(&bodlano marks2_buf, &area5x1);
+  z = snap(&marks2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline dot marker", out, " • •x");
+  z = marks.marker_custom(42);
+  t = t + 1; p = p + eq_num("sparkline custom marker kind", marks.get_marker(), RAT_MARKER_CUSTOM);
+  dhoro bodlano marks3_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano marks3_buf, 5, 1);
+  z = marks.render(&bodlano marks3_buf, &area5x1);
+  z = snap(&marks3_buf, out);
+  t = t + 1; p = p + eq_text("sparkline custom marker", out, " * *x");
+  t = t + 1; p = p + eq_num("sparkline marker unknown rejected", marks.marker(99), 0);
+  t = t + 1; p = p + eq_num("sparkline custom cp invalid rejected", marks.marker_custom(0 - 1), 0);
+  t = t + 1; p = p + eq_num("sparkline custom cp surrogate rejected", marks.marker_custom(55296), 0);
+  // the bar set is ignored by non-Bar markers
+  z = marks.marker(RAT_MARKER_DOT);
+  z = marks.bar_set(RAT_BAR_SET_THREE_LEVELS);
+  dhoro bodlano marks4_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano marks4_buf, 5, 1);
+  z = marks.render(&bodlano marks4_buf, &area5x1);
+  z = snap(&marks4_buf, out);
+  t = t + 1; p = p + eq_text("sparkline bar set ignored by dot", out, " • •x");
+  // ---- double-width markers ----
+  // Braille (upstream it_renders_braille): pairs
+  // (0,1) (2,3) (4,3) (2,1) (0,none); the last drawn
+  // column is the blank braille glyph U+2800, not a
+  // space, because item 0 is present with 0 ticks
+  dhoro bodlano braille: Sparkline = rat_sparkline_new();
+  z = braille.marker(RAT_MARKER_BRAILLE);
+  z = braille.max(4);
+  z = braille.push_value(0); z = braille.push_value(1);
+  z = braille.push_value(2); z = braille.push_value(3);
+  z = braille.push_value(4); z = braille.push_value(3);
+  z = braille.push_value(2); z = braille.push_value(1);
+  z = braille.push_value(0);
+  dhoro bodlano braille_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano braille_buf, 6, 1);
+  dhoro bodlano area6x1b: Rect = rat_rect_new(0, 0, 6, 1);
+  z = braille.render(&bodlano braille_buf, &area6x1b);
+  z = snap(&braille_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille", out, "⢀⣴⣷⣄⠀x");
+  // braille right-to-left (upstream test): the right
+  // sub-column takes the earlier index
+  dhoro bodlano braille_rtl: Sparkline = rat_sparkline_new();
+  z = braille_rtl.marker(RAT_MARKER_BRAILLE);
+  z = braille_rtl.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  z = braille_rtl.max(4);
+  dhoro bodlano br_i: songkhya = 0;
+  jotokkhon br_i <= 4 { z = braille_rtl.push_value(br_i); br_i = br_i + 1; }
+  dhoro bodlano braille_rtl_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano braille_rtl_buf, 4, 1);
+  z = braille_rtl.render(&bodlano braille_rtl_buf, &area4x1);
+  z = snap(&braille_rtl_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille rtl", out, "x⢸⣦⡀");
+  // braille absent pair fills the column; a mixed pair
+  // renders the present half only (upstream tests)
+  dhoro bodlano braille_ab: Sparkline = rat_sparkline_new();
+  z = braille_ab.marker(RAT_MARKER_BRAILLE);
+  z = braille_ab.absent_value_symbol("█");
+  z = braille_ab.max(4);
+  z = braille_ab.push_absent(); z = braille_ab.push_absent();
+  z = braille_ab.push_value(1); z = braille_ab.push_value(4);
+  dhoro bodlano braille_ab_buf: Buffer = rat_buffer_empty(3, 1);
+  z = spark_fill(&bodlano braille_ab_buf, 3, 1);
+  z = braille_ab.render(&bodlano braille_ab_buf, &area3x1);
+  z = snap(&braille_ab_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille absent pair", out, "█⣸x");
+  dhoro bodlano braille_mix: Sparkline = rat_sparkline_new();
+  z = braille_mix.marker(RAT_MARKER_BRAILLE);
+  z = braille_mix.absent_value_symbol("*");
+  z = braille_mix.max(4);
+  z = braille_mix.push_absent(); z = braille_mix.push_value(4);
+  dhoro bodlano braille_mix_buf: Buffer = rat_buffer_empty(2, 1);
+  z = spark_fill(&bodlano braille_mix_buf, 2, 1);
+  dhoro bodlano area2x1: Rect = rat_rect_new(0, 0, 2, 1);
+  z = braille_mix.render(&bodlano braille_mix_buf, &area2x1);
+  z = snap(&braille_mix_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille absent left", out, "⢸x");
+  dhoro bodlano braille_mix2: Sparkline = rat_sparkline_new();
+  z = braille_mix2.marker(RAT_MARKER_BRAILLE);
+  z = braille_mix2.absent_value_symbol("*");
+  z = braille_mix2.max(4);
+  z = braille_mix2.push_value(4); z = braille_mix2.push_absent();
+  dhoro bodlano braille_mix2_buf: Buffer = rat_buffer_empty(2, 1);
+  z = spark_fill(&bodlano braille_mix2_buf, 2, 1);
+  z = braille_mix2.render(&bodlano braille_mix2_buf, &area2x1);
+  z = snap(&braille_mix2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille absent right", out, "⡇x");
+  // lone absent item right-to-left lands on the right
+  dhoro bodlano braille_lone: Sparkline = rat_sparkline_new();
+  z = braille_lone.marker(RAT_MARKER_BRAILLE);
+  z = braille_lone.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  z = braille_lone.absent_value_symbol("*");
+  z = braille_lone.push_absent();
+  dhoro bodlano braille_lone_buf: Buffer = rat_buffer_empty(2, 1);
+  z = spark_fill(&bodlano braille_lone_buf, 2, 1);
+  z = braille_lone.render(&bodlano braille_lone_buf, &area2x1);
+  z = snap(&braille_lone_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille lone absent rtl", out, "x*");
+  // double-width truncation: first 2 * width items,
+  // both directions (rtl pairs (4,0) and (4,0) read as
+  // left/right sub-columns 0/4 and 0/4)
+  dhoro bodlano braille_trunc: Sparkline = rat_sparkline_new();
+  z = braille_trunc.marker(RAT_MARKER_BRAILLE);
+  z = braille_trunc.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  z = braille_trunc.max(4);
+  z = braille_trunc.push_value(0); z = braille_trunc.push_value(4);
+  z = braille_trunc.push_value(0); z = braille_trunc.push_value(4);
+  z = braille_trunc.push_value(4);
+  dhoro bodlano braille_trunc_buf: Buffer = rat_buffer_empty(2, 1);
+  z = braille_trunc.render(&bodlano braille_trunc_buf, &area2x1);
+  z = snap(&braille_trunc_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille truncation rtl", out, "⡇⡇");
+  // braille cell style: the right-hand item wins; an
+  // unstyled right item falls back to the widget style,
+  // not the left item's style (upstream tests)
+  dhoro bodlano braille_style: Sparkline = rat_sparkline_new();
+  z = braille_style.marker(RAT_MARKER_BRAILLE);
+  z = braille_style.max(4);
+  z = braille_style.push_value_styled(1, &red);
+  z = braille_style.push_value_styled(4, &blue);
+  dhoro bodlano braille_style_buf: Buffer = rat_buffer_empty(2, 1);
+  z = braille_style.render(&bodlano braille_style_buf, &area2x1);
+  t = t + 1; p = p + eq_num("sparkline braille right style wins", braille_style_buf.cell_fg(0, 0), RAT_COLOR_BLUE);
+  dhoro bodlano braille_style2: Sparkline = rat_sparkline_new();
+  z = braille_style2.marker(RAT_MARKER_BRAILLE);
+  z = braille_style2.style(&blue);
+  z = braille_style2.max(4);
+  z = braille_style2.push_value_styled(4, &red);
+  z = braille_style2.push_value(4);
+  dhoro bodlano braille_style2_buf: Buffer = rat_buffer_empty(2, 1);
+  z = braille_style2.render(&bodlano braille_style2_buf, &area2x1);
+  z = snap(&braille_style2_buf, out);
+  t = t + 1; p = p + eq_text("sparkline braille full cell", out, "⣿ ");
+  t = t + 1; p = p + eq_num("sparkline braille unstyled right base style", braille_style2_buf.cell_fg(0, 0), RAT_COLOR_BLUE);
+  // quadrant, sextant, octant (upstream tests)
+  dhoro bodlano quad: Sparkline = rat_sparkline_new();
+  z = quad.marker(RAT_MARKER_QUADRANT);
+  z = quad.max(2);
+  z = quad.push_value(0); z = quad.push_value(1); z = quad.push_value(2);
+  z = quad.push_value(2); z = quad.push_value(1); z = quad.push_value(0);
+  dhoro bodlano quad_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano quad_buf, 4, 1);
+  z = quad.render(&bodlano quad_buf, &area4x1);
+  z = snap(&quad_buf, out);
+  t = t + 1; p = p + eq_text("sparkline quadrant", out, "▗█▖x");
+  dhoro bodlano sext: Sparkline = rat_sparkline_new();
+  z = sext.marker(RAT_MARKER_SEXTANT);
+  z = sext.max(3);
+  z = sext.push_value(0); z = sext.push_value(1); z = sext.push_value(2);
+  z = sext.push_value(3); z = sext.push_value(3); z = sext.push_value(2);
+  z = sext.push_value(1); z = sext.push_value(0);
+  dhoro bodlano sext_buf: Buffer = rat_buffer_empty(5, 1);
+  z = spark_fill(&bodlano sext_buf, 5, 1);
+  z = sext.render(&bodlano sext_buf, &area5x1);
+  z = snap(&sext_buf, out);
+  t = t + 1; p = p + eq_text("sparkline sextant", out, "🬞🬻🬺🬏x");
+  dhoro bodlano oct: Sparkline = rat_sparkline_new();
+  z = oct.marker(RAT_MARKER_OCTANT);
+  z = oct.max(4);
+  z = oct.push_value(0); z = oct.push_value(1); z = oct.push_value(2);
+  z = oct.push_value(3); z = oct.push_value(4); z = oct.push_value(3);
+  z = oct.push_value(2); z = oct.push_value(1); z = oct.push_value(0);
+  dhoro bodlano oct_buf: Buffer = rat_buffer_empty(6, 1);
+  z = spark_fill(&bodlano oct_buf, 6, 1);
+  z = oct.render(&bodlano oct_buf, &area6x1);
+  z = snap(&oct_buf, out);
+  t = t + 1; p = p + eq_text("sparkline octant", out, "𜺠𜷡𜷤𜶻 x");
+  // ---- clear_data and reuse ----
+  dhoro bodlano reuse: Sparkline = rat_sparkline_new();
+  z = reuse.push_value(8); z = reuse.push_absent();
+  t = t + 1; p = p + eq_num("sparkline clear data returns zero", reuse.clear_data(), 0);
+  t = t + 1; p = p + eq_num("sparkline clear data count", reuse.data_count(), 0);
+  z = reuse.push_value(4);
+  dhoro bodlano reuse_buf: Buffer = rat_buffer_empty(4, 1);
+  z = spark_fill(&bodlano reuse_buf, 4, 1);
+  z = reuse.render(&bodlano reuse_buf, &area4x1);
+  z = snap(&reuse_buf, out);
+  t = t + 1; p = p + eq_text("sparkline reuse after clear", out, "█xxx");
+  // ---- large values at the cap ----
+  // 1e15 and 5e14 with auto max 1e15: ticks 8 and 4;
+  // a push past the cap clamps to it
+  dhoro bodlano large: Sparkline = rat_sparkline_new();
+  z = large.push_value(1000000000000000);
+  z = large.push_value(500000000000000);
+  z = large.push_value(2000000000000000);
+  t = t + 1; p = p + eq_num("sparkline value cap clamps", large.value_at(2), 1000000000000000);
+  dhoro bodlano large_buf: Buffer = rat_buffer_empty(2, 1);
+  z = large.render(&bodlano large_buf, &area2x1);
+  z = snap(&large_buf, out);
+  t = t + 1; p = p + eq_text("sparkline large values", out, "█▄");
+  // ---- aliases and constants ----
+  dhoro bodlano al: Sparkline = rat_sparkline_notun();
+  z = al.push_value(8);
+  dhoro bodlano al_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro al1: songkhya = rat_sparkline_anko(&al, &bodlano al_buf, &area2x1);
+  dhoro bodlano bn: Sparkline = রাট_স্পার্কলাইন_নতুন();
+  z = bn.push_value(8);
+  dhoro al2: songkhya = রাট_স্পার্কলাইন_লেখা_করো(&bn, &bodlano al_buf, &area2x1);
+  t = t + 1; p = p + eq_num("sparkline aliases", al1 + al2, 2);
+  t = t + 1; p = p + eq_num("sparkline constants", RAT_SPARKLINE_LEFT_TO_RIGHT + RAT_SPARKLINE_RIGHT_TO_LEFT + RAT_BAR_SET_NINE_LEVELS + RAT_BAR_SET_THREE_LEVELS + RAT_BAR_SET_CUSTOM + RAT_MARKER_DOT + RAT_MARKER_BLOCK + RAT_MARKER_BAR + RAT_MARKER_BRAILLE + RAT_MARKER_HALF_BLOCK + RAT_MARKER_QUADRANT + RAT_MARKER_SEXTANT + RAT_MARKER_OCTANT + RAT_MARKER_CUSTOM, 40);
+  ferot p * 1000 + t;
+}
+
+// BarChart cases for tests/cases/main.prr. Register in
+// mul() with:
+//   r = barchart_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Expected snapshots are hand-derived from the upstream
+// tick math (ticks = min(value * bars_len * 8 / max,
+// bars_len * 8), max floored at 1; vertical bottom cell
+// from the remaining ticks, value text on the bottom bar
+// row, bar labels under it, group labels last; the
+// derivation is in each comment). Several are upstream's
+// own render-test expectations, re-derived the same way.
+// bc_ helpers build the common shapes; a "" label means
+// no label.
+kaj bc_bar(v: songkhya, label: &lekha) -> Bar {
+  dhoro bodlano b: Bar = rat_bar_new(v);
+  jodi label.doirgho() > 0 {
+    dhoro z: songkhya = b.label(label);
+  }
+  ferot b;
+}
+kaj bc_grp1(v: songkhya, label: &lekha) -> BarGroup {
+  dhoro bodlano g: BarGroup = rat_bar_group_new();
+  dhoro bodlano b: Bar = bc_bar(v, label);
+  dhoro z: songkhya = g.push_bar(&b);
+  ferot g;
+}
+kaj bc_grp2(v1: songkhya, l1: &lekha, v2: songkhya,
+    l2: &lekha) -> BarGroup {
+  dhoro bodlano g: BarGroup = rat_bar_group_new();
+  dhoro bodlano b1: Bar = bc_bar(v1, l1);
+  dhoro bodlano b2: Bar = bc_bar(v2, l2);
+  dhoro z1: songkhya = g.push_bar(&b1);
+  dhoro z2: songkhya = g.push_bar(&b2);
+  ferot g;
+}
+kaj bc_chart(g: &BarGroup) -> BarChart {
+  dhoro bodlano c: BarChart = rat_bar_chart_new();
+  dhoro z: songkhya = c.push_group(g);
+  ferot c;
+}
+kaj bc_snap(chart: &BarChart, w: songkhya, h: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(w, h);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, w, h);
+  dhoro r: songkhya = rat_bar_chart_render(chart, &bodlano buf, &area);
+  ferot snap(&buf, out);
+}
+
+kaj barchart_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // ---- construction defaults and counts ----
+  dhoro bodlano dbar: Bar = rat_bar_new(42);
+  t = t + 1; p = p + eq_num("barchart bar value", dbar.get_value(), 42);
+  z = dbar.value(7);
+  t = t + 1; p = p + eq_num("barchart bar value setter", dbar.get_value(), 7);
+  z = dbar.value(0 - 5);
+  t = t + 1; p = p + eq_num("barchart bar value clamp", dbar.get_value(), 0);
+  dhoro bodlano dgrp: BarGroup = rat_bar_group_new();
+  t = t + 1; p = p + eq_num("barchart group empty", dgrp.bar_count(), 0);
+  dhoro bodlano dchart: BarChart = rat_bar_chart_new();
+  t = t + 1; p = p + eq_num("barchart chart empty", dchart.group_count(), 0);
+  // upstream data()/constructors drop empty groups
+  t = t + 1; p = p + eq_num("barchart push empty group dropped", dchart.push_group(&dgrp), 0);
+  dhoro bodlano g1: BarGroup = bc_grp2(1, "foo", 2, "bar");
+  t = t + 1; p = p + eq_num("barchart group bar count", g1.bar_count(), 2);
+  t = t + 1; p = p + eq_num("barchart push group count", dchart.push_group(&g1), 1);
+  // ---- upstream data case: 10x3, labels take 1 row,
+  // bars_h 2, max 2: foo ticks 8 (bottom full, value
+  // "1" is bar-wide with a full cell under it, printed
+  // over it), bar ticks 16 (both rows full, "2" over
+  // the bottom) ----
+  z = bc_snap(&dchart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart data", out, "  █       \n1 2       \nf b       ");
+  // ---- nine levels on one row: height 1 leaves no
+  // label row, bars_h 1, max 8, ticks = value; the
+  // value text is bar-wide and prints only at ticks 8
+  dhoro bodlano nine_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano nb0: Bar = bc_bar(0, "a");
+  dhoro bodlano nb1: Bar = bc_bar(1, "b");
+  dhoro bodlano nb2: Bar = bc_bar(2, "c");
+  dhoro bodlano nb3: Bar = bc_bar(3, "d");
+  dhoro bodlano nb4: Bar = bc_bar(4, "e");
+  dhoro bodlano nb5: Bar = bc_bar(5, "f");
+  dhoro bodlano nb6: Bar = bc_bar(6, "g");
+  dhoro bodlano nb7: Bar = bc_bar(7, "h");
+  dhoro bodlano nb8: Bar = bc_bar(8, "i");
+  z = nine_grp.push_bar(&nb0);
+  z = nine_grp.push_bar(&nb1);
+  z = nine_grp.push_bar(&nb2);
+  z = nine_grp.push_bar(&nb3);
+  z = nine_grp.push_bar(&nb4);
+  z = nine_grp.push_bar(&nb5);
+  z = nine_grp.push_bar(&nb6);
+  z = nine_grp.push_bar(&nb7);
+  z = nine_grp.push_bar(&nb8);
+  dhoro bodlano nine_chart: BarChart = bc_chart(&nine_grp);
+  z = bc_snap(&nine_chart, 17, 1, out);
+  t = t + 1; p = p + eq_text("barchart nine levels", out, "  ▁ ▂ ▃ ▄ ▅ ▆ ▇ 8");
+  // ---- partial eighths over two rows, explicit max 8:
+  // bars_h 2, ticks 2 / 6 / 16; the first two values
+  // are bar-wide with under a full cell, not printed;
+  // 8 prints over its full bottom cell ----
+  dhoro bodlano part_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano pb1: Bar = bc_bar(1, "");
+  dhoro bodlano pb2: Bar = bc_bar(3, "");
+  dhoro bodlano pb3: Bar = bc_bar(8, "");
+  z = part_grp.push_bar(&pb1);
+  z = part_grp.push_bar(&pb2);
+  z = part_grp.push_bar(&pb3);
+  dhoro bodlano part_chart: BarChart = bc_chart(&part_grp);
+  z = part_chart.max(8);
+  z = bc_snap(&part_chart, 5, 2, out);
+  t = t + 1; p = p + eq_text("barchart partial eighths", out, "    █\n▂ ▆ 8");
+  // ---- zero value: ticks 0, no value text ever on a
+  // vertical bar, label still shows ----
+  dhoro bodlano zero_grp: BarGroup = bc_grp2(0, "foo", 2, "bar");
+  dhoro bodlano zero_chart: BarChart = bc_chart(&zero_grp);
+  z = bc_snap(&zero_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart zero value", out, "  █       \n  2       \nf b       ");
+  // zero value with a text_value: still not printed
+  // vertically (upstream render_value value != 0 gate)
+  dhoro bodlano ztv_bar: Bar = rat_bar_with_label("a", 0);
+  z = ztv_bar.text_value("X");
+  dhoro bodlano ztv_grp: BarGroup = rat_bar_group_new();
+  z = ztv_grp.push_bar(&ztv_bar);
+  dhoro bodlano ztv_b2: Bar = bc_bar(2, "b");
+  z = ztv_grp.push_bar(&ztv_b2);
+  dhoro bodlano ztv_chart: BarChart = bc_chart(&ztv_grp);
+  z = bc_snap(&ztv_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart zero text value hidden", out, "  █\n  2\na b");
+  // ---- auto max is the data maximum (100): the small
+  // bars get ticks 0 and their bar-wide values stay
+  // hidden; baz is full and "100" is wider than the bar
+  dhoro bodlano auto_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano ab1: Bar = bc_bar(1, "foo");
+  dhoro bodlano ab2: Bar = bc_bar(2, "bar");
+  dhoro bodlano ab3: Bar = bc_bar(100, "baz");
+  z = auto_grp.push_bar(&ab1);
+  z = auto_grp.push_bar(&ab2);
+  z = auto_grp.push_bar(&ab3);
+  dhoro bodlano auto_chart: BarChart = bc_chart(&auto_grp);
+  z = bc_snap(&auto_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart auto max", out, "    █     \n    █     \nf b b     ");
+  // explicit max 2: bar and baz cap at full (value over
+  // max caps, ticks min), foo is one full cell
+  z = auto_chart.max(2);
+  z = bc_snap(&auto_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart explicit max caps", out, "  █ █     \n1 2 █     \nf b b     ");
+  // max(0) floors to 1: a value-5 bar is full, its
+  // bar-wide value prints over the full cell
+  dhoro bodlano m0_grp: BarGroup = bc_grp1(5, "a");
+  dhoro bodlano m0_chart: BarChart = bc_chart(&m0_grp);
+  z = m0_chart.max(0);
+  z = bc_snap(&m0_chart, 1, 2, out);
+  t = t + 1; p = p + eq_text("barchart max zero floors", out, "5\na");
+  // ---- bar_width 3 (upstream): values and labels
+  // center in the 3-wide bar, foo is one full row ----
+  dhoro bodlano bw_chart: BarChart = bc_chart(&g1);
+  z = bw_chart.bar_width(3);
+  z = bc_snap(&bw_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart bar width", out, "    ███   \n█1█ █2█   \nfoo bar   ");
+  // bar_gap 2 and bar_gap 0 move the second column
+  dhoro bodlano bg2_chart: BarChart = bc_chart(&g1);
+  z = bg2_chart.bar_gap(2);
+  z = bc_snap(&bg2_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart bar gap", out, "   █      \n1  2      \nf  b      ");
+  dhoro bodlano bg0_chart: BarChart = bc_chart(&g1);
+  z = bg0_chart.bar_gap(0);
+  z = bc_snap(&bg0_chart, 4, 3, out);
+  t = t + 1; p = p + eq_text("barchart bar gap zero", out, " █  \n12  \nfb  ");
+  // ---- groups with group_gap 2: group width 3, the
+  // walk advances width + bar_gap + group_gap = 6;
+  // height 4 fits bar labels and group labels (bars_h
+  // 2, max 2, ticks 8 / 16) ----
+  dhoro bodlano gg_g1: BarGroup = bc_grp2(1, "a", 2, "b");
+  z = gg_g1.label("G1");
+  dhoro bodlano gg_g2: BarGroup = bc_grp2(2, "c", 1, "d");
+  z = gg_g2.label("G2");
+  dhoro bodlano gg_chart: BarChart = rat_bar_chart_new();
+  z = gg_chart.push_group(&gg_g1);
+  z = gg_chart.push_group(&gg_g2);
+  z = gg_chart.group_gap(2);
+  z = bc_snap(&gg_chart, 9, 4, out);
+  t = t + 1; p = p + eq_text("barchart groups gap labels", out, "  █   █  \n1 2   2 1\na b   c d\nG1    G2 ");
+  // group label alignment: centered and right inside
+  // the group width (3), truncated label case below
+  dhoro bodlano gc_grp: BarGroup = bc_grp2(1, "a", 2, "b");
+  z = gc_grp.label("G");
+  z = gc_grp.label_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano gc_chart: BarChart = bc_chart(&gc_grp);
+  z = bc_snap(&gc_chart, 3, 4, out);
+  t = t + 1; p = p + eq_text("barchart group label center", out, "  █\n1 2\na b\n G ");
+  // upstream right-aligned group label: bars have no
+  // labels, so height 3 is bars_h 2 + group row; max 5,
+  // ticks 6 (half-ish glyph) and 16
+  dhoro bodlano gr_grp: BarGroup = bc_grp2(2, "", 5, "");
+  z = gr_grp.label("G");
+  z = gr_grp.label_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano gr_chart: BarChart = bc_chart(&gr_grp);
+  z = bc_snap(&gr_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart group label right", out, "  █\n▆ 5\n  G");
+  // group label wider than its group truncates to the
+  // group width and does not overwrite the next group
+  // (upstream case): bars_h 3, both bars full, values
+  // print on the bottom bar row
+  dhoro bodlano gt_g1: BarGroup = bc_grp1(1, "");
+  z = gt_g1.label("long label");
+  dhoro bodlano gt_g2: BarGroup = bc_grp1(1, "");
+  z = gt_g2.label("B");
+  dhoro bodlano gt_chart: BarChart = rat_bar_chart_new();
+  z = gt_chart.push_group(&gt_g1);
+  z = gt_chart.push_group(&gt_g2);
+  z = bc_snap(&gt_chart, 12, 4, out);
+  t = t + 1; p = p + eq_text("barchart group label truncated", out, "█ █         \n█ █         \n1 1         \nl B         ");
+  // empty labelled group is dropped whole (upstream):
+  // only the G group renders, bars_h 2 + group row
+  dhoro bodlano eg_empty: BarGroup = rat_bar_group_new();
+  z = eg_empty.label("invisible");
+  dhoro bodlano eg_grp: BarGroup = bc_grp2(1, "", 2, "");
+  z = eg_grp.label("G");
+  dhoro bodlano eg_chart: BarChart = rat_bar_chart_new();
+  z = eg_chart.push_group(&eg_empty);
+  z = eg_chart.push_group(&eg_grp);
+  z = bc_snap(&eg_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart empty group invisible", out, "  █\n1 2\nG  ");
+  // height 2 with both label kinds: bar labels win,
+  // the group label is hidden, bars_h 1, ticks 4 / 8
+  dhoro bodlano h2_grp: BarGroup = bc_grp2(1, "a", 2, "b");
+  z = h2_grp.label("G");
+  dhoro bodlano h2_chart: BarChart = bc_chart(&h2_grp);
+  z = bc_snap(&h2_chart, 3, 2, out);
+  t = t + 1; p = p + eq_text("barchart height two bar labels win", out, "▄ 2\na b");
+  // height 2 with only a group label: bars_h 1 plus
+  // the group row
+  dhoro bodlano h2g_grp: BarGroup = bc_grp2(1, "", 2, "");
+  z = h2g_grp.label("G");
+  dhoro bodlano h2g_chart: BarChart = bc_chart(&h2g_grp);
+  z = bc_snap(&h2g_chart, 3, 2, out);
+  t = t + 1; p = p + eq_text("barchart height two group label", out, "▄ 2\nG  ");
+  // ---- THREE_LEVELS (upstream case): ticks 0 / 5 / 16
+  // collapse to space / half / full; the middle value
+  // is bar-wide with ticks under 8, not printed ----
+  dhoro bodlano tl_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano tb1: Bar = bc_bar(0, "foo");
+  dhoro bodlano tb2: Bar = bc_bar(1, "bar");
+  dhoro bodlano tb3: Bar = bc_bar(3, "baz");
+  z = tl_grp.push_bar(&tb1);
+  z = tl_grp.push_bar(&tb2);
+  z = tl_grp.push_bar(&tb3);
+  dhoro bodlano tl_chart: BarChart = bc_chart(&tl_grp);
+  t = t + 1; p = p + eq_num("barchart bar set three ok", tl_chart.bar_set(RAT_BAR_SET_THREE_LEVELS), 1);
+  z = bc_snap(&tl_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart three levels", out, "    █     \n  ▄ 3     \nf b b     ");
+  // level 1 is space in THREE_LEVELS, one-eighth in
+  // NINE_LEVELS; unknown set kind returns 0 unchanged
+  dhoro bodlano lv_grp: BarGroup = bc_grp2(1, "", 8, "");
+  dhoro bodlano lv_chart: BarChart = bc_chart(&lv_grp);
+  z = lv_chart.max(8);
+  z = lv_chart.bar_set(RAT_BAR_SET_THREE_LEVELS);
+  z = bc_snap(&lv_chart, 3, 1, out);
+  t = t + 1; p = p + eq_text("barchart three levels eighth blank", out, "  8");
+  t = t + 1; p = p + eq_num("barchart bar set unknown", lv_chart.bar_set(99), 0);
+  z = bc_snap(&lv_chart, 3, 1, out);
+  t = t + 1; p = p + eq_text("barchart bar set unknown keeps", out, "  8");
+  z = lv_chart.bar_set(RAT_BAR_SET_NINE_LEVELS);
+  z = bc_snap(&lv_chart, 3, 1, out);
+  t = t + 1; p = p + eq_text("barchart nine levels eighth", out, "▁ 8");
+  // ---- text_value override, narrower than the bar:
+  // centered with offset (3 - 2) / 2 = 0 over the full
+  // bottom row; the label fills the bar width ----
+  dhoro bodlano tv_bar: Bar = rat_bar_with_label("lab", 5);
+  z = tv_bar.text_value("hi");
+  dhoro bodlano tv_grp: BarGroup = rat_bar_group_new();
+  z = tv_grp.push_bar(&tv_bar);
+  dhoro bodlano tv_chart: BarChart = bc_chart(&tv_grp);
+  z = tv_chart.bar_width(3);
+  z = bc_snap(&tv_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart text value", out, "███\nhi█\nlab");
+  // text_value wider than the bar is not printed at
+  // all vertically; the full bar shows through
+  dhoro bodlano tw_bar: Bar = rat_bar_new(5);
+  z = tw_bar.text_value("hello");
+  dhoro bodlano tw_grp: BarGroup = rat_bar_group_new();
+  z = tw_grp.push_bar(&tw_bar);
+  dhoro bodlano tw_chart: BarChart = bc_chart(&tw_grp);
+  z = tw_chart.bar_width(3);
+  z = bc_snap(&tw_chart, 3, 2, out);
+  t = t + 1; p = p + eq_text("barchart text value too wide", out, "███\n███");
+  // value narrower than the bar prints even at ticks 0
+  // (max 1000 swamps value 1); the 1000 text is wider
+  // than its 3-wide bar and stays hidden
+  dhoro bodlano vw_grp: BarGroup = bc_grp2(1, "", 1000, "");
+  dhoro bodlano vw_chart: BarChart = bc_chart(&vw_grp);
+  z = vw_chart.bar_width(3);
+  z = bc_snap(&vw_chart, 7, 2, out);
+  t = t + 1; p = p + eq_text("barchart value narrow ticks zero", out, "    ███\n 1  ███");
+  // bar-wide text_value with capped ticks (value over
+  // max) prints: width == bar_width and ticks >= 8
+  dhoro bodlano vc_bar: Bar = rat_bar_new(100);
+  z = vc_bar.text_value("hi");
+  dhoro bodlano vc_grp: BarGroup = rat_bar_group_new();
+  z = vc_grp.push_bar(&vc_bar);
+  dhoro bodlano vc_chart: BarChart = bc_chart(&vc_grp);
+  z = vc_chart.bar_width(2);
+  z = vc_chart.max(10);
+  z = bc_snap(&vc_chart, 2, 2, out);
+  t = t + 1; p = p + eq_text("barchart value capped prints", out, "██\nhi");
+  // wide text_value centers by display width, not bytes
+  // (upstream case): width 4 in an 8-wide bar, offset 2
+  dhoro bodlano wc_bar: Bar = rat_bar_new(1);
+  z = wc_bar.text_value("中文");
+  dhoro bodlano wc_grp: BarGroup = rat_bar_group_new();
+  z = wc_grp.push_bar(&wc_bar);
+  dhoro bodlano wc_chart: BarChart = bc_chart(&wc_grp);
+  z = wc_chart.bar_width(8);
+  z = bc_snap(&wc_chart, 8, 2, out);
+  t = t + 1; p = p + eq_text("barchart wide text value centered", out, "████████\n██中文██");
+  // ---- bar label truncation and centering in the bar
+  // width: "hello" clips to 3, "ab" centers in 5 with
+  // offset 1 and the value centers with offset 2 ----
+  dhoro bodlano lt_grp: BarGroup = bc_grp1(5, "hello");
+  dhoro bodlano lt_chart: BarChart = bc_chart(&lt_grp);
+  z = lt_chart.bar_width(3);
+  z = bc_snap(&lt_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart label truncated", out, "███\n█5█\nhel");
+  dhoro bodlano lc_grp: BarGroup = bc_grp1(5, "ab");
+  dhoro bodlano lc_chart: BarChart = bc_chart(&lc_grp);
+  z = lc_chart.bar_width(5);
+  z = bc_snap(&lc_chart, 5, 3, out);
+  t = t + 1; p = p + eq_text("barchart label centered", out, "█████\n██5██\n ab  ");
+  // ---- bordered block with title: the chart renders
+  // in the inner 8x3, same ticks as the data case ----
+  dhoro bodlano blk: Block = rat_block_new();
+  z = blk.borders(RAT_BORDER_ALL);
+  z = blk.title("Chart");
+  dhoro bodlano blk_chart: BarChart = bc_chart(&g1);
+  z = blk_chart.block(&blk);
+  z = bc_snap(&blk_chart, 10, 5, out);
+  t = t + 1; p = p + eq_text("barchart in block", out, "┌Chart───┐\n│  █     │\n│1 2     │\n│f b     │\n└────────┘");
+  // ---- styles ----
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano yellow: Style = rat_style_new();
+  z = yellow.fg(rat_color_named(RAT_COLOR_YELLOW));
+  // chart style covers the whole area, gaps included
+  dhoro bodlano cs_chart: BarChart = bc_chart(&g1);
+  z = cs_chart.style(&red);
+  dhoro bodlano cs_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area10x3: Rect = rat_rect_new(0, 0, 10, 3);
+  z = rat_bar_chart_render(&cs_chart, &bodlano cs_buf, &area10x3);
+  t = t + 1; p = p + eq_num("barchart chart style corner", cs_buf.cell_fg(9, 2), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart chart style gap", cs_buf.cell_fg(1, 0), RAT_COLOR_RED);
+  // bar_style paints every bar column cell, empty ones
+  // and the value cell (blank value style patches over
+  // it), but not the gap column
+  dhoro bodlano bs_chart: BarChart = bc_chart(&g1);
+  z = bs_chart.bar_style(&red);
+  dhoro bodlano bs_buf: Buffer = rat_buffer_empty(10, 3);
+  z = rat_bar_chart_render(&bs_chart, &bodlano bs_buf, &area10x3);
+  t = t + 1; p = p + eq_num("barchart bar style empty cell", bs_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart bar style value cell", bs_buf.cell_fg(0, 1), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart bar style gap plain", bs_buf.cell_fg(1, 0), 0 - 1);
+  // per-bar style patches over the chart bar_style
+  dhoro bodlano pb_bar1: Bar = bc_bar(1, "foo");
+  dhoro bodlano pb_bar2: Bar = bc_bar(2, "bar");
+  z = pb_bar2.style(&green);
+  dhoro bodlano pb_grp: BarGroup = rat_bar_group_new();
+  z = pb_grp.push_bar(&pb_bar1);
+  z = pb_grp.push_bar(&pb_bar2);
+  dhoro bodlano pb_chart: BarChart = bc_chart(&pb_grp);
+  z = pb_chart.bar_style(&red);
+  dhoro bodlano pb_buf: Buffer = rat_buffer_empty(10, 3);
+  z = rat_bar_chart_render(&pb_chart, &bodlano pb_buf, &area10x3);
+  t = t + 1; p = p + eq_num("barchart per bar style wins", pb_buf.cell_fg(2, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("barchart per bar style other", pb_buf.cell_fg(0, 1), RAT_COLOR_RED);
+  // value_style reaches only the value cells; a per-bar
+  // value_style patches over the chart one
+  dhoro bodlano vs_chart: BarChart = bc_chart(&g1);
+  z = vs_chart.bar_width(3);
+  z = vs_chart.value_style(&red);
+  dhoro bodlano vs_buf: Buffer = rat_buffer_empty(10, 3);
+  z = rat_bar_chart_render(&vs_chart, &bodlano vs_buf, &area10x3);
+  t = t + 1; p = p + eq_num("barchart value style cell", vs_buf.cell_fg(1, 1), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart value style bar plain", vs_buf.cell_fg(0, 1), 0 - 1);
+  dhoro bodlano pv_bar: Bar = bc_bar(1, "foo");
+  z = pv_bar.value_style(&green);
+  dhoro bodlano pv_grp: BarGroup = rat_bar_group_new();
+  z = pv_grp.push_bar(&pv_bar);
+  dhoro bodlano pv_b2: Bar = bc_bar(2, "bar");
+  z = pv_grp.push_bar(&pv_b2);
+  dhoro bodlano pv_chart: BarChart = bc_chart(&pv_grp);
+  z = pv_chart.bar_width(3);
+  z = pv_chart.value_style(&red);
+  dhoro bodlano pv_buf: Buffer = rat_buffer_empty(10, 3);
+  z = rat_bar_chart_render(&pv_chart, &bodlano pv_buf, &area10x3);
+  t = t + 1; p = p + eq_num("barchart per bar value style", pv_buf.cell_fg(1, 1), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("barchart chart value style other", pv_buf.cell_fg(5, 1), RAT_COLOR_RED);
+  // label_style reaches bar labels and group labels; a
+  // per-bar label_style and the group style patch over
+  // it for their own label
+  dhoro bodlano ls_grp: BarGroup = bc_grp2(1, "a", 2, "b");
+  z = ls_grp.label("G");
+  dhoro bodlano ls_chart: BarChart = bc_chart(&ls_grp);
+  z = ls_chart.label_style(&red);
+  dhoro bodlano ls_buf: Buffer = rat_buffer_empty(3, 4);
+  dhoro bodlano area3x4: Rect = rat_rect_new(0, 0, 3, 4);
+  z = rat_bar_chart_render(&ls_chart, &bodlano ls_buf, &area3x4);
+  t = t + 1; p = p + eq_num("barchart label style bar", ls_buf.cell_fg(0, 2), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart label style group", ls_buf.cell_fg(0, 3), RAT_COLOR_RED);
+  dhoro bodlano pl_bar: Bar = bc_bar(1, "a");
+  z = pl_bar.label_style(&green);
+  dhoro bodlano pl_grp: BarGroup = rat_bar_group_new();
+  z = pl_grp.push_bar(&pl_bar);
+  dhoro bodlano pl_b2: Bar = bc_bar(2, "b");
+  z = pl_grp.push_bar(&pl_b2);
+  z = pl_grp.label("G");
+  z = pl_grp.style(&yellow);
+  dhoro bodlano pl_chart: BarChart = bc_chart(&pl_grp);
+  z = pl_chart.label_style(&red);
+  dhoro bodlano pl_buf: Buffer = rat_buffer_empty(3, 4);
+  z = rat_bar_chart_render(&pl_chart, &bodlano pl_buf, &area3x4);
+  t = t + 1; p = p + eq_num("barchart per bar label style", pl_buf.cell_fg(0, 2), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("barchart group style label", pl_buf.cell_fg(0, 3), RAT_COLOR_YELLOW);
+  // ---- horizontal with labels (upstream): label
+  // column 3 + margin 1, bars_w 6, max 20, lengths
+  // 3 / 6 / 1; the value paints from the bar's left
+  // edge over the fill ----
+  dhoro bodlano hz_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano hb1: Bar = bc_bar(10, "Jan");
+  dhoro bodlano hb2: Bar = bc_bar(20, "Feb");
+  dhoro bodlano hb3: Bar = bc_bar(5, "Mar");
+  z = hz_grp.push_bar(&hb1);
+  z = hz_grp.push_bar(&hb2);
+  z = hz_grp.push_bar(&hb3);
+  dhoro bodlano hz_chart: BarChart = bc_chart(&hz_grp);
+  z = hz_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hz_chart.bar_gap(0);
+  z = bc_snap(&hz_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart horizontal labels", out, "Jan 10█   \nFeb 20████\nMar 5     ");
+  // horizontal groups (upstream): bars_w 5, max 5,
+  // lengths 2 / 3 / 4 then 3 / 4 / 5; group_gap 1
+  // leaves the label row after each group
+  dhoro bodlano hg_g1: BarGroup = rat_bar_group_new();
+  z = hg_g1.label("G1");
+  dhoro bodlano hg_a: Bar = bc_bar(2, "");
+  dhoro bodlano hg_b: Bar = bc_bar(3, "");
+  dhoro bodlano hg_c: Bar = bc_bar(4, "");
+  z = hg_g1.push_bar(&hg_a);
+  z = hg_g1.push_bar(&hg_b);
+  z = hg_g1.push_bar(&hg_c);
+  dhoro bodlano hg_g2: BarGroup = rat_bar_group_new();
+  z = hg_g2.label("G2");
+  dhoro bodlano hg_d: Bar = bc_bar(3, "");
+  dhoro bodlano hg_e: Bar = bc_bar(4, "");
+  dhoro bodlano hg_f: Bar = bc_bar(5, "");
+  z = hg_g2.push_bar(&hg_d);
+  z = hg_g2.push_bar(&hg_e);
+  z = hg_g2.push_bar(&hg_f);
+  dhoro bodlano hg_chart: BarChart = rat_bar_chart_new();
+  z = hg_chart.push_group(&hg_g1);
+  z = hg_chart.push_group(&hg_g2);
+  z = hg_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hg_chart.bar_gap(0);
+  z = hg_chart.group_gap(1);
+  z = bc_snap(&hg_chart, 5, 8, out);
+  t = t + 1; p = p + eq_text("barchart horizontal groups", out, "2█   \n3██  \n4███ \nG1   \n3██  \n4███ \n5████\nG2   ");
+  // group_gap 0 horizontally: no row for the group
+  // labels, the bars stack directly
+  z = hg_chart.group_gap(0);
+  z = bc_snap(&hg_chart, 5, 6, out);
+  t = t + 1; p = p + eq_text("barchart horizontal no group gap", out, "2█   \n3██  \n4███ \n3██  \n4███ \n5████");
+  // bar_width 2 horizontally is the bar height: fill on
+  // both rows, label and value on the middle row
+  // (bar_y + 1), one gap row between bars; lengths
+  // 3 and 6 in bars_w 6
+  dhoro bodlano hw_grp: BarGroup = bc_grp2(10, "Jan", 20, "Feb");
+  dhoro bodlano hw_chart: BarChart = bc_chart(&hw_grp);
+  z = hw_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hw_chart.bar_width(2);
+  z = bc_snap(&hw_chart, 10, 5, out);
+  t = t + 1; p = p + eq_text("barchart horizontal bar height", out, "    ███   \nJan 10█   \n          \n    ██████\nFeb 20████");
+  // horizontal text_value longer than the fill: the
+  // first bar_length columns take the value style, the
+  // overflow takes the bar style (upstream case):
+  // bars_w 5, max 5, length 2, split after "la"
+  dhoro bodlano hs_bar: Bar = rat_bar_new(2);
+  z = hs_bar.text_value("label");
+  z = hs_bar.value_style(&red);
+  dhoro bodlano hs_grp: BarGroup = rat_bar_group_new();
+  z = hs_grp.push_bar(&hs_bar);
+  dhoro bodlano hs_b2: Bar = bc_bar(5, "");
+  z = hs_grp.push_bar(&hs_b2);
+  dhoro bodlano hs_chart: BarChart = bc_chart(&hs_grp);
+  z = hs_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hs_chart.bar_gap(0);
+  z = hs_chart.bar_style(&yellow);
+  dhoro bodlano italic: Style = rat_style_new();
+  z = italic.add_modifier(RAT_MOD_ITALIC);
+  z = hs_chart.value_style(&italic);
+  dhoro bodlano hs_buf: Buffer = rat_buffer_empty(5, 2);
+  dhoro bodlano area5x2: Rect = rat_rect_new(0, 0, 5, 2);
+  z = rat_bar_chart_render(&hs_chart, &bodlano hs_buf, &area5x2);
+  z = snap(&hs_buf, out);
+  t = t + 1; p = p + eq_text("barchart horizontal split text", out, "label\n5████");
+  t = t + 1; p = p + eq_num("barchart horizontal split in fg", hs_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("barchart horizontal split in mod", hs_buf.cell_modifier(1, 0), RAT_MOD_ITALIC);
+  t = t + 1; p = p + eq_num("barchart horizontal split out fg", hs_buf.cell_fg(2, 0), RAT_COLOR_YELLOW);
+  t = t + 1; p = p + eq_num("barchart horizontal split out mod", hs_buf.cell_modifier(2, 0), 0);
+  // empty text_value horizontally paints nothing; the
+  // full fill shows (upstream case)
+  dhoro bodlano he_bar: Bar = rat_bar_new(5);
+  z = he_bar.text_value("");
+  dhoro bodlano he_grp: BarGroup = rat_bar_group_new();
+  z = he_grp.push_bar(&he_bar);
+  dhoro bodlano he_chart: BarChart = bc_chart(&he_grp);
+  z = he_chart.direction(RAT_DIR_HORIZONTAL);
+  z = he_chart.bar_gap(0);
+  z = bc_snap(&he_chart, 5, 1, out);
+  t = t + 1; p = p + eq_text("barchart horizontal empty text value", out, "█████");
+  // zero value horizontally prints "0" past the empty
+  // fill; label column 1 + margin, bars_w 5
+  dhoro bodlano hz0_grp: BarGroup = bc_grp2(0, "A", 5, "B");
+  dhoro bodlano hz0_chart: BarChart = bc_chart(&hz0_grp);
+  z = hz0_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hz0_chart.bar_gap(0);
+  z = bc_snap(&hz0_chart, 7, 2, out);
+  t = t + 1; p = p + eq_text("barchart horizontal zero prints", out, "A 0    \nB 5████");
+  // partial eighth drops horizontally: ticks 56 of 64
+  // is length 7, not 7 and a glyph
+  dhoro bodlano hp_grp: BarGroup = bc_grp2(7, "", 8, "");
+  dhoro bodlano hp_chart: BarChart = bc_chart(&hp_grp);
+  z = hp_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hp_chart.bar_gap(0);
+  z = bc_snap(&hp_chart, 8, 2, out);
+  t = t + 1; p = p + eq_text("barchart horizontal partial drops", out, "7██████ \n8███████");
+  // label column wider than the area clamps to it: the
+  // label clips, no bars area is left
+  dhoro bodlano hn_grp: BarGroup = bc_grp1(3, "wide");
+  dhoro bodlano hn_chart: BarChart = bc_chart(&hn_grp);
+  z = hn_chart.direction(RAT_DIR_HORIZONTAL);
+  z = bc_snap(&hn_chart, 2, 1, out);
+  t = t + 1; p = p + eq_text("barchart horizontal narrow label", out, "wi");
+  // wide label measures by display width: label column
+  // 4 + margin, bars_w 5, full length 5
+  dhoro bodlano hwd_grp: BarGroup = bc_grp1(5, "中文");
+  dhoro bodlano hwd_chart: BarChart = bc_chart(&hwd_grp);
+  z = hwd_chart.direction(RAT_DIR_HORIZONTAL);
+  z = bc_snap(&hwd_chart, 10, 1, out);
+  t = t + 1; p = p + eq_text("barchart horizontal wide label", out, "中文 5████");
+  // horizontal group label aligns across the full bars
+  // width, not the group extent: centered in 5
+  dhoro bodlano ha_grp: BarGroup = bc_grp1(2, "");
+  z = ha_grp.label("G");
+  z = ha_grp.label_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano ha_chart: BarChart = bc_chart(&ha_grp);
+  z = ha_chart.direction(RAT_DIR_HORIZONTAL);
+  z = ha_chart.group_gap(1);
+  z = bc_snap(&ha_chart, 5, 2, out);
+  t = t + 1; p = p + eq_text("barchart horizontal group label center", out, "2████\n  G  ");
+  // chart label_style does not reach horizontal bar
+  // labels (upstream set_line), only the group label
+  dhoro bodlano hq_grp: BarGroup = bc_grp1(10, "Jan");
+  z = hq_grp.label("G");
+  dhoro bodlano hq_chart: BarChart = bc_chart(&hq_grp);
+  z = hq_chart.direction(RAT_DIR_HORIZONTAL);
+  z = hq_chart.bar_gap(0);
+  z = hq_chart.group_gap(1);
+  z = hq_chart.label_style(&red);
+  dhoro bodlano hq_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area10x2: Rect = rat_rect_new(0, 0, 10, 2);
+  z = rat_bar_chart_render(&hq_chart, &bodlano hq_buf, &area10x2);
+  t = t + 1; p = p + eq_num("barchart horizontal bar label no chart style", hq_buf.cell_fg(0, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("barchart horizontal group label chart style", hq_buf.cell_fg(4, 1), RAT_COLOR_RED);
+  // ---- truncation: too many bars for the width ----
+  // 4 bars need width 7, area 5 fits (5 + 1) / 2 = 3
+  // slots; bars_h 2, max 4, ticks 4 / 8 / 12
+  dhoro bodlano tr_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano tr1: Bar = bc_bar(1, "a");
+  dhoro bodlano tr2: Bar = bc_bar(2, "b");
+  dhoro bodlano tr3: Bar = bc_bar(3, "c");
+  dhoro bodlano tr4: Bar = bc_bar(4, "d");
+  z = tr_grp.push_bar(&tr1);
+  z = tr_grp.push_bar(&tr2);
+  z = tr_grp.push_bar(&tr3);
+  z = tr_grp.push_bar(&tr4);
+  dhoro bodlano tr_chart: BarChart = bc_chart(&tr_grp);
+  z = bc_snap(&tr_chart, 5, 3, out);
+  t = t + 1; p = p + eq_text("barchart truncate bars", out, "    ▄\n▄ 2 3\na b c");
+  // second group truncates: group 1 consumes 3 + 1 + 1,
+  // 2 columns left fit one slot of group 2 at x 5
+  dhoro bodlano tg_g1: BarGroup = bc_grp2(1, "a", 2, "b");
+  dhoro bodlano tg_g2: BarGroup = bc_grp2(2, "c", 1, "d");
+  dhoro bodlano tg_chart: BarChart = rat_bar_chart_new();
+  z = tg_chart.push_group(&tg_g1);
+  z = tg_chart.push_group(&tg_g2);
+  z = tg_chart.group_gap(1);
+  z = bc_snap(&tg_chart, 7, 3, out);
+  t = t + 1; p = p + eq_text("barchart truncate group", out, "  █  █ \n1 2  2 \na b  c ");
+  // horizontal truncation: 5 bars, height 3, bar_gap 0
+  // fits 3 rows; lengths 1 / 2 / 3 in bars_w 5
+  dhoro bodlano th_grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano th1: Bar = bc_bar(1, "");
+  dhoro bodlano th2: Bar = bc_bar(2, "");
+  dhoro bodlano th3: Bar = bc_bar(3, "");
+  dhoro bodlano th4: Bar = bc_bar(4, "");
+  dhoro bodlano th5: Bar = bc_bar(5, "");
+  z = th_grp.push_bar(&th1);
+  z = th_grp.push_bar(&th2);
+  z = th_grp.push_bar(&th3);
+  z = th_grp.push_bar(&th4);
+  z = th_grp.push_bar(&th5);
+  dhoro bodlano th_chart: BarChart = bc_chart(&th_grp);
+  z = th_chart.direction(RAT_DIR_HORIZONTAL);
+  z = th_chart.bar_gap(0);
+  z = bc_snap(&th_chart, 5, 3, out);
+  t = t + 1; p = p + eq_text("barchart horizontal truncate", out, "1    \n2█   \n3██  ");
+  // auto max counts invisible bars: the hidden 100
+  // swamps the one visible bar to ticks 0
+  dhoro bodlano im_g1: BarGroup = bc_grp1(1, "a");
+  dhoro bodlano im_g2: BarGroup = bc_grp1(100, "b");
+  dhoro bodlano im_chart: BarChart = rat_bar_chart_new();
+  z = im_chart.push_group(&im_g1);
+  z = im_chart.push_group(&im_g2);
+  z = bc_snap(&im_chart, 1, 2, out);
+  t = t + 1; p = p + eq_text("barchart max counts invisible", out, " \na");
+  // ---- tiny and empty areas ----
+  // 1x1 with bar_width 3: no slot fits, nothing paints
+  // in either direction (upstream minimal buffer)
+  dhoro bodlano ti_grp: BarGroup = bc_grp2(1, "A", 2, "B");
+  dhoro bodlano ti_chart: BarChart = bc_chart(&ti_grp);
+  z = ti_chart.bar_width(3);
+  z = bc_snap(&ti_chart, 1, 1, out);
+  t = t + 1; p = p + eq_text("barchart tiny vertical", out, " ");
+  z = ti_chart.direction(RAT_DIR_HORIZONTAL);
+  z = bc_snap(&ti_chart, 1, 1, out);
+  t = t + 1; p = p + eq_text("barchart tiny horizontal", out, " ");
+  // empty chart: blank, but the chart style still
+  // covers the area
+  dhoro bodlano em_chart: BarChart = rat_bar_chart_new();
+  z = em_chart.style(&red);
+  dhoro bodlano em_buf: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano area4x2: Rect = rat_rect_new(0, 0, 4, 2);
+  z = rat_bar_chart_render(&em_chart, &bodlano em_buf, &area4x2);
+  z = snap(&em_buf, out);
+  t = t + 1; p = p + eq_text("barchart empty blank", out, "    \n    ");
+  t = t + 1; p = p + eq_num("barchart empty style", em_buf.cell_fg(3, 1), RAT_COLOR_RED);
+  // bar_width 0 paints no bars (upstream early return
+  // after style and block)
+  dhoro bodlano zw_chart: BarChart = bc_chart(&g1);
+  z = zw_chart.bar_width(0);
+  z = zw_chart.bar_gap(0);
+  z = bc_snap(&zw_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart zero bar width", out, "   \n   \n   ");
+  // offset area: bars land inside it, nothing outside
+  dhoro bodlano off_chart: BarChart = bc_chart(&g1);
+  dhoro bodlano off_buf: Buffer = rat_buffer_empty(6, 4);
+  dhoro bodlano off_area: Rect = rat_rect_new(2, 1, 3, 3);
+  z = rat_bar_chart_render(&off_chart, &bodlano off_buf, &off_area);
+  z = snap(&off_buf, out);
+  t = t + 1; p = p + eq_text("barchart offset area", out, "      \n    █ \n  1 2 \n  f b ");
+  // unknown direction normalises to vertical
+  dhoro bodlano ud_chart: BarChart = bc_chart(&g1);
+  z = ud_chart.direction(99);
+  z = bc_snap(&ud_chart, 10, 3, out);
+  t = t + 1; p = p + eq_text("barchart unknown direction", out, "  █       \n1 2       \nf b       ");
+  // ---- copy semantics: mutating a bar after pushing
+  // it, or a group after pushing it, changes nothing
+  dhoro bodlano cp_bar: Bar = bc_bar(1, "a");
+  dhoro bodlano cp_grp: BarGroup = rat_bar_group_new();
+  z = cp_grp.push_bar(&cp_bar);
+  dhoro bodlano cp_b2: Bar = bc_bar(2, "b");
+  z = cp_grp.push_bar(&cp_b2);
+  dhoro bodlano cp_chart: BarChart = bc_chart(&cp_grp);
+  z = cp_bar.value(99);
+  z = cp_bar.label("z");
+  z = cp_grp.label("late");
+  z = bc_snap(&cp_chart, 3, 3, out);
+  t = t + 1; p = p + eq_text("barchart copy semantics", out, "  █\n1 2\na b");
+  // ---- aliases render through both spellings ----
+  dhoro bodlano al_bar: Bar = rat_bar_notun(2);
+  dhoro bodlano al_grp: BarGroup = rat_bar_group_notun();
+  z = al_grp.push_bar(&al_bar);
+  dhoro bodlano al_chart: BarChart = rat_bar_chart_notun();
+  z = al_chart.push_group(&al_grp);
+  dhoro bodlano al_buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area1x1: Rect = rat_rect_new(0, 0, 1, 1);
+  dhoro al1: songkhya = rat_bar_chart_anko(&al_chart, &bodlano al_buf, &area1x1);
+  dhoro bodlano bn_bar: Bar = রাট_বার_নতুন(2);
+  dhoro bodlano bn_grp: BarGroup = রাট_বার_গ্রুপ_নতুন();
+  z = bn_grp.push_bar(&bn_bar);
+  dhoro bodlano bn_chart: BarChart = রাট_বার_চার্ট_নতুন();
+  z = bn_chart.push_group(&bn_grp);
+  dhoro al2: songkhya = রাট_বার_চার্ট_লেখা_করো(&bn_chart, &bodlano al_buf, &area1x1);
+  dhoro bodlano wl_bar: Bar = rat_bar_label_soho("a", 1);
+  dhoro bodlano bn_wl_bar: Bar = রাট_বার_লেবেল_সহ("a", 1);
+  t = t + 1; p = p + eq_num("barchart aliases", al1 + al2 + wl_bar.get_value() + bn_wl_bar.get_value(), 4);
+  // ---- constant values ----
+  t = t + 1; p = p + eq_num("barchart constants", RAT_BAR_SET_NINE_LEVELS + RAT_BAR_SET_THREE_LEVELS + rat_bar_set_noy_stor + rat_bar_set_tin_stor, 2);
+  ferot p * 1000 + t;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
@@ -2170,6 +4104,12 @@ kaj mul() -> songkhya {
   r = tabs_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   r = scrollbar_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = gauge_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = sparkline_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = barchart_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);

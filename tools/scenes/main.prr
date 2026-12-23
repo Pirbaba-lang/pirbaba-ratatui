@@ -478,6 +478,309 @@ kaj scene_scrollbar_vertical_end() -> songkhya {
   ferot print_scene("scrollbar-vertical-end", &buf);
 }
 
+// Gauge / LineGauge scenes for tools/scenes/main.prr.
+// Coordinator: insert these fns before mul and add the
+// six calls in mul, in this order, matching the oracle
+// (next free register names after scene_scrollbar_*):
+//   dhoro r26: songkhya = scene_gauge_empty();
+//   dhoro r27: songkhya = scene_gauge_partial();
+//   dhoro r28: songkhya = scene_gauge_full();
+//   dhoro r29: songkhya = scene_gauge_block();
+//   dhoro r30: songkhya = scene_line_gauge();
+//   dhoro r31: songkhya = scene_line_gauge_label();
+// print_scene already exists there. Snapshots are
+// symbol rows only; styles are pinned by the cases.
+kaj scene_gauge_empty() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro p1: songkhya = gauge.percent(0);
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("gauge-empty", &buf);
+}
+kaj scene_gauge_partial() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano green: Style = rat_style_new();
+  dhoro s1: songkhya = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro p1: songkhya = gauge.percent(42);
+  dhoro p2: songkhya = gauge.label("42% done");
+  dhoro p3: songkhya = gauge.use_unicode(sotto);
+  dhoro p4: songkhya = gauge.gauge_style(&green);
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("gauge-partial", &buf);
+}
+kaj scene_gauge_full() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro p1: songkhya = gauge.percent(100);
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("gauge-full", &buf);
+}
+kaj scene_gauge_block() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(22, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 22, 5);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Progress");
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro p1: songkhya = gauge.percent(65);
+  dhoro p2: songkhya = gauge.use_unicode(sotto);
+  dhoro p3: songkhya = gauge.block(&block);
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("gauge-block", &buf);
+}
+kaj scene_line_gauge() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 1);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 1);
+  dhoro bodlano green: Style = rat_style_new();
+  dhoro s1: songkhya = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano gauge: LineGauge = rat_line_gauge_new();
+  dhoro p1: songkhya = gauge.ratio(0.4);
+  dhoro p2: songkhya = gauge.filled_symbol("━");
+  dhoro p3: songkhya = gauge.filled_style(&green);
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("line-gauge", &buf);
+}
+kaj scene_line_gauge_label() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 1);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 1);
+  dhoro bodlano gauge: LineGauge = rat_line_gauge_new();
+  dhoro p1: songkhya = gauge.ratio(0.75);
+  dhoro p2: songkhya = gauge.label("Downloading");
+  dhoro p3: songkhya = gauge.filled_symbol("━");
+  dhoro r: songkhya = gauge.render(&bodlano buf, &area);
+  ferot print_scene("line-gauge-label", &buf);
+}
+
+// Sparkline scenes for tools/scenes/main.prr. The
+// coordinator inserts these fns before mul() and adds
+// the four calls in mul(), in this order, matching the
+// oracle:
+//   dhoro r26: songkhya = scene_sparkline_levels();
+//   dhoro r27: songkhya = scene_sparkline_rtl();
+//   dhoro r28: songkhya = scene_sparkline_max_clamp();
+//   dhoro r29: songkhya = scene_sparkline_block();
+// (renumber to wherever the scene list ends when
+// integrating). print_scene already exists there.
+// print_scene prints snapshot rows only, so styles are
+// not visible here; the cases cover the style cells.
+// These scenes pin the tick quantization over three
+// rows, right-to-left placement with untouched columns
+// on the left, clamping above an explicit max with
+// absent items, and the block inner area with the
+// THREE_LEVELS bar set.
+kaj scene_sparkline_levels() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro m: songkhya = spark.max(20);
+  dhoro p01: songkhya = spark.push_value(0);
+  dhoro p02: songkhya = spark.push_value(2);
+  dhoro p03: songkhya = spark.push_value(5);
+  dhoro p04: songkhya = spark.push_value(9);
+  dhoro p05: songkhya = spark.push_value(14);
+  dhoro p06: songkhya = spark.push_value(20);
+  dhoro p07: songkhya = spark.push_value(17);
+  dhoro p08: songkhya = spark.push_value(11);
+  dhoro p09: songkhya = spark.push_value(6);
+  dhoro p10: songkhya = spark.push_value(3);
+  dhoro p11: songkhya = spark.push_value(8);
+  dhoro p12: songkhya = spark.push_value(15);
+  dhoro p13: songkhya = spark.push_value(20);
+  dhoro p14: songkhya = spark.push_value(12);
+  dhoro p15: songkhya = spark.push_value(4);
+  dhoro p16: songkhya = spark.push_value(1);
+  dhoro r: songkhya = spark.render(&bodlano buf, &area);
+  ferot print_scene("sparkline-levels", &buf);
+}
+kaj scene_sparkline_rtl() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro m: songkhya = spark.max(20);
+  dhoro d: songkhya = spark.direction(RAT_SPARKLINE_RIGHT_TO_LEFT);
+  dhoro p01: songkhya = spark.push_value(0);
+  dhoro p02: songkhya = spark.push_value(2);
+  dhoro p03: songkhya = spark.push_value(5);
+  dhoro p04: songkhya = spark.push_value(9);
+  dhoro p05: songkhya = spark.push_value(14);
+  dhoro p06: songkhya = spark.push_value(20);
+  dhoro p07: songkhya = spark.push_value(17);
+  dhoro p08: songkhya = spark.push_value(11);
+  dhoro p09: songkhya = spark.push_value(6);
+  dhoro p10: songkhya = spark.push_value(3);
+  dhoro p11: songkhya = spark.push_value(8);
+  dhoro p12: songkhya = spark.push_value(15);
+  dhoro p13: songkhya = spark.push_value(20);
+  dhoro p14: songkhya = spark.push_value(12);
+  dhoro p15: songkhya = spark.push_value(4);
+  dhoro p16: songkhya = spark.push_value(1);
+  dhoro r: songkhya = spark.render(&bodlano buf, &area);
+  ferot print_scene("sparkline-rtl", &buf);
+}
+kaj scene_sparkline_max_clamp() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 2);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 2);
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro m: songkhya = spark.max(10);
+  dhoro a: songkhya = spark.absent_value_symbol("*");
+  dhoro p01: songkhya = spark.push_value(0);
+  dhoro p02: songkhya = spark.push_value(3);
+  dhoro p03: songkhya = spark.push_absent();
+  dhoro p04: songkhya = spark.push_value(7);
+  dhoro p05: songkhya = spark.push_value(12);
+  dhoro p06: songkhya = spark.push_value(5);
+  dhoro p07: songkhya = spark.push_absent();
+  dhoro p08: songkhya = spark.push_value(9);
+  dhoro p09: songkhya = spark.push_value(20);
+  dhoro p10: songkhya = spark.push_value(4);
+  dhoro r: songkhya = spark.render(&bodlano buf, &area);
+  ferot print_scene("sparkline-max-clamp", &buf);
+}
+kaj scene_sparkline_block() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 4);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Spark");
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro s1: songkhya = spark.bar_set(RAT_BAR_SET_THREE_LEVELS);
+  dhoro s2: songkhya = spark.block(&block);
+  dhoro p01: songkhya = spark.push_value(0);
+  dhoro p02: songkhya = spark.push_value(1);
+  dhoro p03: songkhya = spark.push_value(2);
+  dhoro p04: songkhya = spark.push_value(3);
+  dhoro p05: songkhya = spark.push_value(4);
+  dhoro p06: songkhya = spark.push_value(5);
+  dhoro p07: songkhya = spark.push_value(6);
+  dhoro p08: songkhya = spark.push_value(7);
+  dhoro p09: songkhya = spark.push_value(8);
+  dhoro p10: songkhya = spark.push_value(7);
+  dhoro p11: songkhya = spark.push_value(6);
+  dhoro p12: songkhya = spark.push_value(5);
+  dhoro p13: songkhya = spark.push_value(4);
+  dhoro p14: songkhya = spark.push_value(3);
+  dhoro p15: songkhya = spark.push_value(2);
+  dhoro p16: songkhya = spark.push_value(1);
+  dhoro r: songkhya = spark.render(&bodlano buf, &area);
+  ferot print_scene("sparkline-block", &buf);
+}
+
+// BarChart scenes for tools/scenes/main.prr. Coordinator:
+// insert these fns before mul and add the four calls in
+// mul, in this order, matching the oracle:
+//   dhoro r26: songkhya = scene_barchart_vertical();
+//   dhoro r27: songkhya = scene_barchart_groups();
+//   dhoro r28: songkhya = scene_barchart_horizontal();
+//   dhoro r29: songkhya = scene_barchart_labels();
+// print_scene already exists there. The oracle fragment
+// renders the identical content with real ratatui
+// 0.30.2 BarChart.
+kaj scene_barchart_vertical() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 9);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 9);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Sales");
+  dhoro bodlano grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano bar1: Bar = rat_bar_with_label("Jan", 10);
+  dhoro bodlano bar2: Bar = rat_bar_with_label("Feb", 20);
+  dhoro bodlano bar3: Bar = rat_bar_with_label("Mar", 15);
+  dhoro bodlano bar4: Bar = rat_bar_with_label("Apr", 5);
+  dhoro p1: songkhya = grp.push_bar(&bar1);
+  dhoro p2: songkhya = grp.push_bar(&bar2);
+  dhoro p3: songkhya = grp.push_bar(&bar3);
+  dhoro p4: songkhya = grp.push_bar(&bar4);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro c1: songkhya = chart.block(&block);
+  dhoro c2: songkhya = chart.bar_width(3);
+  dhoro c3: songkhya = chart.bar_gap(1);
+  dhoro c4: songkhya = chart.push_group(&grp);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-vertical", &buf);
+}
+kaj scene_barchart_groups() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(26, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 26, 8);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Groups");
+  dhoro bodlano g1: BarGroup = rat_bar_group_new();
+  dhoro l1: songkhya = g1.label("2024");
+  dhoro l2: songkhya = g1.label_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano bar1: Bar = rat_bar_with_label("A", 2);
+  dhoro bodlano bar2: Bar = rat_bar_with_label("B", 8);
+  dhoro p1: songkhya = g1.push_bar(&bar1);
+  dhoro p2: songkhya = g1.push_bar(&bar2);
+  dhoro bodlano g2: BarGroup = rat_bar_group_new();
+  dhoro l3: songkhya = g2.label("2025");
+  dhoro l4: songkhya = g2.label_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano bar3: Bar = rat_bar_with_label("C", 4);
+  dhoro bodlano bar4: Bar = rat_bar_with_label("D", 6);
+  dhoro p3: songkhya = g2.push_bar(&bar3);
+  dhoro p4: songkhya = g2.push_bar(&bar4);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro c1: songkhya = chart.block(&block);
+  dhoro c2: songkhya = chart.bar_width(2);
+  dhoro c3: songkhya = chart.bar_gap(1);
+  dhoro c4: songkhya = chart.group_gap(3);
+  dhoro c5: songkhya = chart.push_group(&g1);
+  dhoro c6: songkhya = chart.push_group(&g2);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-groups", &buf);
+}
+kaj scene_barchart_horizontal() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 7);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 7);
+  dhoro bodlano grp: BarGroup = rat_bar_group_new();
+  dhoro bodlano bar1: Bar = rat_bar_with_label("Jan", 10);
+  dhoro bodlano bar2: Bar = rat_bar_with_label("Feb", 20);
+  dhoro bodlano bar3: Bar = rat_bar_with_label("Mar", 5);
+  dhoro bodlano bar4: Bar = rat_bar_with_label("Apr", 15);
+  dhoro p1: songkhya = grp.push_bar(&bar1);
+  dhoro p2: songkhya = grp.push_bar(&bar2);
+  dhoro p3: songkhya = grp.push_bar(&bar3);
+  dhoro p4: songkhya = grp.push_bar(&bar4);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro c1: songkhya = chart.direction(RAT_DIR_HORIZONTAL);
+  dhoro c2: songkhya = chart.push_group(&grp);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-horizontal", &buf);
+}
+kaj scene_barchart_labels() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(28, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 28, 8);
+  dhoro bodlano g1: BarGroup = rat_bar_group_new();
+  dhoro l1: songkhya = g1.label("first");
+  dhoro l2: songkhya = g1.label_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano bar1: Bar = rat_bar_with_label("Alpha", 10);
+  dhoro t1: songkhya = bar1.text_value("10u");
+  dhoro bodlano bar2: Bar = rat_bar_with_label("Beta", 4);
+  dhoro t2: songkhya = bar2.text_value("4u");
+  dhoro p1: songkhya = g1.push_bar(&bar1);
+  dhoro p2: songkhya = g1.push_bar(&bar2);
+  dhoro bodlano g2: BarGroup = rat_bar_group_new();
+  dhoro l3: songkhya = g2.label("second");
+  dhoro l4: songkhya = g2.label_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano bar3: Bar = rat_bar_with_label("Gamma", 7);
+  dhoro t3: songkhya = bar3.text_value("7u");
+  dhoro bodlano bar4: Bar = rat_bar_with_label("Delta", 1);
+  dhoro t4: songkhya = bar4.text_value("1u");
+  dhoro p3: songkhya = g2.push_bar(&bar3);
+  dhoro p4: songkhya = g2.push_bar(&bar4);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro c1: songkhya = chart.bar_width(4);
+  dhoro c2: songkhya = chart.bar_gap(2);
+  dhoro c3: songkhya = chart.group_gap(2);
+  dhoro c4: songkhya = chart.push_group(&g1);
+  dhoro c5: songkhya = chart.push_group(&g2);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("barchart-labels", &buf);
+}
+
 kaj mul() -> songkhya {
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
@@ -504,5 +807,19 @@ kaj mul() -> songkhya {
   dhoro r23: songkhya = scene_scrollbar_vertical();
   dhoro r24: songkhya = scene_scrollbar_horizontal();
   dhoro r25: songkhya = scene_scrollbar_vertical_end();
+  dhoro r26: songkhya = scene_gauge_empty();
+  dhoro r27: songkhya = scene_gauge_partial();
+  dhoro r28: songkhya = scene_gauge_full();
+  dhoro r29: songkhya = scene_gauge_block();
+  dhoro r30: songkhya = scene_line_gauge();
+  dhoro r31: songkhya = scene_line_gauge_label();
+  dhoro r32: songkhya = scene_sparkline_levels();
+  dhoro r33: songkhya = scene_sparkline_rtl();
+  dhoro r34: songkhya = scene_sparkline_max_clamp();
+  dhoro r35: songkhya = scene_sparkline_block();
+  dhoro r36: songkhya = scene_barchart_vertical();
+  dhoro r37: songkhya = scene_barchart_groups();
+  dhoro r38: songkhya = scene_barchart_horizontal();
+  dhoro r39: songkhya = scene_barchart_labels();
   ferot 0;
 }

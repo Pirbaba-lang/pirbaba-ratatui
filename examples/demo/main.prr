@@ -4,11 +4,12 @@ byabohar string;
 byabohar ratatui;
 // Demo: a small dashboard scene rendered through
 // Terminal/Frame (layout split + bordered blocks +
-// Tabs, List, Table, Paragraph and Scrollbar widgets),
-// printed as a text snapshot.
+// Tabs, List, Table, Paragraph, Scrollbar, Gauge,
+// Sparkline and BarChart widgets), printed as a text
+// snapshot.
 // Layout: header (3 rows), tabs (1 row), body split
-// 30/70; the right body column splits into table,
-// status and log.
+// 30/70, gauge (3 rows), charts (5 rows); the right
+// body column splits into table, status and log.
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -27,7 +28,7 @@ kaj print_num(n: songkhya) -> songkhya {
   ferot 0;
 }
 kaj mul() -> songkhya {
-  dhoro bodlano term: Terminal = rat_terminal_new_test(48, 18);
+  dhoro bodlano term: Terminal = rat_terminal_new_test(48, 26);
   dhoro bodlano frame: Frame = term.frame();
   dhoro bodlano area: Rect = frame.area();
 
@@ -36,10 +37,14 @@ kaj mul() -> songkhya {
   dhoro c1: songkhya = rows.add_length(3);
   dhoro c2: songkhya = rows.add_length(1);
   dhoro c3: songkhya = rows.add_fill(1);
+  dhoro c9: songkhya = rows.add_length(3);
+  dhoro ca: songkhya = rows.add_length(5);
   dhoro nrows: songkhya = rows.split(&area);
   dhoro bodlano header_area: Rect = rows.rect_at(0);
   dhoro bodlano tabs_area: Rect = rows.rect_at(1);
   dhoro bodlano body_area: Rect = rows.rect_at(2);
+  dhoro bodlano gauge_area: Rect = rows.rect_at(3);
+  dhoro bodlano charts_area: Rect = rows.rect_at(4);
 
   // Body columns: menu 30%, main 70%.
   dhoro bodlano cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
@@ -153,6 +158,54 @@ kaj mul() -> songkhya {
   dhoro l5: songkhya = bar_state.position(4);
   dhoro l6: songkhya = bar_state.viewport_content_length(4);
   dhoro l7: songkhya = frame.render_scrollbar(&bar, &log_area, &bar_state);
+
+  // Gauge row: load bar with a percentage label.
+  dhoro bodlano gauge_block: Block = rat_block_new();
+  dhoro g1: songkhya = gauge_block.borders(RAT_BORDER_ALL);
+  dhoro g2: songkhya = gauge_block.title("Load");
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro g3: songkhya = gauge.block(&gauge_block);
+  dhoro g4: songkhya = gauge.percent(62);
+  dhoro bodlano gauge_style: Style = rat_style_new();
+  dhoro g5: songkhya = gauge_style.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro g6: songkhya = gauge.gauge_style(&gauge_style);
+  dhoro gr: songkhya = frame.render_gauge(&gauge, &gauge_area);
+
+  // Charts row: sparkline traffic and a sales bar chart.
+  dhoro bodlano chart_cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro cc1: songkhya = chart_cols.add_percentage(50);
+  dhoro cc2: songkhya = chart_cols.add_percentage(50);
+  dhoro ncc: songkhya = chart_cols.split(&charts_area);
+  dhoro bodlano spark_area: Rect = chart_cols.rect_at(0);
+  dhoro bodlano sales_area: Rect = chart_cols.rect_at(1);
+  dhoro bodlano spark_block: Block = rat_block_new();
+  dhoro sp1: songkhya = spark_block.borders(RAT_BORDER_ALL);
+  dhoro sp2: songkhya = spark_block.title("Traffic");
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro sp3: songkhya = spark.block(&spark_block);
+  dhoro sp4: songkhya = spark.push_value(2);
+  dhoro sp5: songkhya = spark.push_value(5);
+  dhoro sp6: songkhya = spark.push_value(3);
+  dhoro sp7: songkhya = spark.push_value(8);
+  dhoro sp8: songkhya = spark.push_value(6);
+  dhoro sp9: songkhya = spark.push_value(9);
+  dhoro spa: songkhya = spark.push_value(4);
+  dhoro spb: songkhya = spark.push_value(7);
+  dhoro spr: songkhya = frame.render_sparkline(&spark, &spark_area);
+  dhoro bodlano sales_block: Block = rat_block_new();
+  dhoro sa1: songkhya = sales_block.borders(RAT_BORDER_ALL);
+  dhoro sa2: songkhya = sales_block.title("Sales");
+  dhoro bodlano sales: BarChart = rat_bar_chart_new();
+  dhoro sa3: songkhya = sales.block(&sales_block);
+  dhoro bodlano sales_group: BarGroup = rat_bar_group_new();
+  dhoro bodlano bar_a: Bar = rat_bar_with_label("A", 4);
+  dhoro bodlano bar_b: Bar = rat_bar_with_label("B", 7);
+  dhoro bodlano bar_c: Bar = rat_bar_with_label("C", 5);
+  dhoro sa4: songkhya = sales_group.push_bar(&bar_a);
+  dhoro sa5: songkhya = sales_group.push_bar(&bar_b);
+  dhoro sa6: songkhya = sales_group.push_bar(&bar_c);
+  dhoro sa7: songkhya = sales.push_group(&sales_group);
+  dhoro sar: songkhya = frame.render_bar_chart(&sales, &sales_area);
 
   // Print the snapshot, then the flush diff size.
   dhoro bodlano snap: nijlekha = nijlekha_notun();

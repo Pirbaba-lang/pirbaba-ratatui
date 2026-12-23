@@ -1,7 +1,8 @@
 # API reference
 
-pirbaba-ratatui 0.2.0, mirroring ratatui 0.30.2 core
-and the List/Table/Tabs/Scrollbar widgets.
+pirbaba-ratatui 0.3.0, mirroring ratatui 0.30.2 core
+and the List/Table/Tabs/Scrollbar/Gauge/LineGauge/
+Sparkline/BarChart widgets.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -59,6 +60,22 @@ reusing).
   `RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL` (1),
   `RAT_SCROLLBAR_SET_VERTICAL` (2),
   `RAT_SCROLLBAR_SET_HORIZONTAL` (3)
+- Line symbol sets (LineGauge): `RAT_LINE_SET_NORMAL`
+  (0, default), `RAT_LINE_SET_ROUNDED` (1),
+  `RAT_LINE_SET_DOUBLE` (2), `RAT_LINE_SET_THICK` (3),
+  plus six dashed variants (4-9)
+- Sparkline direction: `RAT_SPARKLINE_LEFT_TO_RIGHT`
+  (0, default), `RAT_SPARKLINE_RIGHT_TO_LEFT` (1)
+- Bar symbol sets (Sparkline/BarChart):
+  `RAT_BAR_SET_NINE_LEVELS` (0, default),
+  `RAT_BAR_SET_THREE_LEVELS` (1), `RAT_BAR_SET_CUSTOM`
+  (2, Sparkline custom glyphs only)
+- Marker kinds (Sparkline): `RAT_MARKER_DOT` (0),
+  `RAT_MARKER_BLOCK` (1), `RAT_MARKER_BAR` (2, Sparkline
+  default), `RAT_MARKER_BRAILLE` (3),
+  `RAT_MARKER_HALF_BLOCK` (4), `RAT_MARKER_QUADRANT` (5),
+  `RAT_MARKER_SEXTANT` (6), `RAT_MARKER_OCTANT` (7),
+  `RAT_MARKER_CUSTOM` (8)
 - Border symbol positions: `RAT_SYM_TOP_LEFT`,
   `RAT_SYM_TOP_RIGHT`, `RAT_SYM_BOTTOM_LEFT`,
   `RAT_SYM_BOTTOM_RIGHT`, `RAT_SYM_HORIZONTAL`,
@@ -229,6 +246,10 @@ Clear:
   `render_table_stateful(&Table, &Rect, &TableState)`,
   `render_tabs(&Tabs, &Rect)`,
   `render_scrollbar(&Scrollbar, &Rect, &ScrollbarState)`,
+  `render_gauge(&Gauge, &Rect)`,
+  `render_line_gauge(&LineGauge, &Rect)`,
+  `render_sparkline(&Sparkline, &Rect)`,
+  `render_bar_chart(&BarChart, &Rect)`,
   `set_string(x, y, &lekha, &Style) -> next x`
 - `rat_ansi_diff(&Buffer prev, &Buffer cur, &bodlano nijlekha) -> changed cells`:
   emits `ESC[{y+1};{x+1}H` cursor moves plus SGR
@@ -367,3 +388,270 @@ type aliases, CL1).
   and the differential scenes pin 0.30.2). State values clamp to
   0..1000000000 (upstream usize extremes are not
   reproduced). Viewport 0 means the render area extent.
+
+## Gauge
+
+A horizontal progress bar filling its area (upstream
+`widgets::Gauge`). The label is centered horizontally
+and vertically; without an explicit label it is the
+rounded percentage (`50%`). Filled cells are the full
+block glyph; label cells over the filled part render
+with the gauge fg/bg swapped, then the label patches
+over them, so an unstyled label reads inverted against
+the bar while a styled label's set fields win.
+
+- `rat_gauge_new() -> Gauge` (ratio 0, no label,
+  `use_unicode` off, blank styles, no block); methods
+  `percent(p)` (clamps to 0..=100; upstream panics
+  outside), `ratio(doshomik64)` (clamps to 0.0..=1.0,
+  NaN reads as 0.0; upstream panics outside),
+  `get_ratio() -> doshomik64` and
+  `get_percent() -> songkhya` (extensions; upstream has
+  no getters; `get_percent` rounds halves away from
+  zero, like the default label), `label(&lekha)`,
+  `label_span(&Span)` (copies text and style),
+  `label_style(&Style)` (extension; explicit label
+  only, the default label stays unstyled),
+  `gauge_style(&Style)`, `style(&Style)`,
+  `use_unicode(bul)`, `block(&Block)`,
+  `render(&bodlano Buffer, &Rect)`
+- `rat_gauge_render(&Gauge, &bodlano Buffer, &Rect)`
+  returns 1 when the clipped area was non-empty (even
+  if the block inner area is empty), 0 when it was
+  empty or fully outside the buffer
+- Without unicode the filled end is
+  `round(width * ratio)` (halves away from zero); with
+  unicode it is `floor(width * ratio)` plus an eighths
+  block (`▏▎▍▌▋▊▉█`) for `round(frac * 8)` when that
+  is 1..=8 and the ratio is below 1; a 0 level leaves
+  the cell untouched. Upstream Gauge has no
+  filled/unfilled symbol setters.
+- The base `style` patches the whole clipped area, the
+  block renders over it, then `gauge_style` patches the
+  inner area (unfilled cells keep their symbol under
+  it). Filled and label-over-filled cells force fg/bg
+  to the gauge fg/bg or `RAT_COLOR_RESET` when unset;
+  the gauge modifier applies across the inner area.
+- Banglish/Bangla aliases: `rat_gauge_notun`,
+  `রাট_গেজ_নতুন`, `rat_gauge_anko`,
+  `রাট_গেজ_লেখা_করো`
+
+## LineGauge
+
+A one-row progress line (upstream `widgets::LineGauge`).
+The label is left-aligned; without an explicit label it
+is the percentage right-aligned in three columns
+(` 50%`, ties-to-even rounding, so ratio 0.125 reads
+` 12%` where Gauge reads `13%`). The bar starts one
+column after the label's written width and fills
+`floor(remaining * ratio)` cells; height beyond one
+row is untouched apart from the base/block styles.
+
+- `rat_line_gauge_new() -> LineGauge` (ratio 0, no
+  label, both symbols the normal horizontal glyph,
+  blank styles, no block); methods `ratio(doshomik64)`
+  (clamps as Gauge), `percent(p)` (extension; upstream
+  LineGauge has ratio only), `get_ratio()`,
+  `get_percent()` (extensions), `label(&lekha)`,
+  `label_line(&Line)` (styled spans, stored shared),
+  `label_style(&Style)` (extension; patched between
+  the line style and each span style, explicit label
+  only), `filled_style(&Style)`,
+  `unfilled_style(&Style)`, `gauge_style(&Style)`
+  (deprecated upstream since 0.27.0; filled takes the
+  style fg on Reset, unfilled takes the style bg as fg
+  on Reset), `filled_symbol(&lekha)`,
+  `unfilled_symbol(&lekha)`, `line_set(kind)`
+  (deprecated upstream since 0.30.0; both symbols take
+  the set's horizontal glyph; returns 0 for an unknown
+  kind and changes nothing), `style(&Style)`,
+  `block(&Block)`, `render(&bodlano Buffer, &Rect)`
+- `rat_line_gauge_render(&LineGauge, &bodlano Buffer,
+  &Rect)` returns 1/0 on the same terms as Gauge,
+  including when the label leaves no bar cell
+- Line symbol sets for `line_set`:
+  `RAT_LINE_SET_NORMAL` (0, default glyphs),
+  `RAT_LINE_SET_ROUNDED` (1, same horizontal glyph),
+  `RAT_LINE_SET_DOUBLE` (2), `RAT_LINE_SET_THICK` (3),
+  `RAT_LINE_SET_LIGHT_DOUBLE_DASHED` (4),
+  `RAT_LINE_SET_HEAVY_DOUBLE_DASHED` (5),
+  `RAT_LINE_SET_LIGHT_TRIPLE_DASHED` (6),
+  `RAT_LINE_SET_HEAVY_TRIPLE_DASHED` (7),
+  `RAT_LINE_SET_LIGHT_QUADRUPLE_DASHED` (8),
+  `RAT_LINE_SET_HEAVY_QUADRUPLE_DASHED` (9), each with
+  a Banglish and a Bangla constant alias
+  (`rat_line_set_*`, `রাট_লাইন_সেট_*`)
+- Banglish/Bangla aliases: `rat_line_gauge_notun`,
+  `রাট_লাইন_গেজ_নতুন`, `rat_line_gauge_anko`,
+  `রাট_লাইন_গেজ_লেখা_করো`
+
+Frame gains `render_gauge(&Gauge, &Rect)` and
+`render_line_gauge(&LineGauge, &Rect)`.
+
+Styles keep only the effective modifier mask
+(`sub_modifier` is not retained), as for the other
+widgets. A filled/unfilled symbol wider than one cell
+or holding several codepoints advances per codepoint
+through `Buffer.set_string`, where upstream stores the
+whole symbol in one cell.
+
+## Sparkline
+
+- `rat_sparkline_new() -> Sparkline` (upstream
+  `Sparkline::default()`); methods
+  `push_value(v) -> count`,
+  `push_value_styled(v, &Style) -> count` (upstream
+  `SparklineBar::style`), `push_absent() -> count`
+  (upstream a `None` data item),
+  `push_absent_styled(&Style) -> count`,
+  `clear_data() -> 0`, `data_count()`,
+  `value_at(i)` (-1 absent or out of range),
+  `is_absent(i) -> bul`, `max(v)`, `clear_max()`,
+  `auto_max()`, `has_max() -> bul`, `max_value()`
+  (-1 automatic), `direction(kind)`, `get_direction()`,
+  `bar_set(kind)`, `bar_set_custom(empty, one_eighth,
+  one_quarter, three_eighths, half, five_eighths,
+  three_quarters, seven_eighths, full)`, `get_bar_set()`,
+  `marker(kind)`, `marker_custom(cp)`, `get_marker()`,
+  `style(&Style)`, `absent_value_style(&Style)`,
+  `absent_value_symbol(&lekha)` (default one space),
+  `block(&Block)`, `render(&bodlano Buffer, &Rect)`
+- `rat_sparkline_render(&Sparkline, &bodlano Buffer,
+  &Rect)`; `Frame.render_sparkline(&Sparkline, &Rect)`
+- Aliases: `rat_sparkline_notun`,
+  `রাট_স্পার্কলাইন_নতুন`, `rat_sparkline_anko`,
+  `রাট_স্পার্কলাইন_লেখা_করো`
+- Constants: `RAT_SPARKLINE_LEFT_TO_RIGHT` (default),
+  `RAT_SPARKLINE_RIGHT_TO_LEFT`;
+  `RAT_BAR_SET_NINE_LEVELS` (default),
+  `RAT_BAR_SET_THREE_LEVELS`, `RAT_BAR_SET_CUSTOM`;
+  `RAT_MARKER_DOT`, `RAT_MARKER_BLOCK`, `RAT_MARKER_BAR`
+  (the Sparkline default), `RAT_MARKER_BRAILLE`,
+  `RAT_MARKER_HALF_BLOCK`, `RAT_MARKER_QUADRANT`,
+  `RAT_MARKER_SEXTANT`, `RAT_MARKER_OCTANT`,
+  `RAT_MARKER_CUSTOM` — each with a Banglish and a
+  Bangla alias constant
+- Setters mutate and return 1; `push_*` return the new
+  data count; `direction` / `bar_set` / `marker` /
+  `marker_custom` return 0 and change nothing on an
+  unknown kind or invalid codepoint. `render` returns
+  0 when the area clipped to the buffer is empty, else
+  1 (even with no data or an empty block inner area).
+- Values and the explicit max clamp to
+  0..1000000000000000. Without `max(v)` the scale is
+  the largest present value over the whole dataset
+  (1 when there is none); an explicit `max(0)` renders
+  every bar empty. Data past the width (2 × width for
+  the double-width markers Braille/Quadrant/Sextant/
+  Octant) is dropped from the end in both directions.
+  Absent items fill their column with the absent
+  symbol/style; beside a present item in a double-width
+  cell they are an empty sub-column. The widget style
+  applies per drawn cell only, patched under the bar
+  or absent style; columns past the data are untouched.
+
+## BarChart
+
+### Free functions
+
+| Function | Banglish | Bangla | Upstream |
+|---|---|---|---|
+| `rat_bar_new(value) -> Bar` | `rat_bar_notun` | `রাট_বার_নতুন` | `Bar::new` |
+| `rat_bar_with_label(label, value) -> Bar` | `rat_bar_label_soho` | `রাট_বার_লেবেল_সহ` | `Bar::with_label` |
+| `rat_bar_group_new() -> BarGroup` | `rat_bar_group_notun` | `রাট_বার_গ্রুপ_নতুন` | `BarGroup::default` |
+| `rat_bar_chart_new() -> BarChart` | `rat_bar_chart_notun` | `রাট_বার_চার্ট_নতুন` | `BarChart::default` |
+| `rat_bar_chart_render(chart, buf, area) -> songkhya` | `rat_bar_chart_anko` | `রাট_বার_চার্ট_লেখা_করো` | `Widget::render` |
+
+`rat_bar_chart_render` returns 0 when the area clipped
+to the buffer is empty, else 1 (style and block paint
+even when no bars do). `Frame.render_bar_chart(chart,
+area)` is the frame fragment.
+
+Defaults are upstream: `bar_width` 1, `bar_gap` 1,
+`group_gap` 0, nine-level set, vertical, no block, no
+explicit max, all styles unset.
+
+### Bar methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `value(v)` / `get_value()` | `Bar::value` | clamps to 0..10^12 |
+| `label(text)` | `Bar::label` | plain text; the style an upstream label `Line` would carry is `label_style` |
+| `text_value(text)` | `Bar::text_value` | shown instead of the formatted value; empty is a real value (suppresses the horizontal paint) |
+| `style(s)` | `Bar::style` | patched over the chart `bar_style` |
+| `value_style(s)` | `Bar::value_style` | patched over the chart `value_style` |
+| `label_style(s)` | label `Line` style | patched over the chart `label_style` vertically; alone horizontally (upstream quirk) |
+
+### BarGroup methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `push_bar(&Bar) -> count` | `BarGroup::new/bars` | bar copied in |
+| `bar_count()` | — | |
+| `label(text)` | `BarGroup::label` | plain text |
+| `label_alignment(a)` | label `Line` alignment | unknown normalises to left (upstream default) |
+| `style(s)` | label `Line` style | patched over the chart `label_style` for the group label |
+
+### BarChart methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `push_group(&BarGroup) -> count` | `BarChart::data` | group copied in; an empty group is dropped, count unchanged (upstream filters empty groups) |
+| `group_count()` | — | |
+| `block(&Block)` | `BarChart::block` | |
+| `style(s)` | `BarChart::style` | whole clipped area, before the block |
+| `bar_style(s)` | `BarChart::bar_style` | default bar style |
+| `value_style(s)` | `BarChart::value_style` | default value style |
+| `label_style(s)` | `BarChart::label_style` | group labels + vertical bar labels (not horizontal bar labels, upstream) |
+| `bar_width(n)` | `BarChart::bar_width` | thickness: columns vertical, rows horizontal; clamps 0..65535 |
+| `bar_gap(n)` / `group_gap(n)` | same | clamp 0..65535 |
+| `direction(kind)` | `BarChart::direction` | `RAT_DIR_*`; unknown normalises to vertical |
+| `max(v)` | `BarChart::max` | value that reaches full length; larger caps; without it the data maximum is used, floored at 1 either way, so `max(0)` acts as `max(1)`; clamps 0..10^12 |
+| `bar_set(kind)` | `BarChart::bar_set` | `RAT_BAR_SET_*`; unknown returns 0, chart unchanged |
+| `render(buf, area)` | `Widget::render` | same as `rat_bar_chart_render` |
+
+### Render semantics
+
+- Tick math is integer, no floats: a cell is 8 ticks,
+  `ticks = min(value * (max_len * 8) / max, max_len * 8)`
+  (floor division; computed bit-serially so it is
+  provably the upstream `u128` result within the value
+  cap). `max` is the explicit max or the largest value
+  in the whole data (invisible bars included), floored
+  at 1.
+- Visibility walk (`group_ticks`): a group that fits
+  whole consumes its width + `group_gap` + `bar_gap`;
+  the first group that does not fit shows as many whole
+  bar slots as remain and ends the walk.
+- Vertical: label rows come from `label_info(height-1)`
+  — height 1 has none (values paint over the bar row),
+  height 2 keeps bar labels over group labels, taller
+  keeps one row per label kind present. Bars paint
+  every column cell (empty glyph included) with
+  `bar_style` patched by the bar style, bottom cell
+  from the remaining ticks. The value text centers on
+  the bottom bar row, only for a non-zero value and
+  only when narrower than the bar, or bar-wide with at
+  least 8 ticks under it. Bar labels center/truncate
+  in the bar width; group labels truncate to the
+  visible group width and align inside it.
+- Horizontal: the label column is the longest bar label
+  in the data (clamped to the area) plus one margin
+  column when any label exists. Bars paint the full
+  bars width full/empty (`ticks / 8` full cells, the
+  partial eighth drops); label and value paint on the
+  middle row. The value paints from the left edge even
+  for zero, split at the filled length: inside part in
+  the value style, overflow in the bar style; an empty
+  `text_value` paints nothing. A group label paints in
+  the first gap row after its group, across the full
+  bars width, only when `group_gap` leaves that row.
+
+### Not modelled
+
+Custom `bar::Set` glyph strings (only the two named
+sets), span-level label styling (one style per label),
+`BarChart::new/vertical/horizontal/grouped` bulk
+constructors and `data(&[(&str, u64)])` (build groups
+and `push_group`), clearing an explicit max back to
+auto, `Styled`/`Stylize` sugar.

@@ -46,9 +46,12 @@ check "demo tabs"       0 "Settings" - examples/demo/demo
 check "demo table"      0 "Services" - examples/demo/demo
 check "demo table row"  0 "worker" - examples/demo/demo
 check "demo scrollbar"  0 "▲" - examples/demo/demo
-check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1" - examples/consumer/consumer
+check "demo gauge"      0 "62%" - examples/demo/demo
+check "demo traffic"    0 "Traffic" - examples/demo/demo
+check "demo sales"      0 "Sales" - examples/demo/demo
+check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1" - examples/consumer/consumer
 check "scenes header"   0 "SCENE plain-title 20x5" - tools/scenes/ratatui-scenes
-check "scenes last"     0 "SCENE scrollbar-vertical-end 20x8" - tools/scenes/ratatui-scenes
+check "scenes last"     0 "SCENE barchart-labels 28x8" - tools/scenes/ratatui-scenes
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

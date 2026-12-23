@@ -5,8 +5,8 @@ byabohar ratatui;
 // Consumer proof: a small downstream program using the
 // ratatui package as a path dependency (layout split,
 // block render, styled span width, Tabs/List/Table
-// counts). Prints one deterministic line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1
+// counts, gauge/sparkline/chart). Prints one line:
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -56,6 +56,18 @@ kaj mul() -> songkhya {
   dhoro u6: songkhya = row.push_text("cell");
   dhoro u7: songkhya = table.push_row(&row);
 
+  dhoro bodlano gauge: Gauge = rat_gauge_new();
+  dhoro v1: songkhya = gauge.percent(40);
+  dhoro bodlano spark: Sparkline = rat_sparkline_new();
+  dhoro v2: songkhya = spark.push_value(1);
+  dhoro v3: songkhya = spark.push_value(3);
+  dhoro v4: songkhya = spark.push_value(2);
+  dhoro bodlano chart: BarChart = rat_bar_chart_new();
+  dhoro bodlano group: BarGroup = rat_bar_group_new();
+  dhoro bodlano bar: Bar = rat_bar_with_label("A", 5);
+  dhoro v5: songkhya = group.push_bar(&bar);
+  dhoro v6: songkhya = chart.push_group(&group);
+
   dhoro q1: songkhya = chhapao("consumer: area=");
   dhoro q2: songkhya = print_num(area.area());
   dhoro q3: songkhya = chhapao(" split=");
@@ -72,6 +84,12 @@ kaj mul() -> songkhya {
   dhoro qe: songkhya = print_num(list.item_count());
   dhoro qf: songkhya = chhapao(" table=");
   dhoro qg: songkhya = print_num(table.row_count());
+  dhoro qi: songkhya = chhapao(" gauge=");
+  dhoro qj: songkhya = print_num(gauge.get_percent());
+  dhoro qk: songkhya = chhapao(" spark=");
+  dhoro ql: songkhya = print_num(spark.data_count());
+  dhoro qm: songkhya = chhapao(" chart=");
+  dhoro qn: songkhya = print_num(chart.group_count());
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

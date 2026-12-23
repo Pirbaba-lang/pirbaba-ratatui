@@ -16,10 +16,12 @@ use ratatui::buffer::{Buffer, CellWidth};
 use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
+use ratatui::symbols;
 use ratatui::widgets::{
-    Block, BorderType, Borders, Cell, Clear, List, ListDirection, ListState, Padding, Paragraph,
-    Row, Scrollbar, ScrollbarOrientation, ScrollbarState, StatefulWidget, Table, TableState,
-    Tabs, Widget, Wrap,
+    Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Clear, Gauge, LineGauge, List,
+    ListDirection, ListState, Padding, Paragraph, RenderDirection, Row, Scrollbar,
+    ScrollbarOrientation, ScrollbarState, Sparkline, StatefulWidget, Table, TableState, Tabs,
+    Widget, Wrap,
 };
 
 fn snapshot(buf: &Buffer) -> String {
@@ -393,6 +395,242 @@ fn scene_scrollbar_vertical_end() {
     print_scene("scrollbar-vertical-end", &buf);
 }
 
+// Gauge / LineGauge scenes for tools/oracle/src/main.rs
+// (real ratatui 0.30.2). Coordinator: add Gauge and
+// LineGauge to the existing ratatui::widgets use line,
+// insert these fns before main, and add the six calls
+// in main, in this order, matching tools/scenes mul():
+//   scene_gauge_empty();
+//   scene_gauge_partial();
+//   scene_gauge_full();
+//   scene_gauge_block();
+//   scene_line_gauge();
+//   scene_line_gauge_label();
+// print_scene / snapshot already exist there. The
+// construction is identical to tools/scenes: same
+// areas, ratios, labels, symbols and styles.
+
+fn scene_gauge_empty() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Gauge::default().percent(0).render(area, &mut buf);
+    print_scene("gauge-empty", &buf);
+}
+
+fn scene_gauge_partial() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Gauge::default()
+        .percent(42)
+        .label("42% done")
+        .use_unicode(true)
+        .gauge_style(Style::new().fg(Color::Green))
+        .render(area, &mut buf);
+    print_scene("gauge-partial", &buf);
+}
+
+fn scene_gauge_full() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Gauge::default().percent(100).render(area, &mut buf);
+    print_scene("gauge-full", &buf);
+}
+
+fn scene_gauge_block() {
+    let area = Rect::new(0, 0, 22, 5);
+    let mut buf = Buffer::empty(area);
+    Gauge::default()
+        .percent(65)
+        .use_unicode(true)
+        .block(Block::bordered().title("Progress"))
+        .render(area, &mut buf);
+    print_scene("gauge-block", &buf);
+}
+
+fn scene_line_gauge() {
+    let area = Rect::new(0, 0, 24, 1);
+    let mut buf = Buffer::empty(area);
+    LineGauge::default()
+        .ratio(0.4)
+        .filled_symbol("━")
+        .filled_style(Style::new().fg(Color::Green))
+        .render(area, &mut buf);
+    print_scene("line-gauge", &buf);
+}
+
+fn scene_line_gauge_label() {
+    let area = Rect::new(0, 0, 24, 1);
+    let mut buf = Buffer::empty(area);
+    LineGauge::default()
+        .ratio(0.75)
+        .label("Downloading")
+        .filled_symbol("━")
+        .render(area, &mut buf);
+    print_scene("line-gauge-label", &buf);
+}
+
+// Sparkline scenes for tools/oracle/src/main.rs (real
+// ratatui 0.30.2). The coordinator adds RenderDirection
+// and Sparkline to the widgets import and the symbols
+// import:
+//   use ratatui::symbols;
+//   use ratatui::widgets::{..., RenderDirection,
+//       Sparkline, Widget};
+// inserts these fns before main(), and adds the four
+// calls in main(), in this order, matching
+// tools/scenes mul():
+//   scene_sparkline_levels();
+//   scene_sparkline_rtl();
+//   scene_sparkline_max_clamp();
+//   scene_sparkline_block();
+// Identical construction to tools/scenes.
+
+fn scene_sparkline_levels() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Sparkline::default()
+        .data([0, 2, 5, 9, 14, 20, 17, 11, 6, 3, 8, 15, 20, 12, 4, 1])
+        .max(20)
+        .render(area, &mut buf);
+    print_scene("sparkline-levels", &buf);
+}
+
+fn scene_sparkline_rtl() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    Sparkline::default()
+        .data([0, 2, 5, 9, 14, 20, 17, 11, 6, 3, 8, 15, 20, 12, 4, 1])
+        .max(20)
+        .direction(RenderDirection::RightToLeft)
+        .render(area, &mut buf);
+    print_scene("sparkline-rtl", &buf);
+}
+
+fn scene_sparkline_max_clamp() {
+    let area = Rect::new(0, 0, 16, 2);
+    let mut buf = Buffer::empty(area);
+    Sparkline::default()
+        .data([
+            Some(0),
+            Some(3),
+            None,
+            Some(7),
+            Some(12),
+            Some(5),
+            None,
+            Some(9),
+            Some(20),
+            Some(4),
+        ])
+        .max(10)
+        .absent_value_symbol("*")
+        .render(area, &mut buf);
+    print_scene("sparkline-max-clamp", &buf);
+}
+
+fn scene_sparkline_block() {
+    let area = Rect::new(0, 0, 20, 4);
+    let mut buf = Buffer::empty(area);
+    Sparkline::default()
+        .data([0, 1, 2, 3, 4, 5, 6, 7, 8, 7, 6, 5, 4, 3, 2, 1])
+        .bar_set(symbols::bar::THREE_LEVELS)
+        .block(Block::bordered().title("Spark"))
+        .render(area, &mut buf);
+    print_scene("sparkline-block", &buf);
+}
+
+// BarChart scenes for tools/oracle/src/main.rs (real
+// ratatui 0.30.2). Coordinator: add Bar, BarChart and
+// BarGroup to the existing ratatui::widgets use (Block,
+// Direction, Alignment and Line are already imported),
+// insert these fns before main, and add the four calls
+// in main, in this order, matching tools/scenes:
+//   scene_barchart_vertical();
+//   scene_barchart_groups();
+//   scene_barchart_horizontal();
+//   scene_barchart_labels();
+// Identical construction to tools/scenes: same areas,
+// values, labels, widths, gaps and alignments. Group
+// label alignment rides on the label Line upstream,
+// which is BarGroup.label_alignment on the Pirbaba side.
+
+fn scene_barchart_vertical() {
+    let area = Rect::new(0, 0, 24, 9);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .block(Block::bordered().title("Sales"))
+        .bar_width(3)
+        .bar_gap(1)
+        .data(BarGroup::new([
+            Bar::with_label("Jan", 10),
+            Bar::with_label("Feb", 20),
+            Bar::with_label("Mar", 15),
+            Bar::with_label("Apr", 5),
+        ]));
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-vertical", &buf);
+}
+
+fn scene_barchart_groups() {
+    let area = Rect::new(0, 0, 26, 8);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .block(Block::bordered().title("Groups"))
+        .bar_width(2)
+        .bar_gap(1)
+        .group_gap(3)
+        .data(
+            BarGroup::new([Bar::with_label("A", 2), Bar::with_label("B", 8)])
+                .label(Line::from("2024").alignment(Alignment::Center)),
+        )
+        .data(
+            BarGroup::new([Bar::with_label("C", 4), Bar::with_label("D", 6)])
+                .label(Line::from("2025").alignment(Alignment::Center)),
+        );
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-groups", &buf);
+}
+
+fn scene_barchart_horizontal() {
+    let area = Rect::new(0, 0, 20, 7);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .direction(Direction::Horizontal)
+        .data(BarGroup::new([
+            Bar::with_label("Jan", 10),
+            Bar::with_label("Feb", 20),
+            Bar::with_label("Mar", 5),
+            Bar::with_label("Apr", 15),
+        ]));
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-horizontal", &buf);
+}
+
+fn scene_barchart_labels() {
+    let area = Rect::new(0, 0, 28, 8);
+    let mut buf = Buffer::empty(area);
+    let chart = BarChart::default()
+        .bar_width(4)
+        .bar_gap(2)
+        .group_gap(2)
+        .data(
+            BarGroup::new([
+                Bar::with_label("Alpha", 10).text_value("10u"),
+                Bar::with_label("Beta", 4).text_value("4u"),
+            ])
+            .label(Line::from("first").alignment(Alignment::Right)),
+        )
+        .data(
+            BarGroup::new([
+                Bar::with_label("Gamma", 7).text_value("7u"),
+                Bar::with_label("Delta", 1).text_value("1u"),
+            ])
+            .label(Line::from("second").alignment(Alignment::Center)),
+        );
+    Widget::render(chart, area, &mut buf);
+    print_scene("barchart-labels", &buf);
+}
+
 fn main() {
     scene_plain_title();
     scene_rounded_centered();
@@ -419,4 +657,18 @@ fn main() {
     scene_scrollbar_vertical();
     scene_scrollbar_horizontal();
     scene_scrollbar_vertical_end();
+    scene_gauge_empty();
+    scene_gauge_partial();
+    scene_gauge_full();
+    scene_gauge_block();
+    scene_line_gauge();
+    scene_line_gauge_label();
+    scene_sparkline_levels();
+    scene_sparkline_rtl();
+    scene_sparkline_max_clamp();
+    scene_sparkline_block();
+    scene_barchart_vertical();
+    scene_barchart_groups();
+    scene_barchart_horizontal();
+    scene_barchart_labels();
 }

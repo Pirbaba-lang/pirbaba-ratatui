@@ -1,5 +1,44 @@
 # Changelog
 
+## 0.3.0
+
+Step 3: Gauge/LineGauge, Sparkline and BarChart, on
+released Pirbaba 0.13.1.
+
+- Gauge: percent/ratio (doshomik64, clamped instead of
+  upstream's panic), styled label with upstream rounding
+  and filled-part inversion, gauge style, unicode
+  eighths partial cell, block. LineGauge: ratio, label,
+  filled/unfilled styles and symbols, line sets
+  (including the deprecated line_set/gauge_style, kept
+  for parity), block.
+- Sparkline: values and absent items with per-bar
+  styles, explicit/auto max, left-to-right and
+  right-to-left, nine/three-level and custom bar sets,
+  all upstream markers (dot/block/bar/half-block and
+  the double-width braille/quadrant/sextant/octant
+  pixel tables), absent symbol/style, block. Exact
+  upstream integer tick quantization; values clamp to
+  0..1e15 instead of u64.
+- BarChart/BarGroup/Bar: vertical and horizontal,
+  bar width/gaps, group gap and labels, text_value,
+  value/label/group style layers, explicit/auto max,
+  nine/three-level bar sets, block. Exact upstream
+  integer tick math; plain-text labels, values clamp
+  to 0..1e12.
+- Frame gains render_gauge/render_line_gauge/
+  render_sparkline/render_bar_chart. Demo dashboard
+  shows the new widgets; consumer proof extended.
+- Cases grow 413 -> 688; differential scenes 25 -> 39
+  vs real ratatui 0.30.2. Free-function aliases
+  55 -> 66 per language (English/Banglish/Bangla).
+- No new Pirbaba problems found in Step 3; RT1-RT3
+  remain open with their workarounds.
+
+Not yet: Chart, Canvas, calendar, macros, and
+crossterm/event backends (the interactive backend
+waits on RT3). See docs/PARITY.md.
+
 ## 0.2.0
 
 Step 2: widgets breadth, on released Pirbaba 0.13.1.

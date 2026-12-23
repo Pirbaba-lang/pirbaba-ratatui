@@ -1,15 +1,16 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 2 (core + List/Table/Tabs/
-Scrollbar), measured against upstream ratatui 0.30.2.
+Honest matrix for Step 3 (core + List/Table/Tabs/
+Scrollbar/Gauge/LineGauge/Sparkline/BarChart), measured
+against upstream ratatui 0.30.2.
 "Have" means implemented and covered by the counted
-cases (tests/cases) and/or the 25 differential scenes
+cases (tests/cases) and/or the 39 differential scenes
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **17 have, 15 partial, 13 missing** (45 rows).
+Counts: **17 have, 18 partial, 10 missing** (45 rows).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -37,18 +38,18 @@ Counts: **17 have, 15 partial, 13 missing** (45 rows).
 | Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
 | Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
 | Terminal / backends | partial | test backend + ANSI emitter only; no viewport, cursor, or autoresize |
-| Symbols sets | partial | border + scrollbar sets; no full line/block/shade sets |
+| Symbols sets | partial | border + scrollbar + line + bar sets and marker tables; no shade set |
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
-| Frame extras | partial | render_list/table/tabs/scrollbar (+stateful); no cursor positioning |
+| Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart; no cursor positioning |
 | List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
 | Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, highlight row/column/cell; no flex/scroll_padding, solver divergence on undistributed space |
 | Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
 | Chart | missing | later step |
 | Canvas | missing | later step |
 | Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, 0.30.2 thumb math (not upstream main's later flush-at-end fix); state values clamp at 1e9, no orientation_and_symbol |
-| Sparkline | missing | later step |
-| BarChart | missing | later step |
-| Gauge / LineGauge | missing | later step |
+| Sparkline | partial | data/absent items, per-bar styles, max auto/explicit, direction, bar sets + custom glyphs, all markers incl. braille/quadrant/sextant/octant; values clamp 0..1e15 (upstream u64), no SparklineBar type |
+| BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, text_value, style layers; plain-text labels (no span styling), no custom bar set, values clamp 0..1e12 |
+| Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
 | calendar (Monthly) | missing | later step |
 | macros | missing | later step |
 | crossterm backend + events | missing | later step; no event reading at all yet |

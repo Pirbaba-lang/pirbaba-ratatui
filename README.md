@@ -8,13 +8,13 @@ docs/PIRBABA_PROBLEMS.md).
 
 Against ratatui **0.30.2** on released Pirbaba
 **0.13.1**: layout, style, text, buffer, symbols, the
-Block/Paragraph/Clear/List/Table/Tabs/Scrollbar
-widgets (with ListState/TableState/ScrollbarState),
-Terminal/Frame over a test backend, and an ANSI diff
-emitter. Everything else (Chart, Canvas, Sparkline,
-BarChart, Gauge, calendar, macros, crossterm and
-events) is missing and listed honestly in
-[docs/PARITY.md](docs/PARITY.md).
+Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/
+LineGauge/Sparkline/BarChart widgets (with
+ListState/TableState/ScrollbarState), Terminal/Frame
+over a test backend, and an ANSI diff emitter.
+Everything else (Chart, Canvas, calendar, macros,
+crossterm and events) is missing and listed honestly
+in [docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
 
@@ -52,8 +52,10 @@ The full API is in [docs/API.md](docs/API.md). Types
 keep their upstream English names (Rect, Layout,
 Style, Span, Line, Text, Buffer, Cell, Block,
 Paragraph, List, ListItem, ListState, Table, Row,
-TableState, Tabs, Scrollbar, ScrollbarState, Terminal,
-Frame; the table cell is TableCell because Cell is the
+TableState, Tabs, Scrollbar, ScrollbarState, Gauge,
+LineGauge, Sparkline, BarChart, BarGroup, Bar,
+Terminal, Frame; the table cell is TableCell because
+Cell is the
 buffer cell and Pirbaba has no type aliases);
 constructors and entry points are `rat_*` free
 functions with Banglish and Bangla aliases.
@@ -62,14 +64,14 @@ functions with Banglish and Bangla aliases.
 
 - `examples/demo` — dashboard scene (layout split,
   bordered blocks, Tabs, List, Table, styled
-  paragraph, Scrollbar) through Terminal/Frame,
-  printed as a snapshot.
+  paragraph, Scrollbar, Gauge, Sparkline, BarChart)
+  through Terminal/Frame, printed as a snapshot.
 - `examples/consumer` — small downstream consumer
   proof; prints one deterministic line.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 25 fixed scenes rendered by this package
+  harness: 39 fixed scenes rendered by this package
   and by real ratatui 0.30.2, compared byte for byte.
 
 ```sh
@@ -83,7 +85,7 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/cases/scenes and runs the
 counted cases, the other builds the real-ratatui oracle
-and diffs the 25 scenes.
+and diffs the 39 scenes.
 
 ## Status
 
