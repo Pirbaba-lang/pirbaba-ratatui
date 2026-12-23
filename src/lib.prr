@@ -11779,29 +11779,30 @@ shorashori kaj rtb_has(bits: songkhya, bit: songkhya) -> bul {
   ferot mittha;
 }
 // little-endian u16 load, pirbaba-libc libc_load16 shape
-onirapod kaj rtb_load16(p: songkhya, byte_off: songkhya) -> songkhya {
+kaj rtb_load16(p: songkhya, byte_off: songkhya) -> songkhya {
   onirapod {
     ferot poro8(p, byte_off) + poro8(p, byte_off + 1) * 256;
   }
 }
-onirapod kaj rtb_memkopi(dst: songkhya, src: songkhya, n: songkhya) -> songkhya {
+kaj rtb_memkopi(dst: songkhya, src: songkhya, n: songkhya) -> songkhya {
   onirapod { ferot memkopi(dst, src, n); }
 }
-// FFI wrappers: onirapod kaj like pirbaba-libc's, so
-// safe code can call them; c_int crosses as songkhya32.
-onirapod kaj rtb_tcgetattr(fd: songkhya, termios: songkhya) -> songkhya {
+// FFI wrappers: safe kaj with onirapod blocks inside
+// (onirapod kaj cannot be called from safe code,
+// CI 51258295451); c_int crosses as songkhya32.
+kaj rtb_tcgetattr(fd: songkhya, termios: songkhya) -> songkhya {
   onirapod { ferot rupantor::<songkhya>(tcgetattr(rupantor::<songkhya32>(fd), termios)); }
 }
-onirapod kaj rtb_tcsetattr(fd: songkhya, action: songkhya, termios: songkhya) -> songkhya {
+kaj rtb_tcsetattr(fd: songkhya, action: songkhya, termios: songkhya) -> songkhya {
   onirapod { ferot rupantor::<songkhya>(tcsetattr(rupantor::<songkhya32>(fd), rupantor::<songkhya32>(action), termios)); }
 }
-onirapod kaj rtb_cfmakeraw(termios: songkhya) -> songkhya {
+kaj rtb_cfmakeraw(termios: songkhya) -> songkhya {
   onirapod { ferot cfmakeraw(termios); }
 }
-onirapod kaj rtb_ioctl(fd: songkhya, request: songkhya, arg: songkhya) -> songkhya {
+kaj rtb_ioctl(fd: songkhya, request: songkhya, arg: songkhya) -> songkhya {
   onirapod { ferot rupantor::<songkhya>(ioctl(rupantor::<songkhya32>(fd), request, arg)); }
 }
-onirapod kaj rtb_write(fd: songkhya, buf: songkhya, n: songkhya) -> songkhya {
+kaj rtb_write(fd: songkhya, buf: songkhya, n: songkhya) -> songkhya {
   onirapod { ferot write(rupantor::<songkhya32>(fd), buf, n); }
 }
 // append ESC + tail; returns bytes appended
@@ -11954,22 +11955,22 @@ sthayi bodlano rtb_raw_saved: songkhya = 0;
 sthayi bodlano rtb_raw_work: songkhya = 0;
 sthayi bodlano rtb_raw_enabled: songkhya = 0;
 
-onirapod kaj rtb_raw_saved_get() -> songkhya {
+kaj rtb_raw_saved_get() -> songkhya {
   onirapod { ferot rtb_raw_saved; }
 }
-onirapod kaj rtb_raw_saved_set(v: songkhya) -> songkhya {
+kaj rtb_raw_saved_set(v: songkhya) -> songkhya {
   onirapod { rtb_raw_saved = v; ferot v; }
 }
-onirapod kaj rtb_raw_work_get() -> songkhya {
+kaj rtb_raw_work_get() -> songkhya {
   onirapod { ferot rtb_raw_work; }
 }
-onirapod kaj rtb_raw_work_set(v: songkhya) -> songkhya {
+kaj rtb_raw_work_set(v: songkhya) -> songkhya {
   onirapod { rtb_raw_work = v; ferot v; }
 }
-onirapod kaj rtb_raw_enabled_get() -> songkhya {
+kaj rtb_raw_enabled_get() -> songkhya {
   onirapod { ferot rtb_raw_enabled; }
 }
-onirapod kaj rtb_raw_enabled_set(v: songkhya) -> songkhya {
+kaj rtb_raw_enabled_set(v: songkhya) -> songkhya {
   onirapod { rtb_raw_enabled = v; ferot v; }
 }
 
@@ -13375,13 +13376,13 @@ kaj rat_event_text(ev: &Event, out: &bodlano nijlekha) -> songkhya {
 // and keys arrive a line at a time. Extern calls go
 // through onirapod kaj wrappers, the pirbaba-libc /
 // slice A shape; c_int crosses as songkhya32.
-onirapod kaj rte_malloc(n: songkhya) -> songkhya {
+kaj rte_malloc(n: songkhya) -> songkhya {
   onirapod { ferot malloc(n); }
 }
-onirapod kaj rte_read_fd(buf: songkhya, n: songkhya) -> songkhya {
+kaj rte_read_fd(buf: songkhya, n: songkhya) -> songkhya {
   onirapod { ferot read(rupantor::<c_int>(0), buf, n); }
 }
-onirapod kaj rte_poll_fd(pfd: songkhya,
+kaj rte_poll_fd(pfd: songkhya,
     timeout_ms: songkhya) -> songkhya {
   onirapod {
     ferot rupantor::<songkhya>(
