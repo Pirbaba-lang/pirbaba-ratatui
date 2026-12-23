@@ -65,6 +65,19 @@ jobs:
             echo "::error::Pirbaba $1.$2.$3 is below the 0.13.1 floor pirbaba-ratatui requires"
             exit 1
           fi
+      # Interactive example builds before any cargo
+      # target exists in the tree: pirbaba fetch of the
+      # path dependency walks the repo and chokes on
+      # cargo fingerprint dirs (CI 51258681355).
+      - name: Build interactive example (examples/interactive)
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          export PIRBABA_HOME="$PIRBABA_DEST"
+          cd examples/interactive
+          rm -rf vendor pirbaba.lock
+          "$PIRBABA_BIN" fetch
+          "$PIRBABA_BIN" build
+          ls -l interactive
       - name: Build Pirbaba scenes tool (tools/scenes)
         run: |
           PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
@@ -92,15 +105,6 @@ jobs:
           ORACLE: tools/oracle/target/release/ratatui-oracle
           SCENE_OUT: /tmp/scene-out
         run: sh scripts/scene_compare.sh
-      - name: Build interactive example (examples/interactive)
-        run: |
-          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
-          export PIRBABA_HOME="$PIRBABA_DEST"
-          cd examples/interactive
-          rm -rf vendor pirbaba.lock
-          "$PIRBABA_BIN" fetch
-          "$PIRBABA_BIN" build
-          ls -l interactive
       # No dependencies, edition 2021. Linux/glibc only
       # (posix_openpt route), which ubuntu-latest is.
       - name: Build pty harness (tools/pty-harness)

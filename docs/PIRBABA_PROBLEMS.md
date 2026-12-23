@@ -287,6 +287,29 @@ error location does not map to source
 - Ask: `bahir "C"` aliasing / scoping so libraries
   can bind libc without owning the global names.
 
+### RT9: path-dependency fetch walks unrelated tree dirs
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (build order workaround in CI).
+- Status: workaround (interactive example builds
+  before any cargo target exists in the tree).
+- Evidence: CI run 51258681355, differential job:
+  `pirbaba fetch` for examples/interactive (path
+  dependency on the repo root) failed with "cannot
+  read dependency files: ratatui (cannot open
+  directory at ../../../../tools/oracle/target/
+  release/build/thiserror-impl/.../pty-harness)".
+  Fetch walks the whole dependency tree, including
+  unrelated cargo target/ fingerprint dirs, and a
+  dangling entry fails the fetch. The same fetch
+  succeeds in a clean tree.
+- Expected: fetch copies the package's own files
+  (entry + declared sources), or skips target/ and
+  other build-output dirs, or tolerates unreadable
+  unrelated entries.
+- Ask: scope path-dependency fetch to package files
+  / honour ignore rules for build output.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -330,7 +353,7 @@ undocumented (CL52 family).
 ## Step 5 note
 
 Step 5 (interactive backend, package 0.5.0) found
-two new problems, RT7 and RT8 above. RT3 is worked
+three new problems, RT7, RT8 and RT9 above. RT3 is worked
 around, not fixed: the backend binds termios/ioctl/
 poll directly over libc FFI (the pirbaba-libc proven
 shapes), because the registry has no libc package to

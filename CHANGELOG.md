@@ -31,10 +31,12 @@ src/lib.prr following pirbaba-libc's proven shapes.
 - Cases grow 861 -> 1323 (61 backend + 401 events);
   differential buffer scenes stay 51, byte scenes
   6. Free-function aliases 78 -> 112 per language.
-- Two new Pirbaba problems. RT7: mutable globals
+- Three new Pirbaba problems. RT7: mutable globals
   unsupported in prebuilt packages (raw-mode saved
   state). RT8: extern symbol names pollute the
   global namespace (collides with pirbaba-libc).
+  RT9: path-dependency fetch walks unrelated cargo
+  target dirs and fails on dangling entries.
   RT1-RT6 remain open with workarounds.
 
 Not yet: calendar, macros, Fill/Logo/Mascot, Flex
