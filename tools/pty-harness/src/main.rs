@@ -58,6 +58,7 @@ const ECHO: u32 = 0x0008;
 const POLLIN: i16 = 0x1;
 const WNOHANG: c_int = 1;
 const SIGKILL: c_int = 9;
+const SIGWINCH: c_int = 28;
 const PHASE_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[repr(C)]
@@ -537,6 +538,11 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
     if unsafe { ioctl(session.slave, TIOCSWINSZ, &ws as *const Winsize) } != 0 {
         return Err(sys_err("ioctl TIOCSWINSZ resize"));
     }
+    // The kernel should SIGWINCH the foreground pgrp;
+    // send it explicitly too (CI runners may have the
+    // demo in a pgrp the tty does not signal), the
+    // assertion is the demo's handler + redraw path.
+    unsafe { kill(session.pid, SIGWINCH) };
     session.wait_from(mark, "footer redraw at row 20 after resize", |chunk| {
         contains(chunk, b"\x1b[20;1H")
             && stripped_contains(chunk, "j/k/arrows move, q quit")
