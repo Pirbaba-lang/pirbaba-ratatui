@@ -4,8 +4,20 @@
 
 Step 11: serde support — exact upstream ratatui
 0.30.2 JSON shapes for core types and widget
-states, on released Pirbaba 0.13.1. Proven counts
-are recorded in the docs-verdict commit after CI.
+states, on released Pirbaba 0.13.1.
+
+Proven in CI run 51281694822 (both jobs green, first
+push, no fix rounds) on Pirbaba 0.13.1: cases
+2508/2508 (2237 prior + 271 serde; PASS line +
+exit 0 in run_tests), run_tests 28/28, buffer
+scenes 77/77, byte scenes 11/11, both repeated
+under NO_COLOR=1 exact, layout matrix 1820/1820
+(degenerate-record flip caveat stands), serde
+differential 103/103 exact with roundtrip-oracle
+103/103 and roundtrip-pirbaba 103/103, pty harness
+PASS. Largest module canvas.prr 128,489 bytes;
+serde.prr 110,644 bytes; lib.prr splice 4,601
+bytes.
 
 - New src/ratatui/serde.prr: own JSON writer +
   strict parser (std JSON is DOM-only with no
