@@ -5,6 +5,14 @@
 Step 8: interactive hardening (crossterm row
 partial -> have), on released Pirbaba 0.13.1.
 
+**Proven:** CI 51270698686, both jobs green: cases
+1878/1878 (1725 prior + 153 Step 8), run_tests
+27/27, buffer scenes 61/61, byte scenes 9/9, both
+repeated exact under NO_COLOR=1, layout matrix
+1820/1820 (degenerate-record flip caveat stands),
+pty harness PASS including SIGWINCH resize redraw
+60x20. Lib 17,197 lines / 716,756 bytes.
+
 - NO_COLOR honoured with exact crossterm degradation
   (SetColors ESC[;m, underline/reset ESC[m, tail
   ESC[m x3 + ESC[0m); probed at backend construction,
