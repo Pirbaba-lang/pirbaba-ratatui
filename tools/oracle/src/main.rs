@@ -1020,7 +1020,6 @@ fn main() {
 // Coordinator:
 //   1. Extend the existing imports:
 //        use ratatui::backend::{Backend, CrosstermBackend};
-use ratatui::{Terminal, TerminalOptions, Viewport};
 //        use ratatui::layout::Position;
 //      (extend the existing ratatui::layout use line with
 //      Position; Backend must be in scope for draw /

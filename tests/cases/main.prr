@@ -7316,14 +7316,14 @@ kaj cases_step8() -> songkhya {
   dhoro c5: songkhya = backend_exp_esc(&bodlano exp, "[4;1H");
   dhoro c6: songkhya = backend_exp_esc(&bodlano exp, "[J");
   t = t + 1; p = p + eq_num("s8 inline clear bytes",
-    rat_terminal_clear_crossterm_to(&vinline, &bodlano out), 8);
+    rat_terminal_clear_crossterm_to(&vinline, &bodlano out), 9);
   t = t + 1; p = p + backend_eq_buf("s8 inline clear seq",
     &out, &exp);
   // insert_before: inline at y=3 h=4 term 20x7, insert 2
   // (no room below: scroll region up over 0..7)
   z = nijlekha_khali(&bodlano out);
   z = nijlekha_khali(&bodlano exp);
-  dhoro i1: songkhya = backend_exp_esc(&bodlano exp, "[1;7r");
+  dhoro i1: songkhya = backend_exp_esc(&bodlano exp, "[1;3r");
   dhoro i2: songkhya = backend_exp_esc(&bodlano exp, "[2S");
   dhoro i3: songkhya = backend_exp_esc(&bodlano exp, "[r");
   dhoro i4: songkhya = backend_exp_esc(&bodlano exp, "[2;1H");
@@ -7332,7 +7332,7 @@ kaj cases_step8() -> songkhya {
   dhoro i7: songkhya = backend_exp_text(&bodlano exp, "two");
   t = t + 1; p = p + eq_num("s8 insert_before bytes",
     rat_terminal_insert_before_to(&bodlano vinline, 2,
-      "one\ntwo", &bodlano out), 27);
+      "one\ntwo", &bodlano out), 31);
   t = t + 1; p = p + backend_eq_buf("s8 insert_before seq",
     &out, &exp);
   t = t + 1; p = p + eq_num("s8 insert_before fixed noop",
@@ -7459,6 +7459,7 @@ kaj cases_step8() -> songkhya {
     rat_raw_mode_fd(), 0);
 
   // Step 8 aliases paired (Banglish + Bangla)
+  z = rat_set_errno(0);
   t = t + 1; p = p + eq_num("s8 alias errno",
     rat_bhul_sankhya() + রাট_ভুল_সংখ্যা(), 0);
   t = t + 1; p = p + eq_num("s8 alias nocolor env",

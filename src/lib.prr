@@ -860,6 +860,15 @@ kaj rat_position_new(x: songkhya, y: songkhya) -> Position {
   dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
   ferot Position { st: buf };
 }
+// unclamped Position for (-1, -1) sentinels (hidden
+// cursor / cursor-get timeout); rat_position_new
+// clamps like upstream u16 coordinates
+kaj rt_position_raw(x: songkhya, y: songkhya) -> Position {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, x);
+  dhoro z2: songkhya = rt_wset(buf, 1, y);
+  ferot Position { st: buf };
+}
 bastobayon Position {
   kaj x(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
   kaj y(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
@@ -3464,7 +3473,7 @@ bastobayon Terminal {
   }
   // set cursor, or (-1, -1) when none (upstream: hidden)
   kaj cursor_position(&ami) -> Position {
-    jodi rtw_w(ami.st, 12) != 1 { ferot rat_position_new(0 - 1, 0 - 1); }
+    jodi rtw_w(ami.st, 12) != 1 { ferot rt_position_raw(0 - 1, 0 - 1); }
     ferot rat_position_new(rtw_w(ami.st, 10), rtw_w(ami.st, 11));
   }
   kaj buffer(&ami) -> Buffer {
@@ -15729,7 +15738,7 @@ kaj rat_cursor_position(r: &bodlano EventReader,
   dhoro f: songkhya = nijlekha_mukto(&bodlano out);
   dhoro bodlano waited: songkhya = 0;
   dhoro bodlano done: songkhya = 0;
-  dhoro bodlano result: Position = rat_position_new(0 - 1, 0 - 1);
+  dhoro bodlano result: Position = rt_position_raw(0 - 1, 0 - 1);
   jotokkhon done == 0 {
     // drain queued/parser events (not the ring: ring
     // entries are bycatch already set aside)
