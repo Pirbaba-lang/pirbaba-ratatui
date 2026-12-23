@@ -134,7 +134,7 @@ Free-function aliases: 270 English / 270 Banglish /
 270 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
 20 partial / 3 missing (docs/PARITY.md). Compiler
-problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
+problems RT1-RT11 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
 direct libc FFI, not fixed. Not 1.0, no API freeze.
 
 ## License

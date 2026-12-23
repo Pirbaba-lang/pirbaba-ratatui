@@ -344,6 +344,62 @@ error location does not map to source
   diagnostic; failing that, reserve the "const error"
   wording for actual const-expression failures.
 
+### RT11: cross-module forward references unresolved
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (module-split tax; every library
+  that outgrows one file pays it, and the workaround
+  is 159 hand-maintained declaration lines here).
+- Status: workaround (ghoshona decls + alias moved).
+- Evidence: Step 10 module split. Within one file,
+  free-fn forward references and type-alias forward
+  references resolve order-independently. Across
+  spliced modules they do not: CI 51277241163 red,
+  `error at vendor/ratatui/src/ratatui/widgets.prr:94:26
+  unknown name` on `rtg_set_percent(...)` defined in
+  the later gauge module; CI 51277589239 red,
+  `backend.prr:84:21 type mismatch` on `c_int`, whose
+  `prokashyo prokar` alias sat in the later events
+  module. The widget impls (hoisted for RT1) call 159
+  body helpers in later modules, each now bridged by
+  a `ghoshona` declaration at the top of widgets.prr
+  (the pirbaba-clap precedent, at 10x the count); the
+  c_int alias moved to backend.prr, the first FFI
+  module in splice order. Related split tax, already
+  filed by clap as CL53: `gopon` fields are
+  file-private with no pub(crate) form, so all 51
+  handle `st` fields lost `gopon` in the split
+  (CI 51277021561).
+- Expected: name resolution across a package's
+  spliced modules is order-independent, as it is
+  within one file; or the ordering rule (decls for
+  forward free fns, aliases before first use,
+  file-private fields) is documented in LANGUAGE.md
+  so split authors lay modules out correctly first
+  time.
+- Minimal repro (the shape that failed):
+
+  ```pirbaba
+  // src/lib.prr
+  byabohar pkg::a;
+  byabohar pkg::b;
+  // src/pkg/a.prr
+  kaj caller() -> songkhya { ferot helper(); }
+  // src/pkg/b.prr
+  kaj helper() -> songkhya { ferot 1; }
+  // error: unknown name helper (in a.prr)
+  ```
+
+- Workaround in tree: 159 `ghoshona` declarations in
+  src/ratatui/widgets.prr, c_int alias in
+  src/ratatui/backend.prr, `gopon` dropped from
+  handle fields.
+- Ask: order-independent cross-module resolution for
+  free fns and type aliases; failing that, document
+  the module ordering rules in LANGUAGE.md. A
+  pub(crate)-style field visibility (CL53) would let
+  split libraries keep handle internals private.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -453,6 +509,15 @@ land inside the existing hoisted bastobayon blocks
 (RT1), and SparklineBar's kathamo precedes
 bastobayon Sparkline. lib.prr grows past 800KB;
 the CL52-family module-size watch item stands.
+
+## Step 10 note
+
+Step 10 (structural, package 0.10.0) split lib.prr
+into src/ratatui/*.prr modules and widened widget
+style storage to a packed add/sub/underline word.
+The split surfaced RT11 above (cross-module forward
+references) and the CL53 gopon tax; both worked
+around in tree. RT1-RT10 unchanged.
 
 ## Fixed
 

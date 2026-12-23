@@ -16,7 +16,11 @@ narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
 Counts: **22 have, 20 partial, 3 missing** (45 rows).
-Step 9 hardened parity across core and widgets
+Step 10 was structural (module split + widget style
+storage widened to keep sub_modifier and underline
+colour); no row flipped, the Style extras and
+calendar partial reasons narrowed. Step 9 hardened
+parity across core and widgets
 (Buffer extras, shade, Color parsing, Masked,
 Stylize, Block titles/custom border set, Paragraph
 horizontal scroll, Table/Tabs bulk + styled

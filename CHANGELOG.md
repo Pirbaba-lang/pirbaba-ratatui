@@ -6,6 +6,21 @@ Step 10: structural — module split before the CL52
 cap bites, plus style-storage widening, on released
 Pirbaba 0.13.1.
 
+Proven in CI run 51278292622 (both jobs green) on
+Pirbaba 0.13.1: cases 2237/2237 (2195 prior + 42
+Step 10 underline/sub_modifier), run_tests 27/27,
+buffer scenes 77/77, byte scenes 11/11 (9 prior + 2
+underline/sub-modifier widget scenes), both repeated
+under NO_COLOR=1, layout matrix 1820/1820
+(degenerate-record flip caveat stands), pty harness
+PASS. Largest module canvas.prr 128,489 bytes;
+lib.prr splice 4,585 bytes. Fix rounds: 51277021561
+(gopon file-private fields, CL53), 51277241163
+(cross-module forward free fns, RT11 ghoshona decls),
+51277589239 (c_int alias ordering, RT11), 51277884509
+(calendar drop-check), 51278072498 (oracle
+Widget::render ambiguity).
+
 - Module split: src/lib.prr (825,197 bytes, ~175 KB
   of headroom under the ~1 MiB per-module cap) is now
   a splice over src/ratatui/*.prr in original source
