@@ -1,5 +1,42 @@
 # Changelog
 
+## 0.6.0
+
+Step 6: remaining small widgets, on released
+Pirbaba 0.13.1. Semantics pinned to the exact
+ratatui-widgets 0.3.2 crate (the upstream clone is
+ahead: Fill's empty-symbol panic, calendar
+first_day_of_week/week numbers and the calendar
+crate split are post-0.30.2 and not copied).
+
+- Fill: symbol + style per cell, clipping, empty
+  symbol clears (0.30.2 behaviour).
+- RatatuiLogo tiny/small and RatatuiMascot (art,
+  hardcoded indexed colours, eye default/red,
+  half-block pairing) exact; mascot clips where
+  upstream would panic outside the buffer.
+- calendar Monthly: Sunday-start month grid,
+  month/weekday headers, surrounding days,
+  CalendarEventStore + today (libc time/localtime_r,
+  gmtime_r fallback), block, width/height. Dates are
+  (year, month, day) triples clamped to 1..=9999;
+  proleptic Gregorian date math in Pirbaba
+  (days-from-civil), no chrono/time dependency.
+- Frame render_fill/render_logo/render_mascot/
+  render_monthly; demo gains a calendar/logo/mascot/
+  Fill row; consumer line extended.
+- Cases grow 1323 -> 1539 (34 Fill + 53 Logo +
+  69 Mascot + 60 calendar); differential buffer
+  scenes 51 -> 61, byte scenes stay 6. Aliases
+  112 -> 130 per language. Parity 18 have /
+  23 partial / 4 missing.
+- No new Pirbaba problems; RT1-RT9 remain open with
+  workarounds (today extends RT8's extern surface).
+
+Not yet: macros, Flex layout, serde, termion/
+termwiz/termina backends, viewport, cursor get,
+SIGWINCH resize, NO_COLOR. See docs/PARITY.md.
+
 ## 0.5.0
 
 Step 5: interactive backend (crossterm-equivalent),

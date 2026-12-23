@@ -1,8 +1,10 @@
 # API reference
 
-pirbaba-ratatui 0.3.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.6.0, mirroring ratatui 0.30.2 core
 and the List/Table/Tabs/Scrollbar/Gauge/LineGauge/
-Sparkline/BarChart widgets.
+Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
+RatatuiMascot/calendar Monthly widgets plus the
+crossterm backend and events.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -70,6 +72,10 @@ reusing).
   `RAT_BAR_SET_NINE_LEVELS` (0, default),
   `RAT_BAR_SET_THREE_LEVELS` (1), `RAT_BAR_SET_CUSTOM`
   (2, Sparkline custom glyphs only)
+- Logo sizes: `RAT_LOGO_TINY` (0, default, 15x2),
+  `RAT_LOGO_SMALL` (1, 27x2)
+- Mascot eye: `RAT_MASCOT_EYE_DEFAULT` (0),
+  `RAT_MASCOT_EYE_RED` (1)
 - Marker kinds (Sparkline): `RAT_MARKER_DOT` (0),
   `RAT_MARKER_BLOCK` (1), `RAT_MARKER_BAR` (2, Sparkline
   default), `RAT_MARKER_BRAILLE` (3),
@@ -1012,3 +1018,73 @@ RAT_EVENT_RESIZE exists for the size-check path.
 EOF and read error are not distinguished (no errno
 surface). See docs/PARITY.md for divergences
 (NO_COLOR, kitty functional keys, cursor report).
+
+## Fill
+
+`rat_fill_new(symbol)`, `rat_fill_default()` (symbol
+""), `rat_fill_render(fill, buf, area)` returns cells
+painted. Methods: `symbol(s)` and `style(s)` replace
+whole, `render(buf, area)`. Render intersects the
+area with the buffer and writes the symbol whole into
+every cell (wide/multi-codepoint symbols are stored
+entire per cell, no skip cells), applying the style
+patch-like: set fg/bg replace, unset leaves the cell
+colour, modifier mask unions in. An empty symbol is
+legal in 0.30.2 and clears cell symbols while the
+style still applies. Aliases: `rat_fill_notun`,
+`rat_fill_purbonirdharito`, `rat_fill_anko` (+ Bangla).
+
+## RatatuiLogo / RatatuiMascot
+
+`rat_logo_new(size)`, `rat_logo_tiny()`,
+`rat_logo_small()`, `rat_logo_default()` (tiny),
+`rat_logo_render(logo, buf, area)`. Methods:
+`size(s)`, `size_kind()`, `width()` (15/27),
+`height()` (2), `render(buf, area)`. The two art
+lines render at the area top-left with the default
+style (cell fg/bg/modifier survive), truncated to
+the area width and clipped to the buffer.
+
+`rat_mascot_new()`, `rat_mascot_default()`,
+`rat_mascot_render(m, buf, area)`. Methods:
+`set_eye(RAT_MASCOT_EYE_*)`, `eye()`, `width()` (32),
+`height()` (16), `render(buf, area)`. Colours are
+upstream's hardcoded indexed values (rat 252, hat
+231, eye 236 / red 196, terminal 232, border 237,
+cursor 248); only the fields upstream sets are
+written, empty art pairs leave cells untouched.
+Aliases: `rat_logo_notun/khudro/chhoto/
+purbonirdharito/anko`, `rat_mascot_notun/
+purbonirdharito/anko` (+ Bangla).
+
+## calendar Monthly
+
+Dates cross the API as (year, month, day) triples,
+clamped to year 1..=9999, month 1..=12, day
+1..=days_in_month (proleptic Gregorian, Sunday week
+start — first_day_of_week and week numbers are
+post-0.30.2 upstream and absent).
+
+`rat_calendar_event_store_new()`,
+`rat_calendar_event_store_today(style)` (libc
+time + localtime_r, gmtime_r fallback). Store
+methods: `add(year, month, day, style)` (last write
+wins), `get_style(year, month, day)`, `len()`.
+
+`rat_monthly_new(year, month, day, store)`,
+`rat_monthly_render(cal, buf, area)` returns rows
+drawn. Methods: `show_surrounding(style)`,
+`show_weekdays_header(style)`,
+`show_month_header(style)`, `default_style(style)`,
+`block(blk)`, `width()` (21 + block space),
+`height()` (week rows + headers + block space),
+`render(buf, area)`. The store handle is shared:
+later `add` calls are visible at render.
+
+Date helpers: `rat_date_days_in_month(year, month)`,
+`rat_date_weekday(year, month, day)` (0 = Sunday),
+`rat_date_is_leap_year(year)`. Aliases:
+`rat_monthly_notun/anko`,
+`rat_calendar_ghotona_bhandar_notun/aj`,
+`rat_tarikh_mashe_din/saptaher_din/leap_bachhor`
+(+ Bangla).

@@ -21,12 +21,15 @@ use ratatui::symbols;
 use ratatui::widgets::canvas::{
     Canvas, Circle, FilledLine, Line as CanvasLine, Map, MapResolution, Points, Rectangle,
 };
+use ratatui::widgets::calendar::{CalendarEventStore, Monthly};
 use ratatui::widgets::{
-    Axis, Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Chart, Clear, Dataset,
-    Gauge, GraphType, LegendPosition, LineGauge, List, ListDirection, ListState, Padding,
-    Paragraph, RenderDirection, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline,
-    StatefulWidget, Table, TableState, Tabs, Widget, Wrap,
+    Axis, Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Chart, Clear, Dataset, Fill,
+    Gauge, GraphType, LegendPosition, LineGauge, List, ListDirection, ListState, MascotEyeColor,
+    Padding, Paragraph, RatatuiLogo, RatatuiMascot, RenderDirection, Row, Scrollbar,
+    ScrollbarOrientation, ScrollbarState, Sparkline, StatefulWidget, Table, TableState, Tabs,
+    Widget, Wrap,
 };
+use time::{Date, Month};
 
 fn snapshot(buf: &Buffer) -> String {
     let width = usize::from(buf.area.width);
@@ -848,6 +851,96 @@ fn scene_chart_bar() {
     print_scene("chart-bar", &buf);
 }
 
+
+// ---- Step 6 scenes: Fill / Logo / Mascot / Monthly ----
+fn scene_fill_basic() {
+    let area = Rect::new(0, 0, 12, 4);
+    let mut buf = Buffer::empty(area);
+    Fill::new(".")
+        .style(Style::new().fg(Color::Red))
+        .render(Rect::new(1, 1, 10, 2), &mut buf);
+    print_scene("fill-basic", &buf);
+}
+fn scene_fill_symbol() {
+    let area = Rect::new(0, 0, 10, 3);
+    let mut buf = Buffer::empty(area);
+    Fill::new("•").render(area, &mut buf);
+    print_scene("fill-symbol", &buf);
+}
+fn scene_logo_tiny() {
+    let area = Rect::new(0, 0, 17, 3);
+    let mut buf = Buffer::empty(area);
+    RatatuiLogo::tiny().render(Rect::new(1, 0, 15, 2), &mut buf);
+    print_scene("logo-tiny", &buf);
+}
+fn scene_logo_small() {
+    let area = Rect::new(0, 0, 29, 3);
+    let mut buf = Buffer::empty(area);
+    RatatuiLogo::small().render(Rect::new(1, 0, 27, 2), &mut buf);
+    print_scene("logo-small", &buf);
+}
+fn scene_logo_clipped() {
+    let area = Rect::new(0, 0, 10, 2);
+    let mut buf = Buffer::empty(area);
+    RatatuiLogo::tiny().render(area, &mut buf);
+    print_scene("logo-clipped", &buf);
+}
+fn scene_mascot() {
+    let area = Rect::new(0, 0, 34, 17);
+    let mut buf = Buffer::empty(area);
+    RatatuiMascot::new().render(Rect::new(1, 0, 32, 16), &mut buf);
+    print_scene("mascot", &buf);
+}
+fn scene_mascot_clipped() {
+    let area = Rect::new(0, 0, 20, 10);
+    let mut buf = Buffer::empty(area);
+    RatatuiMascot::new()
+        .set_eye(MascotEyeColor::Red)
+        .render(area, &mut buf);
+    print_scene("mascot-clipped", &buf);
+}
+fn scene_calendar_dec_2026() {
+    let area = Rect::new(0, 0, 23, 10);
+    let mut buf = Buffer::empty(area);
+    let mut store = CalendarEventStore::default();
+    store.add(
+        Date::from_calendar_date(2026, Month::December, 25).unwrap(),
+        Style::new().fg(Color::Red).add_modifier(Modifier::BOLD),
+    );
+    let cal = Monthly::new(
+        Date::from_calendar_date(2026, Month::December, 1).unwrap(),
+        store,
+    )
+    .show_month_header(Style::new().add_modifier(Modifier::BOLD))
+    .show_weekdays_header(Style::new().fg(Color::Cyan))
+    .show_surrounding(Style::new().fg(Color::DarkGray))
+    .block(Block::bordered().title("Calendar"));
+    cal.render(area, &mut buf);
+    print_scene("calendar-dec-2026", &buf);
+}
+fn scene_calendar_feb_2024() {
+    let area = Rect::new(0, 0, 21, 7);
+    let mut buf = Buffer::empty(area);
+    let cal = Monthly::new(
+        Date::from_calendar_date(2024, Month::February, 1).unwrap(),
+        CalendarEventStore::default(),
+    )
+    .show_month_header(Style::new())
+    .show_weekdays_header(Style::new());
+    cal.render(area, &mut buf);
+    print_scene("calendar-feb-2024", &buf);
+}
+fn scene_calendar_feb_2015() {
+    let area = Rect::new(0, 0, 21, 4);
+    let mut buf = Buffer::empty(area);
+    let cal = Monthly::new(
+        Date::from_calendar_date(2015, Month::February, 1).unwrap(),
+        CalendarEventStore::default(),
+    );
+    cal.render(area, &mut buf);
+    print_scene("calendar-feb-2015", &buf);
+}
+
 fn main() {
     scene_plain_title();
     scene_rounded_centered();
@@ -900,6 +993,16 @@ fn main() {
     scene_chart_legend();
     scene_chart_two_datasets();
     scene_chart_bar();
+    scene_fill_basic();
+    scene_fill_symbol();
+    scene_logo_tiny();
+    scene_logo_small();
+    scene_logo_clipped();
+    scene_mascot();
+    scene_mascot_clipped();
+    scene_calendar_dec_2026();
+    scene_calendar_feb_2024();
+    scene_calendar_feb_2015();
     bytes_plain();
     bytes_fg();
     bytes_mods();

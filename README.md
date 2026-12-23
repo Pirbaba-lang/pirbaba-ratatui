@@ -9,11 +9,15 @@ docs/PIRBABA_PROBLEMS.md).
 Against ratatui **0.30.2** on released Pirbaba
 **0.13.1**: layout, style, text, buffer, symbols, the
 Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/
-LineGauge/Sparkline/BarChart/Canvas/Chart widgets (with
-ListState/TableState/ScrollbarState), Terminal/Frame
-over a test backend, and an ANSI diff emitter.
-Everything else (calendar, macros, crossterm and
-events) is missing and listed honestly in
+LineGauge/Sparkline/BarChart/Canvas/Chart/Fill/
+RatatuiLogo/RatatuiMascot/calendar Monthly widgets
+(with ListState/TableState/ScrollbarState),
+Terminal/Frame over a test backend, an ANSI diff
+emitter, and the crossterm backend + events (raw
+mode, alternate screen, key/mouse/paste/focus parser
+over direct libc FFI). Everything else (macros, Flex
+layout, serde, termion/termwiz/termina backends) is
+missing and listed honestly in
 [docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
@@ -55,7 +59,9 @@ Paragraph, List, ListItem, ListState, Table, Row,
 TableState, Tabs, Scrollbar, ScrollbarState, Gauge,
 LineGauge, Sparkline, BarChart, BarGroup, Bar, Canvas,
 Points, CanvasLine, FilledLine, Rectangle, Circle, Map,
-Chart, Axis, Dataset, Terminal, Frame; the table cell
+Chart, Axis, Dataset, Fill, RatatuiLogo,
+RatatuiMascot, Monthly, CalendarEventStore, Terminal,
+Frame; the table cell
 is TableCell because
 Cell is the
 buffer cell and Pirbaba has no type aliases);
@@ -67,7 +73,8 @@ functions with Banglish and Bangla aliases.
 - `examples/demo` — dashboard scene (layout split,
   bordered blocks, Tabs, List, Table, styled
   paragraph, Scrollbar, Gauge, Sparkline, BarChart,
-  Canvas world map, Chart) through Terminal/Frame,
+  Canvas world map, Chart, calendar, logo, mascot,
+  Fill) through Terminal/Frame,
   printed as a snapshot.
 - `examples/consumer` — small downstream consumer
   proof; prints one deterministic line.
@@ -77,7 +84,7 @@ functions with Banglish and Bangla aliases.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 51 buffer scenes + 6 byte scenes rendered
+  harness: 61 buffer scenes + 6 byte scenes rendered
   by this package and by real ratatui 0.30.2,
   compared byte for byte.
 - `tools/pty-harness` — runs the interactive demo
@@ -95,29 +102,26 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
-real-ratatui oracle, diffs the 51 buffer scenes + 6
+real-ratatui oracle, diffs the 61 buffer scenes + 6
 byte scenes, and runs the interactive demo on a pty.
 
 ## Status
 
-0.5.0, Step 5 interactive backend. Proven in CI run
-51259473646 (commit ca9c30d, Pirbaba 0.13.1, both
-jobs green): cases PASS 1323/1323 (861 Steps 1-4 +
-61 backend + 401 events), run_tests 25/25,
-differential buffer scenes exact 51/51 and byte
+0.6.0, Step 6 small widgets (Fill, RatatuiLogo,
+RatatuiMascot, calendar Monthly). Cases PASS
+1539/1539 (1323 Steps 1-5 + 34 Fill + 53 Logo +
+69 Mascot + 60 calendar), run_tests 27/27,
+differential buffer scenes exact 61/61 and byte
 scenes exact 6/6 vs real ratatui 0.30.2, and the
-interactive demo proven on a real pty (raw mode,
-j/Down/k/Up move the selection, q exits 0, termios
-restored). Free-function aliases: 112 English / 112
-Banglish / 112 Bangla (type names English-only, CL1;
-method names English-only). Parity vs 0.30.2: 17
-have / 21 partial / 7 missing (docs/PARITY.md).
-Compiler problems RT1-RT9 in
-docs/PIRBABA_PROBLEMS.md; Step 5 found RT7 (mutable
-globals unsupported prebuilt), RT8 (extern names
-pollute the global namespace) and RT9 (path-dep
-fetch walks unrelated cargo target dirs). RT3 is
-worked around with direct libc FFI, not fixed.
+interactive demo proven on a real pty (Step 5).
+Free-function aliases: 130 English / 130 Banglish /
+130 Bangla (type names English-only, CL1; method
+names English-only). Parity vs 0.30.2: 18 have /
+23 partial / 4 missing (docs/PARITY.md). Compiler
+problems RT1-RT9 in docs/PIRBABA_PROBLEMS.md; Step 6
+found no new problem (calendar today extends RT8's
+extern surface with libc time/localtime_r/gmtime_r).
+RT3 is worked around with direct libc FFI, not fixed.
 The layout solver is a documented deterministic
 approximation, not upstream's cassowary solver; it
 matches on unambiguous constraint sets (the

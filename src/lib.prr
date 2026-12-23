@@ -2,7 +2,8 @@
 // library): core layout, style, text, buffer and symbols,
 // plus Block, Paragraph, Clear, List, Table, Tabs,
 // Scrollbar, Gauge, LineGauge, Sparkline, BarChart,
-// Canvas and Chart widgets, Terminal/Frame, the
+// Canvas, Chart, Fill, RatatuiLogo, RatatuiMascot and
+// calendar Monthly widgets, Terminal/Frame, the
 // crossterm backend (raw mode, alternate screen,
 // mouse/paste/focus commands, ioctl size, cell-diff
 // draw) and crossterm-shaped events (key/mouse/paste/
@@ -10,8 +11,8 @@
 // Independent reimplementation for Pirbaba dogfooding; no
 // Rust source copied, not affiliated with the ratatui
 // project. Upstream reference: ratatui 0.30.2 @87dd4e3
-// (MIT). Status: package 0.5.0 (Step 5 interactive
-// backend);
+// (MIT). Status: package 0.6.0 (Step 6 small widgets:
+// Fill, RatatuiLogo, RatatuiMascot, calendar Monthly);
 // behaviour follows upstream for the covered surface,
 // with the documented divergences below and in
 // docs/PARITY.md.
@@ -406,6 +407,25 @@ sthir rat_legend_nai: songkhya = 8;
 স্থির রাট_লেজেন্ড_নিচ_ডান: সংখ্যা = ৬;
 স্থির রাট_লেজেন্ড_নিচ_বাম: সংখ্যা = ৭;
 স্থির রাট_লেজেন্ড_নেই: সংখ্যা = ৮;
+
+// ---- logo sizes (widgets::RatatuiLogoSize) ----
+// Tiny is the upstream default (2 rows x 15); Small is
+// 2 x 27.
+sthir RAT_LOGO_TINY: songkhya = 0;
+sthir RAT_LOGO_SMALL: songkhya = 1;
+sthir rat_logo_khudro: songkhya = 0;
+sthir rat_logo_chhoto: songkhya = 1;
+স্থির রাট_লোগো_ক্ষুদ্র: সংখ্যা = ০;
+স্থির রাট_লোগো_ছোট: সংখ্যা = ১;
+
+// ---- mascot eye states (widgets::MascotEyeColor) ----
+// Default is the upstream default.
+sthir RAT_MASCOT_EYE_DEFAULT: songkhya = 0;
+sthir RAT_MASCOT_EYE_RED: songkhya = 1;
+sthir rat_mascot_chokh_sadharon: songkhya = 0;
+sthir rat_mascot_chokh_lal: songkhya = 1;
+স্থির রাট_ম্যাসকট_চোখ_সাধারণ: সংখ্যা = ০;
+স্থির রাট_ম্যাসকট_চোখ_লাল: সংখ্যা = ১;
 
 // ---- handle types ----
 kathamo Rect { gopon st: songkhya }
@@ -2905,6 +2925,100 @@ bastobayon Chart {
   }
 }
 
+// ---- Step 6 widget types + impls (hoisted, RT1) ----
+kathamo Fill { gopon st: songkhya }
+
+bastobayon Fill {
+  // upstream symbol(s): replaces the stored symbol
+  kaj symbol(&ami, s: &lekha) -> songkhya {
+    ferot rfl_set_symbol(ami.st, s);
+  }
+  // upstream style(s): replaces the stored style whole
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 2, s);
+  }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rfl_render(ami.st, buf, area);
+  }
+}
+
+kathamo RatatuiLogo { gopon st: songkhya }
+kathamo RatatuiMascot { gopon st: songkhya }
+
+bastobayon RatatuiLogo {
+  // upstream size(Size); unknown kinds clamp to tiny
+  kaj size(&ami, s: songkhya) -> songkhya {
+    ferot rlg_set_size(ami.st, s);
+  }
+  kaj size_kind(&ami) -> songkhya { ferot rtw_w(ami.st, 0); }
+  kaj width(&ami) -> songkhya {
+    jodi rtw_w(ami.st, 0) == RAT_LOGO_SMALL { ferot 27; }
+    ferot 15;
+  }
+  kaj height(&ami) -> songkhya { ferot 2; }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rlg_render(ami.st, buf, area);
+  }
+}
+
+bastobayon RatatuiMascot {
+  // upstream set_eye(MascotEyeColor); unknown kinds clamp
+  // to the default eye
+  kaj set_eye(&ami, eye: songkhya) -> songkhya {
+    ferot rms_set_eye(ami.st, eye);
+  }
+  kaj eye(&ami) -> songkhya { ferot rtw_w(ami.st, 0); }
+  kaj width(&ami) -> songkhya { ferot 32; }
+  kaj height(&ami) -> songkhya { ferot 16; }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rms_render(ami.st, buf, area);
+  }
+}
+
+kathamo Monthly { gopon st: songkhya }
+kathamo CalendarEventStore { gopon st: songkhya }
+
+bastobayon CalendarEventStore {
+  // upstream add(date, style): last write wins
+  kaj add(&ami, year: songkhya, month: songkhya, day: songkhya,
+      style: &Style) -> songkhya {
+    ferot rcal_store_add(ami.st, year, month, day, style);
+  }
+  // upstream DateStyler::get_style: Style::default when
+  // the date was never added
+  kaj get_style(&ami, year: songkhya, month: songkhya,
+      day: songkhya) -> Style {
+    ferot rcal_store_get_style(ami.st, year, month, day);
+  }
+  kaj len(&ami) -> songkhya { ferot rtw_w(ami.st, 1); }
+}
+
+bastobayon Monthly {
+  kaj show_surrounding(&ami, style: &Style) -> songkhya {
+    ferot rcal_set_flag_style(ami.st, 5, 6, style);
+  }
+  kaj show_weekdays_header(&ami, style: &Style) -> songkhya {
+    ferot rcal_set_flag_style(ami.st, 9, 10, style);
+  }
+  kaj show_month_header(&ami, style: &Style) -> songkhya {
+    ferot rcal_set_flag_style(ami.st, 13, 14, style);
+  }
+  kaj default_style(&ami, style: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 17, style);
+  }
+  kaj block(&ami, blk: &Block) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 20, blk.st);
+    ferot rtw_wset(ami.st, 21, 1);
+  }
+  kaj width(&ami) -> songkhya { ferot rcal_width(ami.st); }
+  kaj height(&ami) -> songkhya { ferot rcal_height(ami.st); }
+  // rows drawn (upstream Widget::render returns ())
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rcal_render(ami.st, buf, area);
+  }
+}
+
+
 bastobayon Frame {
   kaj area(&ami) -> Rect {
     ferot rat_rect_new(rtw_w(ami.st, 1), rtw_w(ami.st, 2),
@@ -2979,6 +3093,23 @@ bastobayon Frame {
   kaj render_chart(&ami, chart: &Chart, area: &Rect) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
     ferot rat_chart_render(chart, &bodlano buf, area);
+  }
+  // Step 6 widget renders, same free-fn pattern (RT1).
+  kaj render_fill(&ami, fill: &Fill, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_fill_render(fill, &bodlano buf, area);
+  }
+  kaj render_logo(&ami, logo: &RatatuiLogo, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_logo_render(logo, &bodlano buf, area);
+  }
+  kaj render_mascot(&ami, mascot: &RatatuiMascot, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_mascot_render(mascot, &bodlano buf, area);
+  }
+  kaj render_monthly(&ami, cal: &Monthly, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_monthly_render(cal, &bodlano buf, area);
   }
 }
 
@@ -13803,4 +13934,956 @@ kaj rat_ghotona_poruya_poro(r: &bodlano EventReader) -> Event {
 }
 কাজ রাট_ঘটনা_পড়ুয়া_পড়ো(r: &bodlano EventReader) -> Event {
   ferot rat_event_reader_read(r);
+}
+
+// ================= Step 6 bodies =================
+// ================= Step 6: Fill =================
+// Fill slice (Step 6 widgets breadth): the Fill widget,
+// following upstream ratatui 0.30.2 / ratatui-widgets
+// 0.3.2 src/fill.rs, no Rust source copied. Handle
+// struct, word-buffer storage, rfl_ internal prefix.
+// Setters mutate in place and return 1; render returns
+// the number of cells painted (0 when the clipped area
+// is empty).
+//
+// ---- Fill body (coordinator: after the hoisted impls) ----
+
+// copy the symbol text into words 0/1, replacing any
+// symbol already stored (the old copy is leaked, as
+// elsewhere in this library)
+kaj rfl_set_symbol(st: songkhya, s: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rtw_dup_lekha(s));
+  dhoro b: songkhya = rtw_wset(st, 1, s.doirgho());
+  ferot 1;
+}
+
+kaj rfl_new(symbol: &lekha) -> songkhya {
+  dhoro st: songkhya = rtw_buf(16);
+  dhoro a: songkhya = rfl_set_symbol(st, symbol);
+  dhoro b: songkhya = rtw_style_blank(st, 2);
+  ferot st;
+}
+
+// upstream render for &Fill, step for step: intersect
+// with the buffer (empty: return 0), then for every
+// position in the clipped area set the cell symbol
+// whole and apply the stored style. Cells are written
+// directly (rt_cell_at + rt_set_text), never through
+// set_string, whose grapheme walk would split a wide
+// or multi-codepoint symbol across cells and drop an
+// empty one. The style apply replicates
+// Cell::set_style from the stored words: a set fg/bg
+// replaces, an unset one (-1) leaves the cell colour
+// untouched, and the effective modifier mask is
+// unioned into the cell modifier (add = mask, sub = 0,
+// the sub having been lost when the style was stored).
+// Returns the number of cells painted.
+kaj rfl_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  jodi st == 0 { ferot 0; }
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro sym_p: songkhya = rtw_w(st, 0);
+  dhoro sym_l: songkhya = rtw_w(st, 1);
+  dhoro fg: songkhya = rtw_w(st, 2);
+  dhoro bg: songkhya = rtw_w(st, 3);
+  dhoro mods: songkhya = rtw_w(st, 4);
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano y: songkhya = clipped.y();
+  jotokkhon y < clipped.bottom() {
+    dhoro bodlano x: songkhya = clipped.x();
+    jotokkhon x < clipped.right() {
+      dhoro rec: songkhya = rt_cell_at(buf.st, x, y);
+      jodi rec != 0 {
+        dhoro z1: songkhya = rt_set_text(rec, 0, 1, sym_p, sym_l);
+        jodi fg != 0 - 1 {
+          dhoro z2: songkhya = rt_wset(rec, 2, fg);
+        }
+        jodi bg != 0 - 1 {
+          dhoro z3: songkhya = rt_wset(rec, 3, bg);
+        }
+        dhoro z4: songkhya = rt_wset(rec, 4,
+          rt_or(rt_w(rec, 4), mods));
+        count = count + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  ferot count;
+}
+
+kaj rat_fill_new(symbol: &lekha) -> Fill {
+  ferot Fill { st: rfl_new(symbol) };
+}
+// upstream Default: symbol "" and the default style
+kaj rat_fill_default() -> Fill {
+  ferot Fill { st: rfl_new("") };
+}
+kaj rat_fill_render(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rfl_render(fill.st, buf, area);
+}
+
+// ---- fill aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1). Type and method names stay English, as in
+// Step 1.
+kaj rat_fill_notun(symbol: &lekha) -> Fill { ferot rat_fill_new(symbol); }
+কাজ রাট_ভরাট_নতুন(symbol: &lekha) -> Fill { ferot rat_fill_new(symbol); }
+kaj rat_fill_purbonirdharito() -> Fill { ferot rat_fill_default(); }
+কাজ রাট_ভরাট_পূর্বনির্ধারিত() -> Fill { ferot rat_fill_default(); }
+kaj rat_fill_anko(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_fill_render(fill, buf, area);
+}
+কাজ রাট_ভরাট_আঁকো(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_fill_render(fill, buf, area);
+}
+
+// ================= RatatuiLogo / RatatuiMascot =================
+// Step 6 slice: the RatatuiLogo and RatatuiMascot widgets
+// (upstream ratatui-widgets 0.3.2 logo.rs / mascot.rs).
+// ---- logo body ----
+
+// unknown size kinds clamp to tiny (see header)
+kaj rlg_clamp_size(size: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL { ferot RAT_LOGO_SMALL; }
+  ferot RAT_LOGO_TINY;
+}
+kaj rlg_set_size(st: songkhya, size: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(st, 0, rlg_clamp_size(size));
+  ferot 1;
+}
+// the two art lines of each size, upstream logo.rs data:
+// tiny is 15 cells wide, small 27, every glyph width 1
+kaj rlg_line_ptr(size: songkhya, row: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL {
+    jodi row == 0 { ferot rt_lekha_ptr("█▀▀▄ ▄▀▀▄▝▜▛▘▄▀▀▄▝▜▛▘█  █ █"); }
+    ferot rt_lekha_ptr("█▀▀▄ █▀▀█ ▐▌ █▀▀█ ▐▌ ▀▄▄▀ █");
+  }
+  jodi row == 0 { ferot rt_lekha_ptr("▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌"); }
+  ferot rt_lekha_ptr("▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌");
+}
+kaj rlg_line_len(size: songkhya, row: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL {
+    jodi row == 0 { ferot 73; }
+    ferot 69;
+  }
+  jodi row == 0 { ferot 43; }
+  ferot 41;
+}
+kaj rlg_width(size: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL { ferot 27; }
+  ferot 15;
+}
+// upstream Text::raw(logo).render(area, buf): both lines
+// at the area's top-left with the default (patch-nothing)
+// style, truncated to the area width, clipped to the
+// buffer; a line starting outside the buffer is skipped
+// whole. Returns cells written.
+kaj rlg_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  jodi area.is_empty() { ferot 0; }
+  dhoro size: songkhya = rlg_clamp_size(rtw_w(st, 0));
+  dhoro clip_w: songkhya = rtw_min(rlg_width(size), area.width());
+  dhoro buf_area: Rect = buf.area();
+  dhoro blank: Style = rat_style_new();
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano row: songkhya = 0;
+  jotokkhon row < 2 {
+    jodi row < area.height() {
+      dhoro y: songkhya = area.y() + row;
+      dhoro bodlano inside: songkhya = 1;
+      jodi area.x() < buf_area.x() { inside = 0; }
+      jodi area.x() >= buf_area.right() { inside = 0; }
+      jodi y < buf_area.y() { inside = 0; }
+      jodi y >= buf_area.bottom() { inside = 0; }
+      jodi inside == 1 {
+        dhoro used: songkhya = rtw_render_clip(buf, area.x(), y,
+          rlg_line_ptr(size, row), rlg_line_len(size, row),
+          0, clip_w, &blank);
+        count = count + rtw_min(clip_w, buf_area.right() - area.x());
+      }
+    }
+    row = row + 1;
+  }
+  ferot count;
+}
+
+kaj rat_logo_new(size: songkhya) -> RatatuiLogo {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro z: songkhya = rlg_set_size(st, size);
+  ferot RatatuiLogo { st: st };
+}
+kaj rat_logo_tiny() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_TINY);
+}
+kaj rat_logo_small() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_SMALL);
+}
+// upstream Default: the tiny logo
+kaj rat_logo_default() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_TINY);
+}
+kaj rat_logo_render(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rlg_render(logo.st, buf, area);
+}
+
+// ---- mascot body ----
+
+// unknown eye kinds clamp to the default eye (see header)
+kaj rms_clamp_eye(eye: songkhya) -> songkhya {
+  jodi eye == RAT_MASCOT_EYE_RED { ferot RAT_MASCOT_EYE_RED; }
+  ferot RAT_MASCOT_EYE_DEFAULT;
+}
+kaj rms_set_eye(st: songkhya, eye: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(st, 0, rms_clamp_eye(eye));
+  ferot 1;
+}
+// the 32 art rows, upstream mascot.rs data after indoc
+// dedent (min indent 4). Row lengths differ; render
+// zip-truncates each pair, as upstream. Legend: space =
+// empty, the full block = rat, h = hat, e = eye, the
+// light shade = terminal, the medium shade = terminal
+// border, the dark shade = terminal cursor.
+kaj rms_art_ptr(row: songkhya) -> songkhya {
+  jodi row == 0 { ferot rt_lekha_ptr("               hhh"); }
+  jodi row == 1 { ferot rt_lekha_ptr("             hhhhhh"); }
+  jodi row == 2 { ferot rt_lekha_ptr("            hhhhhhh"); }
+  jodi row == 3 { ferot rt_lekha_ptr("           hhhhhhhh"); }
+  jodi row == 4 { ferot rt_lekha_ptr("          hhhhhhhhh"); }
+  jodi row == 5 { ferot rt_lekha_ptr("         hhhhhhhhhh"); }
+  jodi row == 6 { ferot rt_lekha_ptr("        hhhhhhhhhhhh"); }
+  jodi row == 7 { ferot rt_lekha_ptr("        hhhhhhhhhhhhh"); }
+  jodi row == 8 { ferot rt_lekha_ptr("        hhhhhhhhhhhhh     ██████"); }
+  jodi row == 9 { ferot rt_lekha_ptr("         hhhhhhhhhhh    ████████"); }
+  jodi row == 10 { ferot rt_lekha_ptr("              hhhhh ███████████"); }
+  jodi row == 11 { ferot rt_lekha_ptr("               hhh ██ee████████"); }
+  jodi row == 12 { ferot rt_lekha_ptr("                h █████████████"); }
+  jodi row == 13 { ferot rt_lekha_ptr("            ████ █████████████"); }
+  jodi row == 14 { ferot rt_lekha_ptr("           █████████████████"); }
+  jodi row == 15 { ferot rt_lekha_ptr("           ████████████████"); }
+  jodi row == 16 { ferot rt_lekha_ptr("           ████████████████"); }
+  jodi row == 17 { ferot rt_lekha_ptr("            ███ ██████████"); }
+  jodi row == 18 { ferot rt_lekha_ptr("          ▒▒    █████████"); }
+  jodi row == 19 { ferot rt_lekha_ptr("         ▒░░▒   █████████"); }
+  jodi row == 20 { ferot rt_lekha_ptr("        ▒░░░░▒ ██████████"); }
+  jodi row == 21 { ferot rt_lekha_ptr("       ▒░░▓░░░▒ █████████"); }
+  jodi row == 22 { ferot rt_lekha_ptr("      ▒░░▓▓░░░░▒ ████████"); }
+  jodi row == 23 { ferot rt_lekha_ptr("     ▒░░░░░░░░░░▒ ██████████"); }
+  jodi row == 24 { ferot rt_lekha_ptr("    ▒░░░░░░░░░░░░▒ ██████████"); }
+  jodi row == 25 { ferot rt_lekha_ptr("   ▒░░░░░░░▓▓░░░░░▒ █████████"); }
+  jodi row == 26 { ferot rt_lekha_ptr("  ▒░░░░░░░░░▓▓░░░░░▒ ████  ███"); }
+  jodi row == 27 { ferot rt_lekha_ptr(" ▒░░░░░░░░░░░░░░░░░░▒ ██   ███"); }
+  jodi row == 28 { ferot rt_lekha_ptr("▒░░░░░░░░░░░░░░░░░░░░▒ █   ███"); }
+  jodi row == 29 { ferot rt_lekha_ptr("▒░░░░░░░░░░░░░░░░░░░░░▒   ███"); }
+  jodi row == 30 { ferot rt_lekha_ptr(" ▒░░░░░░░░░░░░░░░░░░░░░▒ ███"); }
+  jodi row == 31 { ferot rt_lekha_ptr("  ▒░░░░░░░░░░░░░░░░░░░░░▒ █"); }
+  ferot rt_lekha_ptr("");
+}
+kaj rms_art_len(row: songkhya) -> songkhya {
+  jodi row == 0 { ferot 18; }
+  jodi row == 1 { ferot 19; }
+  jodi row == 2 { ferot 19; }
+  jodi row == 3 { ferot 19; }
+  jodi row == 4 { ferot 19; }
+  jodi row == 5 { ferot 19; }
+  jodi row == 6 { ferot 20; }
+  jodi row == 7 { ferot 21; }
+  jodi row == 8 { ferot 44; }
+  jodi row == 9 { ferot 48; }
+  jodi row == 10 { ferot 53; }
+  jodi row == 11 { ferot 51; }
+  jodi row == 12 { ferot 57; }
+  jodi row == 13 { ferot 64; }
+  jodi row == 14 { ferot 62; }
+  jodi row == 15 { ferot 59; }
+  jodi row == 16 { ferot 59; }
+  jodi row == 17 { ferot 52; }
+  jodi row == 18 { ferot 47; }
+  jodi row == 19 { ferot 51; }
+  jodi row == 20 { ferot 57; }
+  jodi row == 21 { ferot 59; }
+  jodi row == 22 { ferot 61; }
+  jodi row == 23 { ferot 72; }
+  jodi row == 24 { ferot 77; }
+  jodi row == 25 { ferot 79; }
+  jodi row == 26 { ferot 80; }
+  jodi row == 27 { ferot 80; }
+  jodi row == 28 { ferot 82; }
+  jodi row == 29 { ferot 81; }
+  jodi row == 30 { ferot 80; }
+  jodi row == 31 { ferot 75; }
+  ferot 0;
+}
+// upstream color_for: the hardcoded indexed colour of an
+// art codepoint, or -1 for none (empty and anything else)
+kaj rms_color_for(cp: songkhya, eye: songkhya) -> songkhya {
+  jodi cp == 9608 { ferot rat_color_indexed(252); }
+  jodi cp == 104 { ferot rat_color_indexed(231); }
+  jodi cp == 101 {
+    jodi eye == RAT_MASCOT_EYE_RED {
+      ferot rat_color_indexed(196);
+    }
+    ferot rat_color_indexed(236);
+  }
+  jodi cp == 9617 { ferot rat_color_indexed(232); }
+  jodi cp == 9619 { ferot rat_color_indexed(248); }
+  jodi cp == 9618 { ferot rat_color_indexed(237); }
+  ferot 0 - 1;
+}
+// one art codepoint at byte i of a line: cp * 8 + byte_len
+// (rtw_utf8_decode's packing); past the end reads as the
+// empty codepoint with byte_len 0, which ends the zip
+kaj rms_cp_at(p: songkhya, len: songkhya, i: songkhya) -> songkhya {
+  jodi i >= len { ferot 32 * 8; }
+  ferot rtw_utf8_decode(p, len, i);
+}
+// upstream render, step for step (see header). Codepoints:
+// empty 32, rat 9608, hat 104, eye 101, terminal 9617,
+// terminal border 9618, terminal cursor 9619.
+kaj rms_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro eye: songkhya = rms_clamp_eye(rtw_w(st, 0));
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano row: songkhya = 0;
+  jotokkhon row < 16 {
+    dhoro y: songkhya = clipped.y() + row;
+    jodi y < clipped.bottom() {
+      dhoro p1: songkhya = rms_art_ptr(row * 2);
+      dhoro l1: songkhya = rms_art_len(row * 2);
+      dhoro p2: songkhya = rms_art_ptr(row * 2 + 1);
+      dhoro l2: songkhya = rms_art_len(row * 2 + 1);
+      dhoro bodlano i1: songkhya = 0;
+      dhoro bodlano i2: songkhya = 0;
+      dhoro bodlano col: songkhya = 0;
+      dhoro bodlano done: bul = mittha;
+      jotokkhon done == mittha {
+        jodi i1 >= l1 { done = sotto; }
+        jodi i2 >= l2 { done = sotto; }
+        jodi clipped.x() + col >= clipped.right() { done = sotto; }
+        jodi done == mittha {
+          dhoro d1: songkhya = rms_cp_at(p1, l1, i1);
+          dhoro d2: songkhya = rms_cp_at(p2, l2, i2);
+          dhoro c1: songkhya = d1 / 8;
+          dhoro c2: songkhya = d2 / 8;
+          i1 = i1 + (d1 % 8);
+          i2 = i2 + (d2 % 8);
+          // upstream (fg, bg) match arms, in order; -1 is
+          // None (leave the cell field untouched)
+          dhoro bodlano fg: songkhya = 0 - 1;
+          dhoro bodlano bg: songkhya = 0 - 1;
+          jodi c1 == 32 {
+            jodi c2 == 32 {
+              fg = 0 - 1;
+              bg = 0 - 1;
+            } nahole {
+              fg = rms_color_for(c2, eye);
+            }
+          } nahole jodi c2 == 32 {
+            fg = rms_color_for(c1, eye);
+          } nahole jodi c1 == 9617 {
+            jodi c2 == 9618 {
+              fg = rms_color_for(9618, eye);
+              bg = rms_color_for(9617, eye);
+            } nahole {
+              fg = rms_color_for(c2, eye);
+              bg = rms_color_for(9617, eye);
+            }
+          } nahole jodi c2 == 9617 {
+            fg = rms_color_for(c1, eye);
+            bg = rms_color_for(9617, eye);
+          } nahole {
+            fg = rms_color_for(c1, eye);
+            bg = rms_color_for(c2, eye);
+          }
+          // upstream symbol match arms, in order; 0 is
+          // None, which happens only for the empty pair
+          dhoro bodlano sym: songkhya = 0;
+          jodi c1 == 32 {
+            jodi c2 == 32 {
+              sym = 0;
+            } nahole jodi c2 == 9617 {
+              sym = 9600;
+            } nahole {
+              sym = 9604;
+            }
+          } nahole jodi c1 == 9617 {
+            jodi c2 == 9617 {
+              sym = 32;
+            } nahole jodi c2 == 32 {
+              sym = 9600;
+            } nahole {
+              sym = 9604;
+            }
+          } nahole jodi c2 == 32 {
+            sym = 9600;
+          } nahole jodi c2 == 9617 {
+            sym = 9600;
+          } nahole jodi c1 == c2 {
+            sym = 9608;
+          } nahole {
+            sym = 9600;
+          }
+          jodi sym != 0 {
+            dhoro bodlano style: Style = rat_style_new();
+            jodi fg != 0 - 1 { dhoro a: songkhya = style.fg(fg); }
+            jodi bg != 0 - 1 { dhoro b: songkhya = style.bg(bg); }
+            dhoro x: songkhya = clipped.x() + col;
+            jodi sym == 9600 {
+              dhoro w1: songkhya = buf.set_string(x, y, "▀", &style);
+            }
+            jodi sym == 9604 {
+              dhoro w2: songkhya = buf.set_string(x, y, "▄", &style);
+            }
+            jodi sym == 9608 {
+              dhoro w3: songkhya = buf.set_string(x, y, "█", &style);
+            }
+            jodi sym == 32 {
+              dhoro w4: songkhya = buf.set_string(x, y, " ", &style);
+            }
+            count = count + 1;
+          }
+          col = col + 1;
+        }
+      }
+    }
+    row = row + 1;
+  }
+  ferot count;
+}
+
+kaj rat_mascot_new() -> RatatuiMascot {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro z: songkhya = rms_set_eye(st, RAT_MASCOT_EYE_DEFAULT);
+  ferot RatatuiMascot { st: st };
+}
+// upstream Default: same as new
+kaj rat_mascot_default() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+kaj rat_mascot_render(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rms_render(m.st, buf, area);
+}
+
+// ---- logo / mascot aliases (Banglish + Bangla, 1:1:1) ----
+kaj rat_logo_notun(size: songkhya) -> RatatuiLogo {
+  ferot rat_logo_new(size);
+}
+কাজ রাট_লোগো_নতুন(size: songkhya) -> RatatuiLogo {
+  ferot rat_logo_new(size);
+}
+kaj rat_logo_khudro() -> RatatuiLogo { ferot rat_logo_tiny(); }
+কাজ রাট_লোগো_ক্ষুদ্র() -> RatatuiLogo { ferot rat_logo_tiny(); }
+kaj rat_logo_chhoto() -> RatatuiLogo { ferot rat_logo_small(); }
+কাজ রাট_লোগো_ছোট() -> RatatuiLogo { ferot rat_logo_small(); }
+kaj rat_logo_purbonirdharito() -> RatatuiLogo {
+  ferot rat_logo_default();
+}
+কাজ রাট_লোগো_পূর্বনির্ধারিত() -> RatatuiLogo {
+  ferot rat_logo_default();
+}
+kaj rat_logo_anko(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_logo_render(logo, buf, area);
+}
+কাজ রাট_লোগো_আঁকো(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_logo_render(logo, buf, area);
+}
+kaj rat_mascot_notun() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+কাজ রাট_ম্যাসকট_নতুন() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+kaj rat_mascot_purbonirdharito() -> RatatuiMascot {
+  ferot rat_mascot_default();
+}
+কাজ রাট_ম্যাসকট_পূর্বনির্ধারিত() -> RatatuiMascot {
+  ferot rat_mascot_default();
+}
+kaj rat_mascot_anko(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_mascot_render(m, buf, area);
+}
+কাজ রাট_ম্যাসকট_আঁকো(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_mascot_render(m, buf, area);
+}
+
+// ================= calendar Monthly =================
+// ---- rcal_ internal helpers ----
+
+// date clamps (time::Date range; see header)
+shorashori kaj rcal_clamp_year(year: songkhya) -> songkhya {
+  jodi year < 1 { ferot 1; }
+  jodi year > 9999 { ferot 9999; }
+  ferot year;
+}
+shorashori kaj rcal_clamp_month(month: songkhya) -> songkhya {
+  jodi month < 1 { ferot 1; }
+  jodi month > 12 { ferot 12; }
+  ferot month;
+}
+kaj rcal_is_leap(year: songkhya) -> songkhya {
+  dhoro y: songkhya = rcal_clamp_year(year);
+  jodi y % 400 == 0 { ferot 1; }
+  jodi y % 100 == 0 { ferot 0; }
+  jodi y % 4 == 0 { ferot 1; }
+  ferot 0;
+}
+kaj rcal_days_in_month(year: songkhya, month: songkhya) -> songkhya {
+  dhoro m: songkhya = rcal_clamp_month(month);
+  jodi m == 2 { ferot 28 + rcal_is_leap(year); }
+  jodi m == 4 { ferot 30; }
+  jodi m == 6 { ferot 30; }
+  jodi m == 9 { ferot 30; }
+  jodi m == 11 { ferot 30; }
+  ferot 31;
+}
+kaj rcal_clamp_day(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro dim: songkhya = rcal_days_in_month(year, month);
+  jodi day < 1 { ferot 1; }
+  jodi day > dim { ferot dim; }
+  ferot day;
+}
+// days since 1970-01-01, days-from-civil; the year
+// clamp keeps every division operand non-negative
+kaj rcal_days_from_civil(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro bodlano y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  jodi m <= 2 { y = y - 1; }
+  dhoro era: songkhya = y / 400;
+  dhoro yoe: songkhya = y - era * 400;
+  dhoro bodlano mp: songkhya = m + 9;
+  jodi m > 2 { mp = m - 3; }
+  dhoro doy: songkhya = (153 * mp + 2) / 5 + d - 1;
+  dhoro doe: songkhya = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  ferot era * 146097 + doe - 719468;
+}
+// 0 = Sunday .. 6 = Saturday (1970-01-01 was Thursday)
+kaj rcal_weekday(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro days: songkhya = rcal_days_from_civil(year, month, day);
+  dhoro bodlano r: songkhya = (days + 4) % 7;
+  jodi r < 0 { r = r + 7; }
+  ferot r;
+}
+// week rows for the display month (see header)
+kaj rcal_week_rows(year: songkhya, month: songkhya) -> songkhya {
+  dhoro wd: songkhya = rcal_weekday(year, month, 1);
+  dhoro dim: songkhya = rcal_days_in_month(year, month);
+  ferot (wd + dim + 6) / 7;
+}
+kaj rcal_month_name(month: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro m: songkhya = rcal_clamp_month(month);
+  jodi m == 1 { ferot rtw_jog(out, "January"); }
+  jodi m == 2 { ferot rtw_jog(out, "February"); }
+  jodi m == 3 { ferot rtw_jog(out, "March"); }
+  jodi m == 4 { ferot rtw_jog(out, "April"); }
+  jodi m == 5 { ferot rtw_jog(out, "May"); }
+  jodi m == 6 { ferot rtw_jog(out, "June"); }
+  jodi m == 7 { ferot rtw_jog(out, "July"); }
+  jodi m == 8 { ferot rtw_jog(out, "August"); }
+  jodi m == 9 { ferot rtw_jog(out, "September"); }
+  jodi m == 10 { ferot rtw_jog(out, "October"); }
+  jodi m == 11 { ferot rtw_jog(out, "November"); }
+  ferot rtw_jog(out, "December");
+}
+
+// ---- event store ----
+
+// record address for the clamped date, or 0
+kaj rcal_store_find(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya) -> songkhya {
+  jodi store_st == 0 { ferot 0; }
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  dhoro n: songkhya = rtw_w(store_st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rtw_w(store_st, 0) + i * 6 * 8;
+    jodi rtw_w(rec, 0) == y {
+      jodi rtw_w(rec, 1) == m {
+        jodi rtw_w(rec, 2) == d { ferot rec; }
+      }
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj rcal_store_add(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya, style: &Style) -> songkhya {
+  jodi store_st == 0 { ferot 0; }
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  dhoro bodlano rec: songkhya = rcal_store_find(store_st, y, m, d);
+  jodi rec == 0 {
+    rec = rt_arr_push(store_st, 0, 6);
+    dhoro a: songkhya = rtw_wset(rec, 0, y);
+    dhoro b: songkhya = rtw_wset(rec, 1, m);
+    dhoro c: songkhya = rtw_wset(rec, 2, d);
+  }
+  ferot rtw_style_store(rec, 3, style);
+}
+kaj rcal_store_get_style(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya) -> Style {
+  dhoro rec: songkhya = rcal_store_find(store_st, year, month, day);
+  jodi rec == 0 { ferot rat_style_new(); }
+  ferot rtw_style_at(rec, 3);
+}
+// event style words into a 3-word scratch; unset when
+// the store is absent or the date was never added
+kaj rcal_event_words(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya, out: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(out, 0, 0 - 1);
+  dhoro b: songkhya = rtw_wset(out, 1, 0 - 1);
+  dhoro c: songkhya = rtw_wset(out, 2, 0);
+  dhoro rec: songkhya = rcal_store_find(store_st, year, month, day);
+  jodi rec == 0 { ferot 0; }
+  dhoro d: songkhya = rtw_wset(out, 0, rtw_w(rec, 3));
+  dhoro e: songkhya = rtw_wset(out, 1, rtw_w(rec, 4));
+  dhoro f: songkhya = rtw_wset(out, 2, rtw_w(rec, 5));
+  ferot 1;
+}
+
+// ---- style patching over stored words ----
+
+// upstream Style::patch on effective-mask triples:
+// other's set fg/bg win, modifiers union
+kaj rcal_patch_style(fg1: songkhya, bg1: songkhya, mod1: songkhya,
+    fg2: songkhya, bg2: songkhya, mod2: songkhya) -> Style {
+  dhoro bodlano fg: songkhya = fg1;
+  jodi fg2 != 0 - 1 { fg = fg2; }
+  dhoro bodlano bg: songkhya = bg1;
+  jodi bg2 != 0 - 1 { bg = bg2; }
+  dhoro mods: songkhya = mod1 + mod2 - (mod1 & mod2);
+  ferot rtw_style_from(fg, bg, mods);
+}
+// upstream format_date style for one grid day
+kaj rcal_day_style(st: songkhya, year: songkhya, month: songkhya,
+    day: songkhya) -> Style {
+  dhoro ev: songkhya = rtw_buf(3);
+  dhoro found: songkhya = rcal_event_words(rtw_w(st, 3), year, month, day, ev);
+  jodi month == rtw_w(st, 1) {
+    ferot rcal_patch_style(rtw_w(st, 17), rtw_w(st, 18), rtw_w(st, 19),
+      rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
+  }
+  jodi rtw_w(st, 5) == 1 {
+    dhoro base: Style = rcal_patch_style(rtw_w(st, 17), rtw_w(st, 18),
+      rtw_w(st, 19), rtw_w(st, 6), rtw_w(st, 7), rtw_w(st, 8));
+    ferot rcal_patch_style(base.fg_color(), base.bg_color(),
+      base.modifier(), rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
+  }
+  // default_bg: background of the default style only
+  ferot rtw_style_from(0 - 1, rtw_w(st, 18), 0);
+}
+kaj rcal_set_flag_style(st: songkhya, flag_off: songkhya,
+    style_off: songkhya, style: &Style) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, flag_off, 1);
+  ferot rtw_style_store(st, style_off, style);
+}
+
+// ---- dimensions ----
+
+kaj rcal_width(st: songkhya) -> songkhya {
+  dhoro space: songkhya = rtw_block_space(rtw_w(st, 20), rtw_w(st, 21));
+  ferot 21 + rtw_w(space, 0) + rtw_w(space, 1);
+}
+kaj rcal_height(st: songkhya) -> songkhya {
+  dhoro space: songkhya = rtw_block_space(rtw_w(st, 20), rtw_w(st, 21));
+  dhoro rows: songkhya = rcal_week_rows(rtw_w(st, 0), rtw_w(st, 1));
+  ferot rows + rtw_w(st, 13) + rtw_w(st, 9)
+    + rtw_w(space, 2) + rtw_w(space, 3);
+}
+
+// ---- render ----
+
+// write ASCII text at (x, y) clipped to clip_right
+// (upstream set_line's width limit); buffer clipping is
+// set_string's own. Returns the next x.
+kaj rcal_put(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    text: &lekha, style: &Style, clip_right: songkhya) -> songkhya {
+  dhoro avail: songkhya = clip_right - x;
+  jodi avail <= 0 { ferot x; }
+  dhoro n: songkhya = rtw_min(text.doirgho(), avail);
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_lekha_ptr(text), n);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot x + n;
+}
+// "{day:2}" appended to out
+kaj rcal_day_text(day: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi day < 10 {
+    dhoro a: songkhya = rtw_jog(out, " ");
+    dhoro ok: bul = bait_jog(out, 48 + day);
+    ferot 2;
+  }
+  dhoro ok1: bul = bait_jog(out, 48 + day / 10);
+  dhoro ok2: bul = bait_jog(out, 48 + day % 10);
+  ferot 2;
+}
+kaj rcal_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro bodlano inner: Rect = Rect { st: area.st };
+  jodi rtw_w(st, 21) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 20) };
+    dhoro br: songkhya = blk.render(buf, area);
+    inner = blk.inner(area);
+  }
+  dhoro ix: songkhya = inner.x();
+  dhoro iy: songkhya = inner.y();
+  dhoro iw: songkhya = inner.width();
+  dhoro clip_right: songkhya = ix + iw;
+  // vertical layout [month?1:0, weekday?1:0, Fill],
+  // allocated sequentially from the inner height
+  dhoro bodlano rem: songkhya = inner.height();
+  dhoro bodlano month_alloc: songkhya = 0;
+  dhoro bodlano weekday_alloc: songkhya = 0;
+  jodi rtw_w(st, 13) == 1 {
+    jodi rem > 0 { month_alloc = 1; rem = rem - 1; }
+  }
+  jodi rtw_w(st, 9) == 1 {
+    jodi rem > 0 { weekday_alloc = 1; rem = rem - 1; }
+  }
+  jodi month_alloc == 1 {
+    dhoro month_style: Style = rtw_style_at(st, 14);
+    dhoro row_rect: Rect = rat_rect_new(ix, iy, iw, 1);
+    dhoro ss: songkhya = buf.set_style(&row_rect, &month_style);
+    dhoro bodlano title: nijlekha = nijlekha_notun();
+    dhoro t0: songkhya = nijlekha_shuru(&bodlano title);
+    dhoro t1: songkhya = rcal_month_name(rtw_w(st, 1), &bodlano title);
+    dhoro t2: songkhya = rtw_jog(&bodlano title, " ");
+    dhoro t3: songkhya = rtw_jog_num(&bodlano title, rtw_w(st, 0));
+    dhoro title_w: songkhya = nijlekha_doirgho(&title);
+    dhoro bodlano pad: songkhya = 0;
+    jodi iw > title_w { pad = (iw - title_w) / 2; }
+    dhoro title_view: &lekha = nijlekha_lekha(&title);
+    dhoro tp: songkhya = rcal_put(buf, ix + pad, iy, title_view,
+      &month_style, clip_right);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano title);
+  }
+  jodi weekday_alloc == 1 {
+    dhoro weekday_style: Style = rtw_style_at(st, 10);
+    dhoro wp: songkhya = rcal_put(buf, ix, iy + month_alloc,
+      " Su Mo Tu We Th Fr Sa", &weekday_style, clip_right);
+  }
+  // grid: Sunday on/before the 1st, rows while the
+  // row's first day is not in the next month
+  dhoro disp_y: songkhya = rtw_w(st, 0);
+  dhoro disp_m: songkhya = rtw_w(st, 1);
+  dhoro bodlano next_m: songkhya = disp_m + 1;
+  jodi next_m > 12 { next_m = 1; }
+  dhoro offset: songkhya = rcal_weekday(disp_y, disp_m, 1);
+  dhoro bodlano cy: songkhya = disp_y;
+  dhoro bodlano cm: songkhya = disp_m;
+  dhoro bodlano cd: songkhya = 1;
+  jodi offset > 0 {
+    cm = disp_m - 1;
+    jodi cm < 1 { cm = 12; cy = disp_y - 1; }
+    cd = rcal_days_in_month(cy, cm) - offset + 1;
+  }
+  dhoro days_y: songkhya = iy + month_alloc + weekday_alloc;
+  dhoro bodlano rows: songkhya = 0;
+  dhoro bodlano guard: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done == 0 {
+    jodi cm == next_m { done = 1; }
+    jodi guard >= 6 { done = 1; }
+    jodi done == 0 {
+      dhoro y: songkhya = days_y + guard;
+      dhoro bodlano draw: songkhya = 0;
+      jodi buf.height() > y { draw = 1; rows = rows + 1; }
+      dhoro bodlano cx: songkhya = ix;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < 7 {
+        jodi draw == 1 {
+          dhoro bodlano gutter_style: Style = rat_style_new();
+          jodi i > 0 {
+            gutter_style = rtw_style_from(0 - 1, rtw_w(st, 18), 0);
+          }
+          dhoro gp: songkhya = rcal_put(buf, cx, y, " ",
+            &gutter_style, clip_right);
+        }
+        cx = cx + 1;
+        jodi draw == 1 {
+          dhoro day_style: Style = rcal_day_style(st, cy, cm, cd);
+          dhoro bodlano show_day: songkhya = 1;
+          jodi cm != disp_m {
+            jodi rtw_w(st, 5) == 0 { show_day = 0; }
+          }
+          jodi show_day == 1 {
+            dhoro bodlano dtext: nijlekha = nijlekha_notun();
+            dhoro d0: songkhya = nijlekha_shuru(&bodlano dtext);
+            dhoro d1: songkhya = rcal_day_text(cd, &bodlano dtext);
+            dhoro dview: &lekha = nijlekha_lekha(&dtext);
+            dhoro dp: songkhya = rcal_put(buf, cx, y, dview,
+              &day_style, clip_right);
+            dhoro df: songkhya = nijlekha_mukto(&bodlano dtext);
+          } nahole {
+            dhoro bp: songkhya = rcal_put(buf, cx, y, "  ",
+              &day_style, clip_right);
+          }
+        }
+        cx = cx + 2;
+        // advance one day
+        cd = cd + 1;
+        jodi cd > rcal_days_in_month(cy, cm) {
+          cd = 1;
+          cm = cm + 1;
+          jodi cm > 12 { cm = 1; cy = cy + 1; }
+        }
+        i = i + 1;
+      }
+      guard = guard + 1;
+    }
+  }
+  ferot rows;
+}
+
+// ---- public free functions ----
+
+kaj rat_date_is_leap_year(year: songkhya) -> songkhya {
+  ferot rcal_is_leap(year);
+}
+kaj rat_date_days_in_month(year: songkhya, month: songkhya) -> songkhya {
+  ferot rcal_days_in_month(year, month);
+}
+// 0 = Sunday .. 6 = Saturday
+kaj rat_date_weekday(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rcal_weekday(year, month, day);
+}
+kaj rat_calendar_event_store_new() -> CalendarEventStore {
+  ferot CalendarEventStore { st: rtw_buf(3) };
+}
+// own libc FFI bindings (Step 5 bahir "C" pattern;
+// coordinator dedupes if another slice declares these).
+// time_t crosses as songkhya; struct tm is 56 bytes on
+// glibc (9 c_int, then long + pointer), allocated 64.
+bahir "C" {
+  kaj time(tloc: songkhya) -> songkhya;
+  kaj localtime_r(timep: songkhya, result: songkhya) -> songkhya;
+  kaj gmtime_r(timep: songkhya, result: songkhya) -> songkhya;
+}
+kaj rcal_time_now() -> songkhya {
+  onirapod { ferot time(0); }
+}
+kaj rcal_localtime_r(timep: songkhya, result: songkhya) -> songkhya {
+  onirapod { ferot localtime_r(timep, result); }
+}
+kaj rcal_gmtime_r(timep: songkhya, result: songkhya) -> songkhya {
+  onirapod { ferot gmtime_r(timep, result); }
+}
+// small non-negative c_int field of struct tm
+kaj rcal_tm_int(tm: songkhya, byte_off: songkhya) -> songkhya {
+  ferot rtw_b(tm, byte_off) + rtw_b(tm, byte_off + 1) * 256;
+}
+// upstream CalendarEventStore::today (see header)
+kaj rat_calendar_event_store_today(style: &Style) -> CalendarEventStore {
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro tbuf: songkhya = rtw_buf(1);
+  dhoro a: songkhya = rtw_wset(tbuf, 0, rcal_time_now());
+  dhoro tm: songkhya = rtw_buf(8);
+  dhoro bodlano ok: songkhya = rcal_localtime_r(tbuf, tm);
+  jodi ok == 0 { ok = rcal_gmtime_r(tbuf, tm); }
+  jodi ok != 0 {
+    // tm_mday at 12, tm_mon (0-based) at 16,
+    // tm_year (years since 1900) at 20
+    dhoro z: songkhya = rcal_store_add(store.st,
+      rcal_tm_int(tm, 20) + 1900, rcal_tm_int(tm, 16) + 1,
+      rcal_tm_int(tm, 12), style);
+  }
+  ferot store;
+}
+// upstream Monthly::new(display_date, events); the
+// store handle is shared, an empty (st == 0) store is
+// an always-default DateStyler
+kaj rat_monthly_new(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  dhoro st: songkhya = rtw_buf(32);
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro a: songkhya = rtw_wset(st, 0, y);
+  dhoro b: songkhya = rtw_wset(st, 1, m);
+  dhoro c: songkhya = rtw_wset(st, 2, rcal_clamp_day(y, m, day));
+  dhoro d: songkhya = rtw_wset(st, 3, events.st);
+  jodi events.st != 0 {
+    dhoro e: songkhya = rtw_wset(st, 4, 1);
+  }
+  dhoro f: songkhya = rtw_style_blank(st, 6);
+  dhoro g: songkhya = rtw_style_blank(st, 10);
+  dhoro h: songkhya = rtw_style_blank(st, 14);
+  dhoro i: songkhya = rtw_style_blank(st, 17);
+  ferot Monthly { st: st };
+}
+kaj rat_monthly_render(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rcal_render(cal.st, buf, area);
+}
+
+// ---- aliases (1:1:1) ----
+// Banglish + Bangla for every public free function
+// above; Bangla names take the কাজ keyword and ASCII
+// parameter names, the existing pattern.
+kaj rat_monthly_notun(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  ferot rat_monthly_new(year, month, day, events);
+}
+কাজ রাট_মাসিক_নতুন(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  ferot rat_monthly_new(year, month, day, events);
+}
+kaj rat_monthly_anko(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_monthly_render(cal, buf, area);
+}
+কাজ রাট_মাসিক_আঁকো(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_monthly_render(cal, buf, area);
+}
+kaj rat_calendar_ghotona_bhandar_notun() -> CalendarEventStore {
+  ferot rat_calendar_event_store_new();
+}
+কাজ রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_নতুন() -> CalendarEventStore {
+  ferot rat_calendar_event_store_new();
+}
+kaj rat_calendar_ghotona_bhandar_aj(style: &Style) -> CalendarEventStore {
+  ferot rat_calendar_event_store_today(style);
+}
+কাজ রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_আজ(style: &Style) -> CalendarEventStore {
+  ferot rat_calendar_event_store_today(style);
+}
+kaj rat_tarikh_mashe_din(year: songkhya, month: songkhya) -> songkhya {
+  ferot rat_date_days_in_month(year, month);
+}
+কাজ রাট_তারিখ_মাসে_দিন(year: songkhya, month: songkhya) -> songkhya {
+  ferot rat_date_days_in_month(year, month);
+}
+kaj rat_tarikh_saptaher_din(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rat_date_weekday(year, month, day);
+}
+কাজ রাট_তারিখ_সপ্তাহের_দিন(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rat_date_weekday(year, month, day);
+}
+kaj rat_tarikh_leap_bachhor(year: songkhya) -> songkhya {
+  ferot rat_date_is_leap_year(year);
+}
+কাজ রাট_তারিখ_লিপ_বছর(year: songkhya) -> songkhya {
+  ferot rat_date_is_leap_year(year);
 }

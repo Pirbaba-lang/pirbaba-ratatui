@@ -5,9 +5,10 @@ byabohar ratatui;
 // Consumer proof: a small downstream program using the
 // ratatui package as a path dependency (layout split,
 // block render, styled span width, Tabs/List/Table
-// counts, gauge/sparkline/barchart/canvas/chart).
+// counts, gauge/sparkline/barchart/canvas/chart,
+// fill/logo/mascot/calendar sizes).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -120,10 +121,27 @@ kaj mul() -> songkhya {
   dhoro y3: songkhya = nijlekha_shuru(&bodlano bytes);
   dhoro drawn: songkhya = rat_backend_draw_to(&backend, &prev, &cur,
     &bodlano bytes);
+  // Step 6 surface: Fill / Logo / Mascot / Monthly.
+  dhoro bodlano fill_buf: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano fill_area: Rect = rat_rect_new(0, 0, 3, 2);
+  dhoro bodlano fill: Fill = rat_fill_new("#");
+  dhoro z1: songkhya = fill.render(&bodlano fill_buf, &fill_area);
+  dhoro bodlano logo: RatatuiLogo = rat_logo_tiny();
+  dhoro bodlano mascot: RatatuiMascot = rat_mascot_new();
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano cal: Monthly = rat_monthly_new(2026, 12, 1, &store);
   dhoro qs: songkhya = chhapao(" event=");
   dhoro qt: songkhya = print_num(ev.ch());
   dhoro qu: songkhya = chhapao(" drawn=");
   dhoro qv: songkhya = print_num(drawn);
+  dhoro qw: songkhya = chhapao(" fill=");
+  dhoro qx: songkhya = print_num(z1);
+  dhoro qy: songkhya = chhapao(" logo=");
+  dhoro qz: songkhya = print_num(logo.width());
+  dhoro q0: songkhya = chhapao(" mascot=");
+  dhoro q9: songkhya = print_num(mascot.width());
+  dhoro q8: songkhya = chhapao(" cal=");
+  dhoro q7: songkhya = print_num(cal.width());
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

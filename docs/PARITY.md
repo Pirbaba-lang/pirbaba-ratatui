@@ -1,18 +1,19 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 5 (core + List/Table/Tabs/
+Honest matrix for Step 6 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
-Chart + crossterm backend/events), measured against
+Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
++ crossterm backend/events), measured against
 upstream ratatui 0.30.2. "Have" means implemented and
 covered by the counted cases (tests/cases) and/or the
-51 differential buffer scenes + 6 byte scenes
+61 differential buffer scenes + 6 byte scenes
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI), plus the pty end-to-end proof
 (tools/pty-harness). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **17 have, 21 partial, 7 missing** (45 rows).
+Counts: **18 have, 23 partial, 4 missing** (45 rows).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -42,7 +43,7 @@ Counts: **17 have, 21 partial, 7 missing** (45 rows).
 | Terminal / backends | partial | test backend + ANSI emitter + crossterm backend (raw mode, alt screen, mouse/paste/focus, ioctl size, autoresize, cursor set); no viewport, no cursor get, resize by poll-timeout size re-check (no SIGWINCH) |
 | Symbols sets | partial | border + scrollbar + line + bar sets and marker tables; no shade set |
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
-| Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart; no cursor positioning |
+| Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly; no cursor positioning |
 | List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
 | Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, highlight row/column/cell; no flex/scroll_padding, solver divergence on undistributed space |
 | Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
@@ -52,12 +53,12 @@ Counts: **17 have, 21 partial, 7 missing** (45 rows).
 | Sparkline | partial | data/absent items, per-bar styles, max auto/explicit, direction, bar sets + custom glyphs, all markers incl. braille/quadrant/sextant/octant; values clamp 0..1e15 (upstream u64), no SparklineBar type |
 | BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, text_value, style layers; plain-text labels (no span styling), no custom bar set, values clamp 0..1e12 |
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
-| calendar (Monthly) | missing | later step |
+| calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent, stored styles lose sub_modifier |
 | macros | missing | later step |
 | crossterm backend + events | partial | cell-diff draw byte-matched in 6 byte scenes; key/mouse/paste/focus parser + stdin poll/read; NO_COLOR not honoured, no SIGWINCH resize event, kitty functional keys map to RAT_KEY_NULL, no underline colour |
 | termion / termwiz / termina backends | missing | later step |
-| Fill widget | missing | later step |
-| RatatuiLogo / RatatuiMascot | missing | later step |
+| Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
+| RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
 | Flex layout modes | missing | upstream Flex (Start/Center/End/SpaceBetween/...) not implemented |
 | serde support | missing | no serialization of style/color/buffer types |

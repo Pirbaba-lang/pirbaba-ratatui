@@ -1089,6 +1089,106 @@ kaj scene_chart_bar() -> songkhya {
   ferot print_scene("chart-bar", &buf);
 }
 
+
+// ---- Step 6 scenes: Fill / Logo / Mascot / Monthly ----
+kaj scene_fill_basic() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 4);
+  dhoro bodlano area: Rect = rat_rect_new(1, 1, 10, 2);
+  dhoro bodlano fill: Fill = rat_fill_new(".");
+  dhoro bodlano style: Style = rat_style_new();
+  dhoro s1: songkhya = style.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro s2: songkhya = fill.style(&style);
+  dhoro r: songkhya = fill.render(&bodlano buf, &area);
+  ferot print_scene("fill-basic", &buf);
+}
+kaj scene_fill_symbol() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 10, 3);
+  dhoro bodlano fill: Fill = rat_fill_new("•");
+  dhoro r: songkhya = fill.render(&bodlano buf, &area);
+  ferot print_scene("fill-symbol", &buf);
+}
+kaj scene_logo_tiny() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(17, 3);
+  dhoro bodlano area: Rect = rat_rect_new(1, 0, 15, 2);
+  dhoro bodlano logo: RatatuiLogo = rat_logo_tiny();
+  dhoro r: songkhya = logo.render(&bodlano buf, &area);
+  ferot print_scene("logo-tiny", &buf);
+}
+kaj scene_logo_small() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(29, 3);
+  dhoro bodlano area: Rect = rat_rect_new(1, 0, 27, 2);
+  dhoro bodlano logo: RatatuiLogo = rat_logo_small();
+  dhoro r: songkhya = logo.render(&bodlano buf, &area);
+  ferot print_scene("logo-small", &buf);
+}
+kaj scene_logo_clipped() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano logo: RatatuiLogo = rat_logo_tiny();
+  dhoro r: songkhya = logo.render(&bodlano buf, &area);
+  ferot print_scene("logo-clipped", &buf);
+}
+kaj scene_mascot() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(34, 17);
+  dhoro bodlano area: Rect = rat_rect_new(1, 0, 32, 16);
+  dhoro bodlano mascot: RatatuiMascot = rat_mascot_new();
+  dhoro r: songkhya = mascot.render(&bodlano buf, &area);
+  ferot print_scene("mascot", &buf);
+}
+kaj scene_mascot_clipped() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 10);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 10);
+  dhoro bodlano mascot: RatatuiMascot = rat_mascot_new();
+  dhoro e: songkhya = mascot.set_eye(RAT_MASCOT_EYE_RED);
+  dhoro r: songkhya = mascot.render(&bodlano buf, &area);
+  ferot print_scene("mascot-clipped", &buf);
+}
+kaj scene_calendar_dec_2026() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(23, 10);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 23, 10);
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano ev_style: Style = rat_style_new();
+  dhoro e1: songkhya = ev_style.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro e2: songkhya = ev_style.add_modifier(RAT_MOD_BOLD);
+  dhoro e3: songkhya = store.add(2026, 12, 25, &ev_style);
+  dhoro bodlano cal: Monthly = rat_monthly_new(2026, 12, 1, &store);
+  dhoro bodlano head_style: Style = rat_style_new();
+  dhoro h1: songkhya = head_style.add_modifier(RAT_MOD_BOLD);
+  dhoro c1: songkhya = cal.show_month_header(&head_style);
+  dhoro bodlano wd_style: Style = rat_style_new();
+  dhoro w1: songkhya = wd_style.fg(rat_color_named(RAT_COLOR_CYAN));
+  dhoro c2: songkhya = cal.show_weekdays_header(&wd_style);
+  dhoro bodlano sur_style: Style = rat_style_new();
+  dhoro u1: songkhya = sur_style.fg(rat_color_named(RAT_COLOR_DARKGRAY));
+  dhoro c3: songkhya = cal.show_surrounding(&sur_style);
+  dhoro bodlano blk: Block = rat_block_new();
+  dhoro b1: songkhya = blk.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = blk.title("Calendar");
+  dhoro c4: songkhya = cal.block(&blk);
+  dhoro r: songkhya = cal.render(&bodlano buf, &area);
+  ferot print_scene("calendar-dec-2026", &buf);
+}
+kaj scene_calendar_feb_2024() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(21, 7);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 21, 7);
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano cal: Monthly = rat_monthly_new(2024, 2, 1, &store);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro c1: songkhya = cal.show_month_header(&plain);
+  dhoro c2: songkhya = cal.show_weekdays_header(&plain);
+  dhoro r: songkhya = cal.render(&bodlano buf, &area);
+  ferot print_scene("calendar-feb-2024", &buf);
+}
+kaj scene_calendar_feb_2015() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(21, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 21, 4);
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano cal: Monthly = rat_monthly_new(2015, 2, 1, &store);
+  dhoro r: songkhya = cal.render(&bodlano buf, &area);
+  ferot print_scene("calendar-feb-2015", &buf);
+}
+
 kaj mul() -> songkhya {
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
@@ -1141,12 +1241,22 @@ kaj mul() -> songkhya {
   dhoro r49: songkhya = scene_chart_legend();
   dhoro r50: songkhya = scene_chart_two_datasets();
   dhoro r51: songkhya = scene_chart_bar();
-  dhoro r52: songkhya = bytes_plain();
-  dhoro r53: songkhya = bytes_fg();
-  dhoro r54: songkhya = bytes_mods();
-  dhoro r55: songkhya = bytes_gap();
-  dhoro r56: songkhya = bytes_wide();
-  dhoro r57: songkhya = bytes_clear_cursor();
+  dhoro r52: songkhya = scene_fill_basic();
+  dhoro r53: songkhya = scene_fill_symbol();
+  dhoro r54: songkhya = scene_logo_tiny();
+  dhoro r55: songkhya = scene_logo_small();
+  dhoro r56: songkhya = scene_logo_clipped();
+  dhoro r57: songkhya = scene_mascot();
+  dhoro r58: songkhya = scene_mascot_clipped();
+  dhoro r59: songkhya = scene_calendar_dec_2026();
+  dhoro r60: songkhya = scene_calendar_feb_2024();
+  dhoro r61: songkhya = scene_calendar_feb_2015();
+  dhoro r62: songkhya = bytes_plain();
+  dhoro r63: songkhya = bytes_fg();
+  dhoro r64: songkhya = bytes_mods();
+  dhoro r65: songkhya = bytes_gap();
+  dhoro r66: songkhya = bytes_wide();
+  dhoro r67: songkhya = bytes_clear_cursor();
   ferot 0;
 }
 // Byte scenes for tools/scenes/main.prr (Pirbaba side

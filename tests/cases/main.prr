@@ -5126,6 +5126,14 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = cases_events();
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_fill();
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_logo();
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_mascot();
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_calendar();
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -5946,5 +5954,867 @@ kaj cases_events() -> songkhya {
   t = t + 4; p = p + evc_key("ev held esc grows to csi", &f_up,
     RAT_KEY_UP, 0, 0);
 
+  ferot p * 1000 + t;
+}
+
+// ---- Step 6 cases ----
+// Fill cases (Step 6): upstream ratatui-widgets 0.3.2
+// fill.rs semantics. Returns pass * 1000 + total.
+kaj cases_fill() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  // Basic fill with a style, area smaller than the
+  // buffer: only the area cells change, symbol and
+  // style alike (upstream fills_area_with_symbol_and_style).
+  dhoro bodlano buf: Buffer = rat_buffer_empty(5, 3);
+  dhoro bodlano fill: Fill = rat_fill_new(".");
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  z = fill.style(&red);
+  dhoro bodlano area: Rect = rat_rect_new(1, 1, 3, 1);
+  t = t + 1; p = p + eq_num("fill render count", fill.render(&bodlano buf, &area), 3);
+  z = snap(&buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill basic snapshot", &out, "     \n ... \n     ");
+  t = t + 1; p = p + eq_num("fill style fg inside", buf.cell_fg(1, 1), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("fill style fg outside untouched", buf.cell_fg(0, 1), 0 - 1);
+  // Background and modifier from the stored style,
+  // through the free render fn.
+  dhoro bodlano bg_buf: Buffer = rat_buffer_empty(3, 2);
+  dhoro bodlano bg_fill: Fill = rat_fill_new("x");
+  dhoro bodlano bg_style: Style = rat_style_new();
+  z = bg_style.bg(rat_color_named(RAT_COLOR_BLUE));
+  z = bg_style.add_modifier(RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  z = bg_fill.style(&bg_style);
+  dhoro bodlano bg_area: Rect = rat_rect_new(0, 0, 3, 2);
+  z = rat_fill_render(&bg_fill, &bodlano bg_buf, &bg_area);
+  t = t + 1; p = p + eq_num("fill style bg", bg_buf.cell_bg(2, 1), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("fill style modifier", bg_buf.cell_modifier(0, 0), RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  // Default style is patch-empty: pre-existing fg and
+  // modifier survive, only the symbol is replaced.
+  dhoro bodlano keep_buf: Buffer = rat_buffer_empty(3, 1);
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  z = keep_buf.set_string(0, 0, "abc", &red_bold);
+  dhoro bodlano keep_fill: Fill = rat_fill_new("#");
+  dhoro bodlano keep_area: Rect = rat_rect_new(0, 0, 3, 1);
+  z = keep_fill.render(&bodlano keep_buf, &keep_area);
+  z = snap(&keep_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill default style snapshot", &out, "###");
+  t = t + 1; p = p + eq_num("fill default style keeps fg", keep_buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("fill default style keeps modifier", keep_buf.cell_modifier(2, 0), RAT_MOD_BOLD);
+  // A stored modifier mask unions into the cell
+  // modifier (set_style add), it does not replace it.
+  dhoro bodlano uni_buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano italic: Style = rat_style_new();
+  z = italic.add_modifier(RAT_MOD_ITALIC);
+  z = uni_buf.set_string(0, 0, "a", &italic);
+  dhoro bodlano uni_fill: Fill = rat_fill_new("x");
+  dhoro bodlano bold: Style = rat_style_new();
+  z = bold.add_modifier(RAT_MOD_BOLD);
+  z = uni_fill.style(&bold);
+  dhoro bodlano uni_area: Rect = rat_rect_new(0, 0, 1, 1);
+  z = uni_fill.render(&bodlano uni_buf, &uni_area);
+  t = t + 1; p = p + eq_num("fill modifier unions", uni_buf.cell_modifier(0, 0), RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  // Symbol setter replaces the constructor symbol
+  // (upstream symbol_setter_replaces_symbol).
+  dhoro bodlano sym_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano sym_fill: Fill = rat_fill_new("a");
+  z = sym_fill.symbol("b");
+  dhoro bodlano sym_area: Rect = rat_rect_new(0, 0, 2, 1);
+  z = sym_fill.render(&bodlano sym_buf, &sym_area);
+  z = snap(&sym_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill symbol setter replaces", &out, "bb");
+  // Style setter replaces the whole stored style, it
+  // does not patch over it: the earlier fg and modifier
+  // are both gone.
+  dhoro bodlano sty_buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano sty_fill: Fill = rat_fill_new("x");
+  z = sty_fill.style(&red_bold);
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  z = sty_fill.style(&green);
+  dhoro bodlano sty_area: Rect = rat_rect_new(0, 0, 1, 1);
+  z = sty_fill.render(&bodlano sty_buf, &sty_area);
+  t = t + 1; p = p + eq_num("fill style setter replaces fg", sty_buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("fill style setter replaces modifier", sty_buf.cell_modifier(0, 0), 0);
+  // Empty symbol (legal in 0.30.2, no panic): every
+  // cell symbol clears to "" and the style still
+  // applies, so the snapshot row is empty.
+  dhoro bodlano empty_buf: Buffer = rat_buffer_empty(3, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  z = empty_buf.set_string(0, 0, "abc", &plain);
+  dhoro bodlano empty_fill: Fill = rat_fill_new("");
+  z = empty_fill.style(&red);
+  dhoro bodlano empty_area: Rect = rat_rect_new(0, 0, 3, 1);
+  z = empty_fill.render(&bodlano empty_buf, &empty_area);
+  z = snap(&empty_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill empty symbol snapshot", &out, "");
+  t = t + 1; p = p + eq_num("fill empty symbol style applies", empty_buf.cell_fg(1, 0), RAT_COLOR_RED);
+  // Default widget: symbol "" and default style, so a
+  // filled buffer renders as empty rows.
+  dhoro bodlano def_buf: Buffer = rat_buffer_empty(2, 2);
+  z = def_buf.set_string(0, 0, "ab", &plain);
+  z = def_buf.set_string(0, 1, "cd", &plain);
+  dhoro bodlano def_fill: Fill = rat_fill_default();
+  dhoro bodlano def_area: Rect = rat_rect_new(0, 0, 2, 2);
+  z = def_fill.render(&bodlano def_buf, &def_area);
+  z = snap(&def_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill default widget snapshot", &out, "\n");
+  // Clipping at the right and bottom edges (upstream
+  // clips_area_to_buffer).
+  dhoro bodlano clip_buf: Buffer = rat_buffer_empty(3, 2);
+  dhoro bodlano clip_fill: Fill = rat_fill_new("x");
+  dhoro bodlano clip_area: Rect = rat_rect_new(1, 1, 100, 100);
+  t = t + 1; p = p + eq_num("fill clip count", clip_fill.render(&bodlano clip_buf, &clip_area), 2);
+  z = snap(&clip_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill clip snapshot", &out, "   \n xx");
+  // Fully out of bounds is a noop (upstream
+  // render_fully_out_of_bounds_is_noop).
+  dhoro bodlano oob_buf: Buffer = rat_buffer_empty(3, 2);
+  z = oob_buf.set_string(0, 0, "abc", &plain);
+  z = oob_buf.set_string(0, 1, "def", &plain);
+  dhoro bodlano oob_fill: Fill = rat_fill_new(".");
+  dhoro bodlano oob_area: Rect = rat_rect_new(100, 100, 5, 5);
+  t = t + 1; p = p + eq_num("fill out of bounds count", oob_fill.render(&bodlano oob_buf, &oob_area), 0);
+  z = snap(&oob_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill out of bounds snapshot", &out, "abc\ndef");
+  // Offset buffer area: intersection is against the
+  // buffer's own origin (upstream
+  // renders_with_offset_buffer_area).
+  dhoro bodlano off_rect: Rect = rat_rect_new(2, 2, 2, 2);
+  dhoro bodlano off_buf: Buffer = rat_buffer_new(&off_rect);
+  dhoro bodlano off_fill: Fill = rat_fill_new("#");
+  dhoro bodlano off_area: Rect = rat_rect_new(0, 0, 4, 4);
+  z = off_fill.render(&bodlano off_buf, &off_area);
+  z = snap(&off_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill offset buffer snapshot", &out, "##\n##");
+  z = cell_sym(&off_buf, 3, 3, &bodlano out);
+  t = t + 1; p = p + eq_text("fill offset buffer cell", &out, "#");
+  // Empty area (zero width, zero height) paints nothing.
+  dhoro bodlano zero_buf: Buffer = rat_buffer_empty(3, 2);
+  dhoro bodlano zero_fill: Fill = rat_fill_new("x");
+  dhoro bodlano zero_w: Rect = rat_rect_new(0, 0, 0, 2);
+  dhoro bodlano zero_h: Rect = rat_rect_new(0, 0, 3, 0);
+  t = t + 1; p = p + eq_num("fill zero width count", zero_fill.render(&bodlano zero_buf, &zero_w), 0);
+  t = t + 1; p = p + eq_num("fill zero height count", zero_fill.render(&bodlano zero_buf, &zero_h), 0);
+  // Wide symbol: stored whole in each cell, no skip
+  // cell after it (raw set_symbol).
+  dhoro bodlano wide_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano wide_fill: Fill = rat_fill_new("あ");
+  dhoro bodlano wide_area: Rect = rat_rect_new(0, 0, 2, 1);
+  z = wide_fill.render(&bodlano wide_buf, &wide_area);
+  z = snap(&wide_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill wide symbol snapshot", &out, "ああ");
+  z = cell_sym(&wide_buf, 1, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("fill wide symbol second cell", &out, "あ");
+  // Multi-codepoint symbol: the whole string lands in
+  // every cell.
+  dhoro bodlano multi_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano multi_fill: Fill = rat_fill_new("ab");
+  dhoro bodlano multi_area: Rect = rat_rect_new(0, 0, 2, 1);
+  z = multi_fill.render(&bodlano multi_buf, &multi_area);
+  z = snap(&multi_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill multi codepoint snapshot", &out, "abab");
+  // Bullet symbol (upstream accepts_owned_string_symbol
+  // shape).
+  dhoro bodlano bullet_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano bullet_fill: Fill = rat_fill_new("•");
+  dhoro bodlano bullet_area: Rect = rat_rect_new(0, 0, 2, 1);
+  z = bullet_fill.render(&bodlano bullet_buf, &bullet_area);
+  z = snap(&bullet_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill bullet snapshot", &out, "••");
+  // Banglish + Bangla aliases for the three free fns.
+  dhoro bodlano al_buf: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano al_area: Rect = rat_rect_new(0, 0, 2, 1);
+  dhoro bodlano al_fill: Fill = rat_fill_notun("#");
+  z = al_fill.render(&bodlano al_buf, &al_area);
+  z = snap(&al_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill alias notun snapshot", &out, "##");
+  dhoro bodlano al_fill_bn: Fill = রাট_ভরাট_নতুন("*");
+  z = al_fill_bn.render(&bodlano al_buf, &al_area);
+  z = snap(&al_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill alias bangla notun snapshot", &out, "**");
+  z = al_buf.set_string(0, 0, "ab", &plain);
+  dhoro bodlano al_def: Fill = rat_fill_purbonirdharito();
+  z = al_def.render(&bodlano al_buf, &al_area);
+  z = snap(&al_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill alias purbonirdharito snapshot", &out, "");
+  dhoro bodlano al_def_bn: Fill = রাট_ভরাট_পূর্বনির্ধারিত();
+  t = t + 1; p = p + eq_num("fill alias bangla purbonirdharito count", al_def_bn.render(&bodlano al_buf, &al_area), 2);
+  t = t + 1; p = p + eq_num("fill alias anko count", rat_fill_anko(&al_fill, &bodlano al_buf, &al_area), 2);
+  z = রাট_ভরাট_আঁকো(&al_fill_bn, &bodlano al_buf, &al_area);
+  z = snap(&al_buf, &bodlano out);
+  t = t + 1; p = p + eq_text("fill alias bangla anko snapshot", &out, "**");
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
+  ferot p * 1000 + t;
+}
+
+// Step 6 cases: RatatuiLogo + RatatuiMascot (upstream
+// ratatui-widgets 0.3.2 logo.rs / mascot.rs). Coordinator:
+// paste into tests/cases/main.prr with the other sections
+// and add both to the main aggregation. Each section
+// returns pass * 1000 + total. Expected snapshots and cell
+// colours are upstream's own test values where they exist
+// (tiny/small art, the 32x16 mascot snapshot, eye bg at
+// (21, 5)) and derived from the art + render algorithm
+// elsewhere.
+
+kaj cases_logo() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+
+  // ---- constructors, size kind, natural size ----
+  dhoro bodlano def: RatatuiLogo = rat_logo_default();
+  t = t + 1; p = p + eq_num("logo default is tiny",
+    def.size_kind(), RAT_LOGO_TINY);
+  dhoro bodlano tiny: RatatuiLogo = rat_logo_tiny();
+  t = t + 1; p = p + eq_num("logo tiny kind",
+    tiny.size_kind(), RAT_LOGO_TINY);
+  t = t + 1; p = p + eq_num("logo tiny width", tiny.width(), 15);
+  t = t + 1; p = p + eq_num("logo tiny height", tiny.height(), 2);
+  dhoro bodlano small: RatatuiLogo = rat_logo_small();
+  t = t + 1; p = p + eq_num("logo small kind",
+    small.size_kind(), RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo small width", small.width(), 27);
+  t = t + 1; p = p + eq_num("logo small height", small.height(), 2);
+  dhoro bodlano made: RatatuiLogo = rat_logo_new(RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo new small kind",
+    made.size_kind(), RAT_LOGO_SMALL);
+  dhoro bodlano odd: RatatuiLogo = rat_logo_new(7);
+  t = t + 1; p = p + eq_num("logo new unknown clamps tiny",
+    odd.size_kind(), RAT_LOGO_TINY);
+  // size setter mutates in place, both ways
+  z = def.size(RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo size setter kind",
+    def.size_kind(), RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo size setter width",
+    def.width(), 27);
+  z = def.size(RAT_LOGO_TINY);
+  t = t + 1; p = p + eq_num("logo size setter back",
+    def.size_kind(), RAT_LOGO_TINY);
+
+  // ---- exact art, upstream render_tiny / render_small ----
+  dhoro bodlano buf_tiny: Buffer = rat_buffer_empty(15, 2);
+  dhoro bodlano area_tiny: Rect = rat_rect_new(0, 0, 15, 2);
+  t = t + 1; p = p + eq_num("logo tiny render count",
+    tiny.render(&bodlano buf_tiny, &area_tiny), 30);
+  z = snap(&buf_tiny, &bodlano out);
+  t = t + 1; p = p + eq_text("logo tiny snapshot", &out,
+    "▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌\n▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌");
+  // default style patches nothing: fresh cells stay unset
+  t = t + 1; p = p + eq_num("logo tiny fg unset",
+    buf_tiny.cell_fg(0, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("logo tiny bg unset",
+    buf_tiny.cell_bg(0, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("logo tiny modifier unset",
+    buf_tiny.cell_modifier(0, 0), 0);
+  dhoro bodlano buf_small: Buffer = rat_buffer_empty(27, 2);
+  dhoro bodlano area_small: Rect = rat_rect_new(0, 0, 27, 2);
+  t = t + 1; p = p + eq_num("logo small render count",
+    rat_logo_render(&small, &bodlano buf_small, &area_small), 54);
+  z = snap(&buf_small, &bodlano out);
+  t = t + 1; p = p + eq_text("logo small snapshot", &out,
+    "█▀▀▄ ▄▀▀▄▝▜▛▘▄▀▀▄▝▜▛▘█  █ █\n█▀▀▄ █▀▀█ ▐▌ █▀▀█ ▐▌ ▀▄▄▀ █");
+  // default renders the tiny art
+  dhoro bodlano buf_def: Buffer = rat_buffer_empty(15, 2);
+  z = def.render(&bodlano buf_def, &area_tiny);
+  z = snap(&buf_def, &bodlano out);
+  t = t + 1; p = p + eq_text("logo default snapshot", &out,
+    "▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌\n▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌");
+
+  // ---- clipping: narrow, short, minimal, empty ----
+  // area narrower than the art truncates each line
+  dhoro bodlano buf_narrow: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area_narrow: Rect = rat_rect_new(0, 0, 10, 2);
+  t = t + 1; p = p + eq_num("logo narrow count",
+    tiny.render(&bodlano buf_narrow, &area_narrow), 20);
+  z = snap(&buf_narrow, &bodlano out);
+  t = t + 1; p = p + eq_text("logo narrow snapshot", &out,
+    "▛▚▗▀▖▜▘▞▚▝\n▛▚▐▀▌▐ ▛▜ ");
+  // one-row area writes only the first line
+  dhoro bodlano buf_row: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano area_row: Rect = rat_rect_new(0, 0, 15, 1);
+  t = t + 1; p = p + eq_num("logo one row count",
+    tiny.render(&bodlano buf_row, &area_row), 15);
+  z = snap(&buf_row, &bodlano out);
+  t = t + 1; p = p + eq_text("logo one row snapshot", &out,
+    "▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌");
+  // upstream render_in_minimal_buffer: 1x1 keeps one glyph
+  dhoro bodlano buf_one: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area_one: Rect = rat_rect_new(0, 0, 1, 1);
+  t = t + 1; p = p + eq_num("logo minimal count",
+    tiny.render(&bodlano buf_one, &area_one), 1);
+  z = cell_sym(&buf_one, 0, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("logo minimal glyph", &out, "▛");
+  // empty area writes nothing
+  dhoro bodlano buf_empty: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano area_empty: Rect = rat_rect_new(0, 0, 0, 2);
+  t = t + 1; p = p + eq_num("logo empty area count",
+    tiny.render(&bodlano buf_empty, &area_empty), 0);
+  z = snap(&buf_empty, &bodlano out);
+  t = t + 1; p = p + eq_text("logo empty area snapshot", &out,
+    "    \n    ");
+
+  // ---- position: offset area, oversized area, past edge ----
+  dhoro bodlano buf_off: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area_off: Rect = rat_rect_new(2, 1, 15, 2);
+  t = t + 1; p = p + eq_num("logo offset count",
+    tiny.render(&bodlano buf_off, &area_off), 30);
+  z = snap(&buf_off, &bodlano out);
+  t = t + 1; p = p + eq_text("logo offset snapshot", &out,
+    "                    \n  ▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌   \n  ▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌   \n                    ");
+  // area larger than the logo: the rest stays untouched
+  dhoro bodlano buf_big: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area_big: Rect = rat_rect_new(0, 0, 20, 4);
+  t = t + 1; p = p + eq_num("logo oversized count",
+    tiny.render(&bodlano buf_big, &area_big), 30);
+  z = cell_sym(&buf_big, 19, 3, &bodlano out);
+  t = t + 1; p = p + eq_text("logo oversized corner blank",
+    &out, " ");
+  // area running past the buffer's right edge clips there
+  dhoro bodlano buf_edge: Buffer = rat_buffer_empty(15, 2);
+  dhoro bodlano area_edge: Rect = rat_rect_new(10, 0, 15, 2);
+  t = t + 1; p = p + eq_num("logo past right count",
+    tiny.render(&bodlano buf_edge, &area_edge), 10);
+  z = snap(&buf_edge, &bodlano out);
+  t = t + 1; p = p + eq_text("logo past right snapshot", &out,
+    "          ▛▚▗▀▖\n          ▛▚▐▀▌");
+  // area running past the bottom writes the first line only
+  dhoro bodlano buf_bot: Buffer = rat_buffer_empty(15, 2);
+  dhoro bodlano area_bot: Rect = rat_rect_new(0, 1, 15, 2);
+  t = t + 1; p = p + eq_num("logo past bottom count",
+    tiny.render(&bodlano buf_bot, &area_bot), 15);
+  z = snap(&buf_bot, &bodlano out);
+  t = t + 1; p = p + eq_text("logo past bottom snapshot", &out,
+    "               \n▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌");
+
+  // ---- pre-styled cells keep fg/bg/modifier (patch) ----
+  dhoro bodlano buf_pre: Buffer = rat_buffer_empty(15, 2);
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  z = buf_pre.set_string(0, 0, "X", &red_bold);
+  z = buf_pre.set_string(12, 0, "Y", &red_bold);
+  z = tiny.render(&bodlano buf_pre, &area_tiny);
+  z = cell_sym(&buf_pre, 0, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("logo prestyled glyph", &out, "▛");
+  t = t + 1; p = p + eq_num("logo prestyled fg kept",
+    buf_pre.cell_fg(0, 0), rat_color_named(RAT_COLOR_RED));
+  t = t + 1; p = p + eq_num("logo prestyled modifier kept",
+    buf_pre.cell_modifier(0, 0), RAT_MOD_BOLD);
+  // the art's space glyph (column 12) also patches nothing
+  z = cell_sym(&buf_pre, 12, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("logo space glyph written", &out, " ");
+  t = t + 1; p = p + eq_num("logo space glyph fg kept",
+    buf_pre.cell_fg(12, 0), rat_color_named(RAT_COLOR_RED));
+
+  // ---- aliases (Banglish + Bangla) and constants ----
+  t = t + 1; p = p + eq_num("logo banglish const khudro",
+    rat_logo_khudro, RAT_LOGO_TINY);
+  t = t + 1; p = p + eq_num("logo bangla const chhoto",
+    রাট_লোগো_ছোট, RAT_LOGO_SMALL);
+  dhoro bodlano a_new: RatatuiLogo = rat_logo_notun(RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo alias notun kind",
+    a_new.size_kind(), RAT_LOGO_SMALL);
+  dhoro bodlano a_tiny: RatatuiLogo = rat_logo_khudro();
+  t = t + 1; p = p + eq_num("logo alias khudro width",
+    a_tiny.width(), 15);
+  dhoro bodlano a_small: RatatuiLogo = rat_logo_chhoto();
+  t = t + 1; p = p + eq_num("logo alias chhoto width",
+    a_small.width(), 27);
+  dhoro bodlano a_def: RatatuiLogo = rat_logo_purbonirdharito();
+  t = t + 1; p = p + eq_num("logo alias purbonirdharito kind",
+    a_def.size_kind(), RAT_LOGO_TINY);
+  dhoro bodlano buf_alias: Buffer = rat_buffer_empty(15, 2);
+  t = t + 1; p = p + eq_num("logo alias anko count",
+    rat_logo_anko(&a_tiny, &bodlano buf_alias, &area_tiny), 30);
+  dhoro bodlano b_new: RatatuiLogo = রাট_লোগো_নতুন(RAT_LOGO_SMALL);
+  t = t + 1; p = p + eq_num("logo bangla notun kind",
+    b_new.size_kind(), RAT_LOGO_SMALL);
+  dhoro bodlano b_tiny: RatatuiLogo = রাট_লোগো_ক্ষুদ্র();
+  t = t + 1; p = p + eq_num("logo bangla khudro width",
+    b_tiny.width(), 15);
+  dhoro bodlano b_small: RatatuiLogo = রাট_লোগো_ছোট();
+  t = t + 1; p = p + eq_num("logo bangla chhoto width",
+    b_small.width(), 27);
+  dhoro bodlano b_def: RatatuiLogo = রাট_লোগো_পূর্বনির্ধারিত();
+  t = t + 1; p = p + eq_num("logo bangla purbonirdharito kind",
+    b_def.size_kind(), RAT_LOGO_TINY);
+  dhoro bodlano buf_bangla: Buffer = rat_buffer_empty(15, 2);
+  t = t + 1; p = p + eq_num("logo bangla anko count",
+    রাট_লোগো_আঁকো(&b_tiny, &bodlano buf_bangla, &area_tiny), 30);
+  ferot p * 1000 + t;
+}
+
+kaj cases_mascot() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+
+  // ---- constructors, eye state, natural size ----
+  dhoro bodlano m: RatatuiMascot = rat_mascot_new();
+  t = t + 1; p = p + eq_num("mascot new eye default",
+    m.eye(), RAT_MASCOT_EYE_DEFAULT);
+  t = t + 1; p = p + eq_num("mascot width", m.width(), 32);
+  t = t + 1; p = p + eq_num("mascot height", m.height(), 16);
+  dhoro bodlano m_def: RatatuiMascot = rat_mascot_default();
+  t = t + 1; p = p + eq_num("mascot default eye",
+    m_def.eye(), RAT_MASCOT_EYE_DEFAULT);
+  z = m.set_eye(RAT_MASCOT_EYE_RED);
+  t = t + 1; p = p + eq_num("mascot set eye red",
+    m.eye(), RAT_MASCOT_EYE_RED);
+  z = m.set_eye(9);
+  t = t + 1; p = p + eq_num("mascot set eye unknown clamps",
+    m.eye(), RAT_MASCOT_EYE_DEFAULT);
+
+  // ---- full render: upstream snapshot + touched count ----
+  dhoro bodlano buf: Buffer = rat_buffer_empty(32, 16);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 32, 16);
+  t = t + 1; p = p + eq_num("mascot render count",
+    m.render(&bodlano buf, &area), 279);
+  z = snap(&buf, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot snapshot", &out,
+    "             ▄▄███              \n           ▄███████             \n         ▄█████████             \n        ████████████            \n        ▀███████████▀   ▄▄██████\n              ▀███▀▄█▀▀████████ \n            ▄▄▄▄▀▄████████████  \n           ████████████████     \n           ▀███▀██████████      \n         ▄▀▀▄   █████████       \n       ▄▀ ▄  ▀▄▀█████████       \n     ▄▀  ▀▀    ▀▄▀███████       \n   ▄▀      ▄▄    ▀▄▀█████████   \n ▄▀         ▀▀     ▀▄▀██▀  ███  \n█                    ▀▄▀  ▄██   \n ▀▄                    ▀▄▀█     ");
+
+  // ---- eye cells: (21, 5) and (22, 5), rat over eye ----
+  z = cell_sym(&buf, 21, 5, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot eye symbol", &out, "▀");
+  t = t + 1; p = p + eq_num("mascot eye fg rat",
+    buf.cell_fg(21, 5), rat_color_indexed(252));
+  t = t + 1; p = p + eq_num("mascot eye bg default",
+    buf.cell_bg(21, 5), rat_color_indexed(236));
+  t = t + 1; p = p + eq_num("mascot eye bg default second",
+    buf.cell_bg(22, 5), rat_color_indexed(236));
+  // red eye recolours only the eye bg
+  dhoro bodlano m_red: RatatuiMascot = rat_mascot_new();
+  z = m_red.set_eye(RAT_MASCOT_EYE_RED);
+  dhoro bodlano buf_red: Buffer = rat_buffer_empty(32, 16);
+  z = rat_mascot_render(&m_red, &bodlano buf_red, &area);
+  t = t + 1; p = p + eq_num("mascot eye bg red",
+    buf_red.cell_bg(21, 5), rat_color_indexed(196));
+  t = t + 1; p = p + eq_num("mascot eye bg red second",
+    buf_red.cell_bg(22, 5), rat_color_indexed(196));
+  t = t + 1; p = p + eq_num("mascot red eye fg still rat",
+    buf_red.cell_fg(21, 5), rat_color_indexed(252));
+
+  // ---- hat / rat / terminal / border / cursor cells ----
+  // hat lower half at (13, 0): fg only, bg untouched
+  z = cell_sym(&buf, 13, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot hat lower symbol", &out, "▄");
+  t = t + 1; p = p + eq_num("mascot hat fg",
+    buf.cell_fg(13, 0), rat_color_indexed(231));
+  t = t + 1; p = p + eq_num("mascot hat bg untouched",
+    buf.cell_bg(13, 0), 0 - 1);
+  // hat full block at (15, 0)
+  z = cell_sym(&buf, 15, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot hat full symbol", &out, "█");
+  t = t + 1; p = p + eq_num("mascot hat full bg",
+    buf.cell_bg(15, 0), rat_color_indexed(231));
+  // hat upper half at (8, 4)
+  z = cell_sym(&buf, 8, 4, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot hat upper symbol", &out, "▀");
+  t = t + 1; p = p + eq_num("mascot hat upper fg",
+    buf.cell_fg(8, 4), rat_color_indexed(231));
+  // rat lower half at (24, 4), full block at (26, 4)
+  z = cell_sym(&buf, 24, 4, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot rat lower symbol", &out, "▄");
+  t = t + 1; p = p + eq_num("mascot rat fg",
+    buf.cell_fg(24, 4), rat_color_indexed(252));
+  t = t + 1; p = p + eq_num("mascot rat bg untouched",
+    buf.cell_bg(24, 4), 0 - 1);
+  t = t + 1; p = p + eq_num("mascot rat full bg",
+    buf.cell_bg(26, 4), rat_color_indexed(252));
+  // terminal interior at (9, 10): space glyph, term colours
+  z = cell_sym(&buf, 9, 10, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot term symbol", &out, " ");
+  t = t + 1; p = p + eq_num("mascot term fg",
+    buf.cell_fg(9, 10), rat_color_indexed(232));
+  t = t + 1; p = p + eq_num("mascot term bg",
+    buf.cell_bg(9, 10), rat_color_indexed(232));
+  // border lower half at (9, 9), border over term at (10, 9),
+  // border full block at (0, 14)
+  z = cell_sym(&buf, 9, 9, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot border lower symbol",
+    &out, "▄");
+  t = t + 1; p = p + eq_num("mascot border fg",
+    buf.cell_fg(9, 9), rat_color_indexed(237));
+  t = t + 1; p = p + eq_num("mascot border bg untouched",
+    buf.cell_bg(9, 9), 0 - 1);
+  z = cell_sym(&buf, 10, 9, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot border over term symbol",
+    &out, "▀");
+  t = t + 1; p = p + eq_num("mascot border over term bg",
+    buf.cell_bg(10, 9), rat_color_indexed(232));
+  t = t + 1; p = p + eq_num("mascot border full fg",
+    buf.cell_fg(0, 14), rat_color_indexed(237));
+  t = t + 1; p = p + eq_num("mascot border full bg",
+    buf.cell_bg(0, 14), rat_color_indexed(237));
+  // cursor under term at (10, 10), cursor over term at (9, 11)
+  z = cell_sym(&buf, 10, 10, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot cursor lower symbol",
+    &out, "▄");
+  t = t + 1; p = p + eq_num("mascot cursor fg",
+    buf.cell_fg(10, 10), rat_color_indexed(248));
+  t = t + 1; p = p + eq_num("mascot cursor bg term",
+    buf.cell_bg(10, 10), rat_color_indexed(232));
+  z = cell_sym(&buf, 9, 11, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot cursor upper symbol",
+    &out, "▀");
+  t = t + 1; p = p + eq_num("mascot cursor upper fg",
+    buf.cell_fg(9, 11), rat_color_indexed(248));
+
+  // ---- untouched cells and modifier preservation ----
+  // empty pair at (0, 0) stays a fresh cell
+  z = cell_sym(&buf, 0, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot untouched symbol", &out, " ");
+  t = t + 1; p = p + eq_num("mascot untouched fg",
+    buf.cell_fg(0, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("mascot untouched modifier",
+    buf.cell_modifier(15, 0), 0);
+  // pre-styled empty-pair cell keeps symbol and style;
+  // pre-styled touched cell keeps its modifier
+  dhoro bodlano buf_pre: Buffer = rat_buffer_empty(32, 16);
+  dhoro bodlano red_bold: Style = rat_style_new();
+  z = red_bold.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_bold.add_modifier(RAT_MOD_BOLD);
+  z = buf_pre.set_string(0, 0, "X", &red_bold);
+  dhoro bodlano bold_only: Style = rat_style_new();
+  z = bold_only.add_modifier(RAT_MOD_BOLD);
+  z = buf_pre.set_string(15, 0, "Y", &bold_only);
+  z = m.render(&bodlano buf_pre, &area);
+  z = cell_sym(&buf_pre, 0, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot prestyled untouched symbol",
+    &out, "X");
+  t = t + 1; p = p + eq_num("mascot prestyled untouched fg",
+    buf_pre.cell_fg(0, 0), rat_color_named(RAT_COLOR_RED));
+  t = t + 1; p = p + eq_num("mascot prestyled untouched modifier",
+    buf_pre.cell_modifier(0, 0), RAT_MOD_BOLD);
+  z = cell_sym(&buf_pre, 15, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot prestyled touched symbol",
+    &out, "█");
+  t = t + 1; p = p + eq_num("mascot prestyled touched modifier",
+    buf_pre.cell_modifier(15, 0), RAT_MOD_BOLD);
+
+  // ---- clipping: small area, minimal, empty, past edge ----
+  dhoro bodlano buf_small: Buffer = rat_buffer_empty(10, 10);
+  dhoro bodlano area_small: Rect = rat_rect_new(0, 0, 10, 10);
+  t = t + 1; p = p + eq_num("mascot small area count",
+    m.render(&bodlano buf_small, &area_small), 6);
+  z = snap(&buf_small, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot small area snapshot", &out,
+    "          \n          \n         ▄\n        ██\n        ▀█\n          \n          \n          \n          \n         ▄");
+  // upstream render_in_minimal_buffer: 1x1 stays blank
+  dhoro bodlano buf_one: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area_one: Rect = rat_rect_new(0, 0, 1, 1);
+  t = t + 1; p = p + eq_num("mascot minimal count",
+    m.render(&bodlano buf_one, &area_one), 0);
+  z = snap(&buf_one, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot minimal snapshot", &out, " ");
+  // empty area writes nothing
+  dhoro bodlano buf_empty: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano area_empty: Rect = rat_rect_new(0, 0, 0, 2);
+  t = t + 1; p = p + eq_num("mascot empty area count",
+    m.render(&bodlano buf_empty, &area_empty), 0);
+  z = snap(&buf_empty, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot empty area snapshot", &out,
+    "    \n    ");
+  // offset area anchors the art at the area's top-left
+  dhoro bodlano buf_off: Buffer = rat_buffer_empty(34, 17);
+  dhoro bodlano area_off: Rect = rat_rect_new(1, 0, 32, 16);
+  t = t + 1; p = p + eq_num("mascot offset count",
+    m.render(&bodlano buf_off, &area_off), 279);
+  t = t + 1; p = p + eq_num("mascot offset eye bg",
+    buf_off.cell_bg(22, 5), rat_color_indexed(236));
+  z = cell_sym(&buf_off, 14, 0, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot offset hat symbol",
+    &out, "▄");
+  // area past the buffer's right/bottom: intersection
+  // anchors the art, only the overlapping quarter draws
+  dhoro bodlano buf_edge: Buffer = rat_buffer_empty(32, 16);
+  dhoro bodlano area_edge: Rect = rat_rect_new(16, 8, 32, 16);
+  t = t + 1; p = p + eq_num("mascot past edge count",
+    m.render(&bodlano buf_edge, &area_edge), 42);
+  z = cell_sym(&buf_edge, 29, 8, &bodlano out);
+  t = t + 1; p = p + eq_text("mascot past edge hat symbol",
+    &out, "▄");
+  t = t + 1; p = p + eq_num("mascot past edge hat fg",
+    buf_edge.cell_fg(29, 8), rat_color_indexed(231));
+
+  // ---- aliases (Banglish + Bangla) and constants ----
+  t = t + 1; p = p + eq_num("mascot banglish const sadharon",
+    rat_mascot_chokh_sadharon, RAT_MASCOT_EYE_DEFAULT);
+  t = t + 1; p = p + eq_num("mascot bangla const lal",
+    রাট_ম্যাসকট_চোখ_লাল, RAT_MASCOT_EYE_RED);
+  dhoro bodlano a_new: RatatuiMascot = rat_mascot_notun();
+  t = t + 1; p = p + eq_num("mascot alias notun eye",
+    a_new.eye(), RAT_MASCOT_EYE_DEFAULT);
+  dhoro bodlano a_def: RatatuiMascot = rat_mascot_purbonirdharito();
+  t = t + 1; p = p + eq_num("mascot alias purbonirdharito width",
+    a_def.width(), 32);
+  dhoro bodlano buf_alias: Buffer = rat_buffer_empty(32, 16);
+  t = t + 1; p = p + eq_num("mascot alias anko count",
+    rat_mascot_anko(&a_new, &bodlano buf_alias, &area), 279);
+  dhoro bodlano b_new: RatatuiMascot = রাট_ম্যাসকট_নতুন();
+  t = t + 1; p = p + eq_num("mascot bangla notun eye",
+    b_new.eye(), RAT_MASCOT_EYE_DEFAULT);
+  dhoro bodlano b_def: RatatuiMascot = রাট_ম্যাসকট_পূর্বনির্ধারিত();
+  t = t + 1; p = p + eq_num("mascot bangla purbonirdharito height",
+    b_def.height(), 16);
+  dhoro bodlano buf_bangla: Buffer = rat_buffer_empty(32, 16);
+  t = t + 1; p = p + eq_num("mascot bangla anko count",
+    রাট_ম্যাসকট_আঁকো(&b_new, &bodlano buf_bangla, &area), 279);
+  ferot p * 1000 + t;
+}
+
+// Calendar Monthly cases (Step 6). Coordinator: call
+// cases_calendar() from mul like the other sections; it
+// returns pass * 1000 + total. Expected grids are the
+// ratatui-widgets 0.3.2 calendar.rs semantics: 21-wide
+// rows, gutter + "{day:2}" per day, Sunday week start,
+// surrounding days blank unless show_surrounding.
+// Dimension values are the crate's own test values
+// (Feb 2015 / Feb 2024 / Apr 2023).
+kaj cases_calendar() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+
+  // ---- date math ----
+  // all twelve months of 2023 sum to 365, with the
+  // 30-day months and January pinned individually
+  dhoro dim_sum: songkhya = rat_date_days_in_month(2023, 1)
+    + rat_date_days_in_month(2023, 2) + rat_date_days_in_month(2023, 3)
+    + rat_date_days_in_month(2023, 4) + rat_date_days_in_month(2023, 5)
+    + rat_date_days_in_month(2023, 6) + rat_date_days_in_month(2023, 7)
+    + rat_date_days_in_month(2023, 8) + rat_date_days_in_month(2023, 9)
+    + rat_date_days_in_month(2023, 10) + rat_date_days_in_month(2023, 11)
+    + rat_date_days_in_month(2023, 12);
+  t = t + 1; p = p + eq_num("dim 2023 sum", dim_sum, 365);
+  t = t + 1; p = p + eq_num("dim jan", rat_date_days_in_month(2023, 1), 31);
+  t = t + 1; p = p + eq_num("dim apr", rat_date_days_in_month(2023, 4), 30);
+  t = t + 1; p = p + eq_num("dim jun", rat_date_days_in_month(2023, 6), 30);
+  t = t + 1; p = p + eq_num("dim sep", rat_date_days_in_month(2023, 9), 30);
+  t = t + 1; p = p + eq_num("dim nov", rat_date_days_in_month(2023, 11), 30);
+  t = t + 1; p = p + eq_num("dim feb 2024", rat_date_days_in_month(2024, 2), 29);
+  t = t + 1; p = p + eq_num("dim feb 1900", rat_date_days_in_month(1900, 2), 28);
+  t = t + 1; p = p + eq_num("dim feb 2000", rat_date_days_in_month(2000, 2), 29);
+  t = t + 1; p = p + eq_num("dim feb 2100", rat_date_days_in_month(2100, 2), 28);
+  t = t + 1; p = p + eq_num("leap 2024", rat_date_is_leap_year(2024), 1);
+  t = t + 1; p = p + eq_num("leap 1900", rat_date_is_leap_year(1900), 0);
+  t = t + 1; p = p + eq_num("leap 2000", rat_date_is_leap_year(2000), 1);
+  // 0 = Sunday .. 6 = Saturday
+  t = t + 1; p = p + eq_num("wd 2026-12-23 wed", rat_date_weekday(2026, 12, 23), 3);
+  t = t + 1; p = p + eq_num("wd 2000-01-01 sat", rat_date_weekday(2000, 1, 1), 6);
+  t = t + 1; p = p + eq_num("wd 1970-01-01 thu", rat_date_weekday(1970, 1, 1), 4);
+  t = t + 1; p = p + eq_num("wd 2024-02-29 thu", rat_date_weekday(2024, 2, 29), 4);
+
+  // ---- width / height (upstream test values) ----
+  dhoro bodlano store0: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano feb15: Monthly = rat_monthly_new(2015, 2, 1, &store0);
+  t = t + 1; p = p + eq_num("feb15 width", feb15.width(), 21);
+  t = t + 1; p = p + eq_num("feb15 height", feb15.height(), 4);
+  dhoro bodlano plain_style: Style = rat_style_new();
+  dhoro bodlano feb15h: Monthly = rat_monthly_new(2015, 2, 11, &store0);
+  z = feb15h.show_month_header(&plain_style);
+  z = feb15h.show_weekdays_header(&plain_style);
+  t = t + 1; p = p + eq_num("feb15 headers height", feb15h.height(), 6);
+  dhoro bodlano pad_block: Block = rat_block_bordered();
+  z = pad_block.padding(2, 3, 1, 2);
+  dhoro bodlano feb15b: Monthly = rat_monthly_new(2015, 2, 1, &store0);
+  z = feb15b.block(&pad_block);
+  t = t + 1; p = p + eq_num("feb15 padding width", feb15b.width(), 28);
+  t = t + 1; p = p + eq_num("feb15 padding height", feb15b.height(), 9);
+  dhoro bodlano feb24: Monthly = rat_monthly_new(2024, 2, 29, &store0);
+  t = t + 1; p = p + eq_num("feb24 height", feb24.height(), 5);
+  dhoro bodlano feb24h: Monthly = rat_monthly_new(2024, 2, 1, &store0);
+  z = feb24h.show_month_header(&plain_style);
+  z = feb24h.show_weekdays_header(&plain_style);
+  t = t + 1; p = p + eq_num("feb24 headers height", feb24h.height(), 7);
+  dhoro bodlano border_block: Block = rat_block_bordered();
+  dhoro bodlano feb24b: Monthly = rat_monthly_new(2024, 2, 1, &store0);
+  z = feb24b.block(&border_block);
+  t = t + 1; p = p + eq_num("feb24 bordered width", feb24b.width(), 23);
+  t = t + 1; p = p + eq_num("feb24 bordered height", feb24b.height(), 7);
+  dhoro bodlano apr23: Monthly = rat_monthly_new(2023, 4, 9, &store0);
+  t = t + 1; p = p + eq_num("apr23 height", apr23.height(), 6);
+  dhoro bodlano apr23h: Monthly = rat_monthly_new(2023, 4, 1, &store0);
+  z = apr23h.show_month_header(&plain_style);
+  z = apr23h.show_weekdays_header(&plain_style);
+  t = t + 1; p = p + eq_num("apr23 headers height", apr23h.height(), 8);
+  dhoro bodlano sym_block: Block = rat_block_bordered();
+  z = sym_block.padding(1, 1, 1, 1);
+  dhoro bodlano apr23b: Monthly = rat_monthly_new(2023, 4, 1, &store0);
+  z = apr23b.block(&sym_block);
+  t = t + 1; p = p + eq_num("apr23 sym padding width", apr23b.width(), 25);
+  t = t + 1; p = p + eq_num("apr23 sym padding height", apr23b.height(), 10);
+
+  // ---- render snapshots ----
+  // Dec 2026: 1st is Tuesday, surrounding days blank
+  dhoro bodlano dec26: Monthly = rat_monthly_new(2026, 12, 23, &store0);
+  dhoro bodlano buf_dec: Buffer = rat_buffer_empty(21, 5);
+  dhoro area_dec: Rect = rat_rect_new(0, 0, 21, 5);
+  dhoro rows_dec: songkhya = dec26.render(&bodlano buf_dec, &area_dec);
+  t = t + 1; p = p + eq_num("dec26 rows drawn", rows_dec, 5);
+  z = snap(&buf_dec, &bodlano out);
+  t = t + 1; p = p + eq_text("dec26 grid", &out,
+    "        1  2  3  4  5\n  6  7  8  9 10 11 12\n 13 14 15 16 17 18 19\n 20 21 22 23 24 25 26\n 27 28 29 30 31      ");
+  // Feb 2024 leap: 1st is Thursday, 29 days
+  dhoro bodlano buf_feb: Buffer = rat_buffer_empty(21, 5);
+  dhoro area_feb: Rect = rat_rect_new(0, 0, 21, 5);
+  z = feb24.render(&bodlano buf_feb, &area_feb);
+  z = snap(&buf_feb, &bodlano out);
+  t = t + 1; p = p + eq_text("feb24 grid", &out,
+    "              1  2  3\n  4  5  6  7  8  9 10\n 11 12 13 14 15 16 17\n 18 19 20 21 22 23 24\n 25 26 27 28 29      ");
+  // month + weekday headers over Dec 2026
+  dhoro bodlano dec26h: Monthly = rat_monthly_new(2026, 12, 1, &store0);
+  z = dec26h.show_month_header(&plain_style);
+  z = dec26h.show_weekdays_header(&plain_style);
+  dhoro bodlano buf_hdr: Buffer = rat_buffer_empty(21, 7);
+  dhoro area_hdr: Rect = rat_rect_new(0, 0, 21, 7);
+  z = dec26h.render(&bodlano buf_hdr, &area_hdr);
+  z = snap(&buf_hdr, &bodlano out);
+  t = t + 1; p = p + eq_text("dec26 headers", &out,
+    "    December 2026    \n Su Mo Tu We Th Fr Sa\n        1  2  3  4  5\n  6  7  8  9 10 11 12\n 13 14 15 16 17 18 19\n 20 21 22 23 24 25 26\n 27 28 29 30 31      ");
+  // surrounding days shown: Nov 29-30 before, Jan 1-2 after
+  dhoro bodlano dec26s: Monthly = rat_monthly_new(2026, 12, 1, &store0);
+  z = dec26s.show_surrounding(&plain_style);
+  dhoro bodlano buf_sur: Buffer = rat_buffer_empty(21, 5);
+  z = dec26s.render(&bodlano buf_sur, &area_dec);
+  z = snap(&buf_sur, &bodlano out);
+  t = t + 1; p = p + eq_text("dec26 surrounding", &out,
+    " 29 30  1  2  3  4  5\n  6  7  8  9 10 11 12\n 13 14 15 16 17 18 19\n 20 21 22 23 24 25 26\n 27 28 29 30 31  1  2");
+  // bordered Feb 2015 (Sunday start, exactly 4 rows)
+  dhoro bodlano feb15r: Monthly = rat_monthly_new(2015, 2, 1, &store0);
+  dhoro bodlano border_block2: Block = rat_block_bordered();
+  z = feb15r.block(&border_block2);
+  dhoro bodlano buf_blk: Buffer = rat_buffer_empty(23, 6);
+  dhoro area_blk: Rect = rat_rect_new(0, 0, 23, 6);
+  z = feb15r.render(&bodlano buf_blk, &area_blk);
+  z = snap(&buf_blk, &bodlano out);
+  t = t + 1; p = p + eq_text("feb15 bordered", &out,
+    "┌─────────────────────┐\n│  1  2  3  4  5  6  7│\n│  8  9 10 11 12 13 14│\n│ 15 16 17 18 19 20 21│\n│ 22 23 24 25 26 27 28│\n└─────────────────────┘");
+
+  // ---- styles ----
+  // event style on 2026-12-23 (row 3, Wednesday x=10)
+  dhoro bodlano ev_store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano ev_style: Style = rat_style_new();
+  z = ev_style.fg(RAT_COLOR_RED);
+  z = ev_style.bg(RAT_COLOR_BLUE);
+  z = ev_style.add_modifier(RAT_MOD_BOLD);
+  z = ev_store.add(2026, 12, 23, &ev_style);
+  dhoro bodlano dec26e: Monthly = rat_monthly_new(2026, 12, 1, &ev_store);
+  dhoro bodlano buf_ev: Buffer = rat_buffer_empty(21, 5);
+  z = dec26e.render(&bodlano buf_ev, &area_dec);
+  t = t + 1; p = p + eq_num("event fg", buf_ev.cell_fg(10, 3), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("event bg", buf_ev.cell_bg(10, 3), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("event modifier", buf_ev.cell_modifier(10, 3), RAT_MOD_BOLD);
+  // default_style bg reaches gutters (i > 0) and the
+  // surrounding blanks, but not the first gutter
+  dhoro bodlano def_style: Style = rat_style_new();
+  z = def_style.fg(RAT_COLOR_YELLOW);
+  z = def_style.bg(RAT_COLOR_GREEN);
+  dhoro bodlano dec26d: Monthly = rat_monthly_new(2026, 12, 1, &store0);
+  z = dec26d.default_style(&def_style);
+  dhoro bodlano buf_def: Buffer = rat_buffer_empty(21, 5);
+  z = dec26d.render(&bodlano buf_def, &area_dec);
+  t = t + 1; p = p + eq_num("default gutter bg", buf_def.cell_bg(3, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("default first gutter bg", buf_def.cell_bg(0, 0), 0 - 1);
+  t = t + 1; p = p + eq_num("default blank bg", buf_def.cell_bg(1, 0), RAT_COLOR_GREEN);
+  // surrounding style patched under the event style:
+  // Nov 29 keeps surrounding fg, event bg wins
+  dhoro bodlano sur_store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano sur_ev: Style = rat_style_new();
+  z = sur_ev.bg(RAT_COLOR_RED);
+  z = sur_store.add(2026, 11, 29, &sur_ev);
+  dhoro bodlano sur_style: Style = rat_style_new();
+  z = sur_style.fg(RAT_COLOR_DARKGRAY);
+  dhoro bodlano dec26p: Monthly = rat_monthly_new(2026, 12, 1, &sur_store);
+  z = dec26p.show_surrounding(&sur_style);
+  dhoro bodlano buf_patch: Buffer = rat_buffer_empty(21, 5);
+  z = dec26p.render(&bodlano buf_patch, &area_dec);
+  t = t + 1; p = p + eq_num("surrounding patch fg", buf_patch.cell_fg(1, 0), RAT_COLOR_DARKGRAY);
+  t = t + 1; p = p + eq_num("surrounding patch bg", buf_patch.cell_bg(1, 0), RAT_COLOR_RED);
+  // month header style covers the whole row (Line
+  // render), weekday header styles its span text
+  dhoro bodlano month_style: Style = rat_style_new();
+  z = month_style.fg(RAT_COLOR_CYAN);
+  dhoro bodlano weekday_style: Style = rat_style_new();
+  z = weekday_style.fg(RAT_COLOR_MAGENTA);
+  dhoro bodlano dec26hs: Monthly = rat_monthly_new(2026, 12, 1, &store0);
+  z = dec26hs.show_month_header(&month_style);
+  z = dec26hs.show_weekdays_header(&weekday_style);
+  dhoro bodlano buf_hs: Buffer = rat_buffer_empty(21, 7);
+  z = dec26hs.render(&bodlano buf_hs, &area_hdr);
+  t = t + 1; p = p + eq_num("month header row fg", buf_hs.cell_fg(0, 0), RAT_COLOR_CYAN);
+  t = t + 1; p = p + eq_num("weekday header fg", buf_hs.cell_fg(1, 1), RAT_COLOR_MAGENTA);
+
+  // ---- tiny buffers (upstream tests) ----
+  dhoro bodlano jan84: Monthly = rat_monthly_new(1984, 1, 1, &store0);
+  dhoro bodlano buf_tiny: Buffer = rat_buffer_empty(1, 1);
+  dhoro area_tiny: Rect = rat_rect_new(0, 0, 1, 1);
+  dhoro rows_tiny: songkhya = jan84.render(&bodlano buf_tiny, &area_tiny);
+  t = t + 1; p = p + eq_num("tiny rows drawn", rows_tiny, 1);
+  z = snap(&buf_tiny, &bodlano out);
+  t = t + 1; p = p + eq_text("tiny snapshot", &out, " ");
+  dhoro bodlano buf_zero: Buffer = rat_buffer_empty(0, 0);
+  dhoro area_zero: Rect = rat_rect_new(0, 0, 0, 0);
+  dhoro rows_zero: songkhya = jan84.render(&bodlano buf_zero, &area_zero);
+  t = t + 1; p = p + eq_num("zero rows drawn", rows_zero, 0);
+
+  // ---- event store ----
+  dhoro bodlano store1: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano st_red: Style = rat_style_new();
+  z = st_red.fg(RAT_COLOR_RED);
+  z = st_red.bg(RAT_COLOR_BLUE);
+  z = store1.add(2023, 1, 2, &st_red);
+  dhoro got1: Style = store1.get_style(2023, 1, 2);
+  t = t + 1; p = p + eq_num("store get fg", got1.fg_color(), RAT_COLOR_RED);
+  dhoro got_missing: Style = store1.get_style(2023, 1, 1);
+  t = t + 1; p = p + eq_num("store missing fg", got_missing.fg_color(), 0 - 1);
+  dhoro bodlano st_green: Style = rat_style_new();
+  z = st_green.fg(RAT_COLOR_GREEN);
+  z = store1.add(2023, 1, 2, &st_green);
+  dhoro got2: Style = store1.get_style(2023, 1, 2);
+  t = t + 1; p = p + eq_num("store last wins fg", got2.fg_color(), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("store len", store1.len(), 1);
+
+  // ---- aliases (Banglish + Bangla, paired) ----
+  dhoro bodlano alias_cal1: Monthly = rat_monthly_notun(2015, 2, 1, &store0);
+  dhoro bodlano alias_cal2: Monthly = রাট_মাসিক_নতুন(2015, 2, 1, &store0);
+  t = t + 1; p = p + eq_num("alias monthly new width",
+    alias_cal1.width() + alias_cal2.width(), 42);
+  dhoro bodlano buf_alias1: Buffer = rat_buffer_empty(21, 4);
+  dhoro bodlano buf_alias2: Buffer = rat_buffer_empty(21, 4);
+  dhoro area_alias: Rect = rat_rect_new(0, 0, 21, 4);
+  dhoro alias_rows: songkhya = rat_monthly_anko(&alias_cal1, &bodlano buf_alias1, &area_alias)
+    + রাট_মাসিক_আঁকো(&alias_cal2, &bodlano buf_alias2, &area_alias);
+  t = t + 1; p = p + eq_num("alias monthly render rows", alias_rows, 8);
+  dhoro bodlano alias_store1: CalendarEventStore = rat_calendar_ghotona_bhandar_notun();
+  dhoro bodlano alias_store2: CalendarEventStore = রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_নতুন();
+  t = t + 1; p = p + eq_num("alias store new len",
+    alias_store1.len() + alias_store2.len(), 0);
+  dhoro bodlano alias_today1: CalendarEventStore = rat_calendar_ghotona_bhandar_aj(&plain_style);
+  dhoro bodlano alias_today2: CalendarEventStore = রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_আজ(&plain_style);
+  t = t + 1; p = p + eq_num("alias store today len",
+    alias_today1.len() + alias_today2.len(), 2);
+  t = t + 1; p = p + eq_num("alias days in month",
+    rat_tarikh_mashe_din(2024, 2) + রাট_তারিখ_মাসে_দিন(2024, 2), 58);
+  t = t + 1; p = p + eq_num("alias weekday",
+    rat_tarikh_saptaher_din(2026, 12, 23) + রাট_তারিখ_সপ্তাহের_দিন(2026, 12, 23), 6);
+  t = t + 1; p = p + eq_num("alias leap year",
+    rat_tarikh_leap_bachhor(2024) + রাট_তারিখ_লিপ_বছর(2024), 2);
+
+  dhoro f: songkhya = nijlekha_mukto(&bodlano out);
   ferot p * 1000 + t;
 }

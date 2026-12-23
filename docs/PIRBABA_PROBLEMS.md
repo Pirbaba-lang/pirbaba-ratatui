@@ -363,6 +363,22 @@ grapheme/text events). Resize has no SIGWINCH
 surface: autoresize re-checks the ioctl size on
 poll timeout (documented in docs/PARITY.md).
 
+## Step 6 note
+
+Step 6 (Fill/RatatuiLogo/RatatuiMascot/calendar
+Monthly, package 0.6.0) found no new Pirbaba
+problems. RT1's hoisted impls held for the five new
+types; RT2 covers logo/mascot glyph width (all
+width-1 art, exact). Calendar `today` extends RT8's
+extern surface with libc `time` / `localtime_r` /
+`gmtime_r` bindings in src/lib.prr (same global
+namespace cost as the Step 5 termios bindings).
+Date math is hand-rolled proleptic Gregorian
+(days-from-civil); no std date/time surface was
+needed beyond the libc clock. lib.prr is now about
+627KB; the CL52-family module-size watch item from
+Step 4 stands.
+
 ## Fixed
 
 No problems recorded yet.

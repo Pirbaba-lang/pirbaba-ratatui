@@ -11,3 +11,5 @@ path = "src/main.rs"
 
 [dependencies]
 ratatui = "=0.30.2"
+# calendar Monthly display_date type (ratatui-widgets 0.3.2 calendar feature)
+time = { version = "=0.3.47", default-features = false }

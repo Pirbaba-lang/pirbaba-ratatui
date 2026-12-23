@@ -5,11 +5,12 @@ byabohar ratatui;
 // Demo: a small dashboard scene rendered through
 // Terminal/Frame (layout split + bordered blocks +
 // Tabs, List, Table, Paragraph, Scrollbar, Gauge,
-// Sparkline, BarChart, Canvas and Chart widgets),
-// printed as a text snapshot.
+// Sparkline, BarChart, Canvas, Chart, calendar
+// Monthly, RatatuiLogo, RatatuiMascot and Fill
+// widgets), printed as a text snapshot.
 // Layout: header (3 rows), tabs (1 row), body split
 // 30/70, gauge (3 rows), charts (5 rows), canvas/chart
-// (8 rows); the right
+// (8 rows), calendar/logo/mascot (17 rows); the right
 // body column splits into table, status and log.
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
@@ -29,7 +30,7 @@ kaj print_num(n: songkhya) -> songkhya {
   ferot 0;
 }
 kaj mul() -> songkhya {
-  dhoro bodlano term: Terminal = rat_terminal_new_test(48, 34);
+  dhoro bodlano term: Terminal = rat_terminal_new_test(48, 51);
   dhoro bodlano frame: Frame = term.frame();
   dhoro bodlano area: Rect = frame.area();
 
@@ -41,6 +42,7 @@ kaj mul() -> songkhya {
   dhoro c9: songkhya = rows.add_length(3);
   dhoro ca: songkhya = rows.add_length(5);
   dhoro cb: songkhya = rows.add_length(8);
+  dhoro cc: songkhya = rows.add_length(17);
   dhoro nrows: songkhya = rows.split(&area);
   dhoro bodlano header_area: Rect = rows.rect_at(0);
   dhoro bodlano tabs_area: Rect = rows.rect_at(1);
@@ -48,6 +50,7 @@ kaj mul() -> songkhya {
   dhoro bodlano gauge_area: Rect = rows.rect_at(3);
   dhoro bodlano charts_area: Rect = rows.rect_at(4);
   dhoro bodlano plot_area: Rect = rows.rect_at(5);
+  dhoro bodlano small_area: Rect = rows.rect_at(6);
 
   // Body columns: menu 30%, main 70%.
   dhoro bodlano cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
@@ -254,6 +257,49 @@ kaj mul() -> songkhya {
   dhoro tj: songkhya = trend.y_axis(&y_axis);
   dhoro tk: songkhya = trend.push_dataset(&series);
   dhoro tr: songkhya = frame.render_chart(&trend, &trend_area);
+
+  // Small-widgets row: calendar Monthly on the left,
+  // logo + mascot + a Fill strip on the right.
+  dhoro bodlano small_cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro sc1: songkhya = small_cols.add_length(23);
+  dhoro sc2: songkhya = small_cols.add_fill(1);
+  dhoro nsc: songkhya = small_cols.split(&small_area);
+  dhoro bodlano cal_area: Rect = small_cols.rect_at(0);
+  dhoro bodlano art_area: Rect = small_cols.rect_at(1);
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro bodlano ev_style: Style = rat_style_new();
+  dhoro ev1: songkhya = ev_style.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro ev2: songkhya = ev_style.add_modifier(RAT_MOD_BOLD);
+  dhoro ev3: songkhya = store.add(2026, 12, 25, &ev_style);
+  dhoro bodlano cal: Monthly = rat_monthly_new(2026, 12, 1, &store);
+  dhoro bodlano cal_head: Style = rat_style_new();
+  dhoro ch1: songkhya = cal_head.add_modifier(RAT_MOD_BOLD);
+  dhoro cm1: songkhya = cal.show_month_header(&cal_head);
+  dhoro bodlano cal_wd: Style = rat_style_new();
+  dhoro cw1: songkhya = cal_wd.fg(rat_color_named(RAT_COLOR_CYAN));
+  dhoro cm2: songkhya = cal.show_weekdays_header(&cal_wd);
+  dhoro bodlano cal_sur: Style = rat_style_new();
+  dhoro cs1: songkhya = cal_sur.fg(rat_color_named(RAT_COLOR_DARKGRAY));
+  dhoro cm3: songkhya = cal.show_surrounding(&cal_sur);
+  dhoro bodlano cal_block: Block = rat_block_new();
+  dhoro cb1: songkhya = cal_block.borders(RAT_BORDER_ALL);
+  dhoro cb2: songkhya = cal_block.title("Calendar");
+  dhoro cm4: songkhya = cal.block(&cal_block);
+  dhoro cmr: songkhya = frame.render_monthly(&cal, &cal_area);
+  dhoro bodlano logo: RatatuiLogo = rat_logo_small();
+  dhoro bodlano logo_area: Rect = rat_rect_new(art_area.x(), art_area.y(), 27, 2);
+  dhoro lgr: songkhya = frame.render_logo(&logo, &logo_area);
+  dhoro bodlano mascot: RatatuiMascot = rat_mascot_new();
+  dhoro bodlano mascot_area: Rect = rat_rect_new(art_area.x(),
+    art_area.y() + 2, 25, 14);
+  dhoro msr: songkhya = frame.render_mascot(&mascot, &mascot_area);
+  dhoro bodlano fill: Fill = rat_fill_new("=");
+  dhoro bodlano fill_style: Style = rat_style_new();
+  dhoro fs1: songkhya = fill_style.fg(rat_color_named(RAT_COLOR_MAGENTA));
+  dhoro fs2: songkhya = fill.style(&fill_style);
+  dhoro bodlano fill_area: Rect = rat_rect_new(art_area.x(),
+    art_area.y() + 16, art_area.width(), 1);
+  dhoro flr: songkhya = frame.render_fill(&fill, &fill_area);
 
   // Print the snapshot, then the flush diff size.
   dhoro bodlano snap: nijlekha = nijlekha_notun();
