@@ -100,18 +100,24 @@ byte scenes, and runs the interactive demo on a pty.
 
 ## Status
 
-0.4.0, Step 4 Chart + Canvas. Proven in CI run
-51231987605 (commit 1dfedbe, Pirbaba 0.13.1, both
-jobs green): cases PASS 861/861 (689 Steps 1-3 +
-90 Canvas + 82 Chart), run_tests 22/22,
-differential scenes exact 51/51 vs real ratatui
-0.30.2 (39 earlier + 7 Canvas + 5 Chart).
-Free-function aliases: 78 English / 78 Banglish / 78
-Bangla (type names English-only, CL1; method names
-English-only). Parity vs 0.30.2: 17 have / 20 partial /
-8 missing (docs/PARITY.md). Compiler problems RT1-RT6
-in docs/PIRBABA_PROBLEMS.md; Step 4 found RT6 (no
-sin/cos in std; Circle uses a Taylor workaround).
+0.5.0, Step 5 interactive backend. Proven in CI run
+51259473646 (commit ca9c30d, Pirbaba 0.13.1, both
+jobs green): cases PASS 1323/1323 (861 Steps 1-4 +
+61 backend + 401 events), run_tests 25/25,
+differential buffer scenes exact 51/51 and byte
+scenes exact 6/6 vs real ratatui 0.30.2, and the
+interactive demo proven on a real pty (raw mode,
+j/Down/k/Up move the selection, q exits 0, termios
+restored). Free-function aliases: 112 English / 112
+Banglish / 112 Bangla (type names English-only, CL1;
+method names English-only). Parity vs 0.30.2: 17
+have / 21 partial / 7 missing (docs/PARITY.md).
+Compiler problems RT1-RT9 in
+docs/PIRBABA_PROBLEMS.md; Step 5 found RT7 (mutable
+globals unsupported prebuilt), RT8 (extern names
+pollute the global namespace) and RT9 (path-dep
+fetch walks unrelated cargo target dirs). RT3 is
+worked around with direct libc FFI, not fixed.
 The layout solver is a documented deterministic
 approximation, not upstream's cassowary solver; it
 matches on unambiguous constraint sets (the
