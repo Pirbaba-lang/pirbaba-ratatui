@@ -92,11 +92,12 @@ and diffs the 51 scenes.
 
 ## Status
 
-0.4.0, Step 4 Chart + Canvas. Cases PASS 861/861
-(689 Steps 1-3 + 90 Canvas + 82 Chart), run_tests
-22/22, differential scenes exact 51/51 vs real
-ratatui 0.30.2 (39 earlier + 7 Canvas + 5 Chart) —
-CI verdict recorded in CHANGELOG.md.
+0.4.0, Step 4 Chart + Canvas. Proven in CI run
+51231987605 (commit 1dfedbe, Pirbaba 0.13.1, both
+jobs green): cases PASS 861/861 (689 Steps 1-3 +
+90 Canvas + 82 Chart), run_tests 22/22,
+differential scenes exact 51/51 vs real ratatui
+0.30.2 (39 earlier + 7 Canvas + 5 Chart).
 Free-function aliases: 78 English / 78 Banglish / 78
 Bangla (type names English-only, CL1; method names
 English-only). Parity vs 0.30.2: 17 have / 20 partial /
