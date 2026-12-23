@@ -2918,6 +2918,16 @@ kaj mul() -> songkhya {
   dhoro r89: songkhya = bytes_termina_underline();
   dhoro r90: songkhya = bytes_termina_clear_cursor();
   dhoro r91: songkhya = bytes_termina_viewport_fixed();
+  dhoro r92: songkhya = bytes_termwiz_plain();
+  dhoro r93: songkhya = bytes_termwiz_fg();
+  dhoro r94: songkhya = bytes_termwiz_colors();
+  dhoro r95: songkhya = bytes_termwiz_mods();
+  dhoro r96: songkhya = bytes_termwiz_gap();
+  dhoro r97: songkhya = bytes_termwiz_wide();
+  dhoro r98: songkhya = bytes_termwiz_underline();
+  dhoro r99: songkhya = bytes_termwiz_clear_cursor();
+  dhoro r100: songkhya = bytes_termwiz_viewport_fixed();
+  dhoro r101: songkhya = bytes_termwiz_seq();
   dhoro r71: songkhya = layout_matrix();
   ferot 0;
 }
@@ -3596,6 +3606,270 @@ kaj bytes_termina_viewport_fixed() -> songkhya {
   dhoro n: songkhya = rat_terminal_draw_termina_to(
     &bodlano term, &backend, &bodlano out);
   ferot print_bytescene("bytes-termina-viewport-fixed", &out);
+}
+
+// Step 15 termwiz byte scenes (oracle mirrors):
+// ratatui-termwiz 0.1.2 / termwiz 0.23.3 surface
+// delta draw. Buffer constructions mirror the termina
+// scenes cell-for-cell (underline keeps the extra x/y
+// cells: termwiz draw never emits an underline
+// colour, and that omission is what the scene pins)
+// so byte differences are backend-only. draw_to only
+// queues surface changes and appends nothing;
+// flush_to emits the repaint/delta. The backend is
+// sized to the buffer area, matching the oracle PTY
+// surface. NO_COLOR is probed at backend construction
+// (MonoChrome), mirroring the oracle's forced
+// ColorLevel under NO_COLOR=1.
+kaj print_termwiz_draw_bytescene(name: &lekha,
+    cur: &Buffer) -> songkhya {
+  dhoro bodlano prev: Buffer =
+    rat_buffer_empty(cur.width(), cur.height());
+  dhoro bodlano backend: TermwizBackend =
+    rat_termwiz_new_sized(1, cur.width(), cur.height());
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro sent: songkhya =
+    rat_termwiz_draw_to(&backend, &prev, cur, &bodlano out);
+  dhoro flushed: songkhya =
+    rat_termwiz_flush_to(&backend, &bodlano out);
+  ferot print_bytescene(name, &out);
+}
+kaj bytes_termwiz_plain() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "hello", &plain);
+  dhoro x2: songkhya = buf.set_string(0, 1, "world", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-plain", &buf);
+}
+kaj bytes_termwiz_fg() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 1);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green_blue: Style = rat_style_new();
+  dhoro s2: songkhya = green_blue.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro s3: songkhya = green_blue.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "red", &red);
+  dhoro x2: songkhya = buf.set_string(3, 0, "green", &green_blue);
+  dhoro x3: songkhya = buf.set_string(8, 0, "!", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-fg", &buf);
+}
+kaj bytes_termwiz_colors() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(8, 1);
+  dhoro bodlano gray: Style = rat_style_new();
+  dhoro s1: songkhya = gray.fg(rat_color_named(RAT_COLOR_GRAY));
+  dhoro bodlano dark: Style = rat_style_new();
+  dhoro s2: songkhya = dark.bg(rat_color_named(RAT_COLOR_DARKGRAY));
+  dhoro bodlano white: Style = rat_style_new();
+  dhoro s3: songkhya = white.fg(rat_color_named(RAT_COLOR_WHITE));
+  dhoro bodlano lightred: Style = rat_style_new();
+  dhoro s4: songkhya = lightred.fg(rat_color_named(RAT_COLOR_LIGHTRED));
+  dhoro bodlano idx: Style = rat_style_new();
+  dhoro s5: songkhya = idx.fg(rat_color_indexed(200));
+  dhoro bodlano rgb: Style = rat_style_new();
+  dhoro s6: songkhya = rgb.bg(rat_color_rgb(10, 20, 30));
+  dhoro bodlano reset: Style = rat_style_new();
+  dhoro s7: songkhya = reset.fg(rat_color_named(RAT_COLOR_RESET));
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "a", &gray);
+  dhoro x2: songkhya = buf.set_string(1, 0, "b", &dark);
+  dhoro x3: songkhya = buf.set_string(2, 0, "c", &white);
+  dhoro x4: songkhya = buf.set_string(3, 0, "d", &lightred);
+  dhoro x5: songkhya = buf.set_string(4, 0, "e", &idx);
+  dhoro x6: songkhya = buf.set_string(5, 0, "f", &rgb);
+  dhoro x7: songkhya = buf.set_string(6, 0, "g", &reset);
+  dhoro x8: songkhya = buf.set_string(7, 0, "h", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-colors", &buf);
+}
+kaj bytes_termwiz_mods() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano bold: Style = rat_style_new();
+  dhoro s1: songkhya = bold.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano rev_italic: Style = rat_style_new();
+  dhoro s2: songkhya = rev_italic.add_modifier(RAT_MOD_REVERSED);
+  dhoro s3: songkhya = rev_italic.add_modifier(RAT_MOD_ITALIC);
+  dhoro bodlano dim: Style = rat_style_new();
+  dhoro s4: songkhya = dim.add_modifier(RAT_MOD_DIM);
+  dhoro bodlano bold_dim: Style = rat_style_new();
+  dhoro s5: songkhya = bold_dim.add_modifier(RAT_MOD_BOLD);
+  dhoro s6: songkhya = bold_dim.add_modifier(RAT_MOD_DIM);
+  dhoro bodlano hidden: Style = rat_style_new();
+  dhoro s7: songkhya = hidden.add_modifier(RAT_MOD_HIDDEN);
+  dhoro bodlano underlined: Style = rat_style_new();
+  dhoro s8: songkhya = underlined.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro bodlano crossed: Style = rat_style_new();
+  dhoro s9: songkhya = crossed.add_modifier(RAT_MOD_CROSSED_OUT);
+  dhoro bodlano slow: Style = rat_style_new();
+  dhoro sa: songkhya = slow.add_modifier(RAT_MOD_SLOW_BLINK);
+  dhoro bodlano rapid: Style = rat_style_new();
+  dhoro sb: songkhya = rapid.add_modifier(RAT_MOD_RAPID_BLINK);
+  dhoro x0: songkhya = buf.set_string(0, 0, "a", &bold);
+  dhoro x1: songkhya = buf.set_string(1, 0, "b", &plain);
+  dhoro x2: songkhya = buf.set_string(2, 0, "c", &rev_italic);
+  dhoro x3: songkhya = buf.set_string(3, 0, "d", &dim);
+  dhoro x4: songkhya = buf.set_string(4, 0, "e", &bold_dim);
+  dhoro x5: songkhya = buf.set_string(5, 0, "f", &plain);
+  dhoro x6: songkhya = buf.set_string(6, 0, "g", &hidden);
+  dhoro x7: songkhya = buf.set_string(7, 0, "h", &underlined);
+  dhoro x8: songkhya = buf.set_string(8, 0, "i", &crossed);
+  dhoro x9: songkhya = buf.set_string(9, 0, "j", &slow);
+  dhoro xa: songkhya = buf.set_string(10, 0, "k", &rapid);
+  dhoro xb: songkhya = buf.set_string(11, 0, "l", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-mods", &buf);
+}
+kaj bytes_termwiz_gap() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 3);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "a", &plain);
+  dhoro x2: songkhya = buf.set_string(5, 0, "b", &plain);
+  dhoro x3: songkhya = buf.set_string(2, 2, "c", &plain);
+  dhoro x4: songkhya = buf.set_string(11, 2, "d", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-gap", &buf);
+}
+kaj bytes_termwiz_wide() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "a世界b", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-wide", &buf);
+}
+kaj bytes_termwiz_underline() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(14, 1);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s2: songkhya = red.set_underline_color(
+    rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano rgb: Style = rat_style_new();
+  dhoro s3: songkhya = rgb.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro s4: songkhya = rgb.set_underline_color(
+    rat_color_rgb(10, 20, 30));
+  dhoro bodlano plain: Style = rat_style_new();
+  // Extra x/y cells identical to the termina scene:
+  // RGB fg + RGB bg + RGB underline colour +
+  // underlined. Termwiz draw never sets an underline
+  // colour, so none of the underline colours here
+  // may reach the byte stream.
+  dhoro bodlano chunk: Style = rat_style_new();
+  dhoro s5: songkhya = chunk.fg(rat_color_rgb(80, 100, 120));
+  dhoro s6: songkhya = chunk.bg(rat_color_rgb(80, 100, 120));
+  dhoro s7: songkhya = chunk.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s8: songkhya = chunk.set_underline_color(
+    rat_color_rgb(80, 100, 120));
+  dhoro x1: songkhya = buf.set_string(0, 0, "red", &red);
+  dhoro x2: songkhya = buf.set_string(3, 0, "rgb", &rgb);
+  dhoro x3: songkhya = buf.set_string(6, 0, "plain", &plain);
+  dhoro x4: songkhya = buf.set_string(11, 0, "x", &chunk);
+  dhoro x5: songkhya = buf.set_string(12, 0, "y", &plain);
+  ferot print_termwiz_draw_bytescene("bytes-termwiz-underline", &buf);
+}
+kaj bytes_termwiz_clear_cursor() -> songkhya {
+  // 20x6 surface, matching the oracle PTY: scroll
+  // regions 1..3 / 0..2 and cursor (3, 4) fit inside
+  // it. clear_region_to errors (-1, no bytes) for
+  // every kind except All, mirroring upstream.
+  // append_lines_to is a no-op upstream (trait
+  // default, not overridden).
+  dhoro bodlano backend: TermwizBackend =
+    rat_termwiz_new_sized(1, 20, 6);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro c1: songkhya = rat_termwiz_clear_to(&backend, &bodlano out);
+  dhoro c2: songkhya = rat_termwiz_clear_region_to(
+    &backend, RAT_CLEAR_AFTER_CURSOR, &bodlano out);
+  dhoro c3: songkhya = rat_termwiz_clear_region_to(
+    &backend, RAT_CLEAR_BEFORE_CURSOR, &bodlano out);
+  dhoro c4: songkhya = rat_termwiz_clear_region_to(
+    &backend, RAT_CLEAR_CURRENT_LINE, &bodlano out);
+  dhoro c5: songkhya = rat_termwiz_clear_region_to(
+    &backend, RAT_CLEAR_UNTIL_NEW_LINE, &bodlano out);
+  dhoro c6: songkhya =
+    rat_termwiz_append_lines_to(&backend, 2, &bodlano out);
+  dhoro c7: songkhya =
+    rat_termwiz_set_cursor_position_to(&backend, 3, 4, &bodlano out);
+  dhoro c8: songkhya =
+    rat_termwiz_hide_cursor_to(&backend, &bodlano out);
+  dhoro c9: songkhya =
+    rat_termwiz_show_cursor_to(&backend, &bodlano out);
+  dhoro ca: songkhya = rat_termwiz_scroll_region_up_to(
+    &backend, 1, 3, 2, &bodlano out);
+  dhoro cb: songkhya = rat_termwiz_scroll_region_down_to(
+    &backend, 0, 2, 1, &bodlano out);
+  // Alternate screen, then the raw/cooked byte order
+  // the oracle drives through the termwiz Terminal
+  // trait (mouse/paste have no trait method upstream:
+  // set_raw_mode emits bracketed paste, any-event +
+  // SGR mouse, modifyOtherKeys 2; set_cooked_mode
+  // emits modifyOtherKeys 1 only). The wrappers
+  // append at call time and flush_to emits the queued
+  // surface delta last, matching the oracle stream
+  // order. The disable wrappers are exercised by the
+  // cases, not this scene (upstream disables only in
+  // Drop, which the oracle forgets by design).
+  dhoro cc: songkhya =
+    rat_termwiz_enter_alternate_screen_to(&bodlano out);
+  dhoro cd: songkhya =
+    rat_termwiz_leave_alternate_screen_to(&bodlano out);
+  dhoro ce: songkhya =
+    rat_termwiz_enable_bracketed_paste_to(&bodlano out);
+  dhoro cf: songkhya =
+    rat_termwiz_enable_mouse_capture_to(&bodlano out);
+  dhoro m1: bul = bait_jog(&bodlano out, 27);
+  dhoro m2: bul = lekha_jog(&bodlano out, "[>4;2m");
+  dhoro m3: bul = bait_jog(&bodlano out, 27);
+  dhoro m4: bul = lekha_jog(&bodlano out, "[>4;1m");
+  dhoro flushed: songkhya =
+    rat_termwiz_flush_to(&backend, &bodlano out);
+  ferot print_bytescene("bytes-termwiz-clear-cursor", &out);
+}
+kaj bytes_termwiz_viewport_fixed() -> songkhya {
+  dhoro bodlano term: Terminal =
+    rat_terminal_new_termwiz_viewport(
+      RAT_VIEWPORT_FIXED, 2, 1, 10, 2, 0 - 1);
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro x1: songkhya = frame.set_string(2, 1, "hi", &red);
+  dhoro c1: songkhya = frame.set_cursor_position(4, 2);
+  dhoro bodlano backend: TermwizBackend =
+    rat_termwiz_new_sized(1, 80, 24);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro n: songkhya = rat_terminal_draw_termwiz_to(
+    &bodlano term, &backend, &bodlano out);
+  ferot print_bytescene("bytes-termwiz-viewport-fixed", &out);
+}
+kaj bytes_termwiz_seq() -> songkhya {
+  // Two frames on one 12x2 backend: frame A plain,
+  // frame B recolours hello, extends world to
+  // world! and hides the cursor. The second draw is
+  // the A->B diff, so the scene pins the surface
+  // delta path, not just first-frame repaint.
+  dhoro bodlano buf_a: Buffer = rat_buffer_empty(12, 2);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro a1: songkhya = buf_a.set_string(0, 0, "hello", &plain);
+  dhoro a2: songkhya = buf_a.set_string(0, 1, "world", &plain);
+  dhoro bodlano buf_b: Buffer = rat_buffer_empty(12, 2);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro b1: songkhya = buf_b.set_string(0, 0, "hello", &red);
+  dhoro b2: songkhya = buf_b.set_string(0, 1, "world!", &plain);
+  dhoro bodlano prev: Buffer = rat_buffer_empty(12, 2);
+  dhoro bodlano backend: TermwizBackend =
+    rat_termwiz_new_sized(1, 12, 2);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro sent_a: songkhya =
+    rat_termwiz_draw_to(&backend, &prev, &buf_a, &bodlano out);
+  dhoro flushed_a: songkhya =
+    rat_termwiz_flush_to(&backend, &bodlano out);
+  dhoro sent_b: songkhya =
+    rat_termwiz_draw_to(&backend, &buf_a, &buf_b, &bodlano out);
+  dhoro hidden: songkhya =
+    rat_termwiz_hide_cursor_to(&backend, &bodlano out);
+  dhoro flushed_b: songkhya =
+    rat_termwiz_flush_to(&backend, &bodlano out);
+  ferot print_bytescene("bytes-termwiz-seq", &out);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

@@ -1,6 +1,6 @@
 [package]
 name = "ratatui"
-version = "0.14.0"
-description = "ratatui (terminal UI) clone in Pirbaba; Flex layout/style/text/buffer, Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly, Terminal, crossterm backend + events, termion backend, termina backend"
+version = "0.15.0"
+description = "ratatui (terminal UI) clone in Pirbaba; Flex layout/style/text/buffer, Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly, Terminal, crossterm backend + events, termion backend, termina backend, termwiz backend"
 license = "MIT"
 entry = "src/lib.prr"

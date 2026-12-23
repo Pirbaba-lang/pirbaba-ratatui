@@ -70,3 +70,23 @@ termion = "=4.0.6"
 # the grouped SGR sequences.
 ratatui-termina = { version = "=0.1.0", features = ["scrolling-regions"] }
 termina = "=0.3.3"
+# Step 15 termwiz byte scenes: ratatui-termwiz 0.1.2
+# is the backend crate ratatui 0.30.2 pairs with and
+# termwiz 0.23.3 is the version it wraps; both exact
+# pins, direct deps only (no "termwiz" feature added
+# to the ratatui dep above: the oracle uses
+# ratatui_termwiz::TermwizBackend and termwiz types
+# directly, so the re-export is not needed).
+# scrolling-regions is named here for the same reason
+# as termion/crossterm/termina above: the oracle calls
+# the backend scroll methods, and the feature is
+# already unified into ratatui-core by those deps, so
+# this adds no new Backend requirements (the
+# feature-unification E0046 lesson, CI 51290370567).
+# underline-color is named explicitly even though the
+# termwiz draw path never emits an underline colour
+# (that omission is what the underline scene pins):
+# it keeps the feature set identical to the other
+# backends so no Cell/Style shape can drift.
+ratatui-termwiz = { version = "=0.1.2", features = ["scrolling-regions", "underline-color"] }
+termwiz = "=0.23.3"

@@ -33,6 +33,20 @@
 //! tcgetattr, waitpid and kill are likewise declared
 //! directly. Linux/glibc only, which is what CI runs.
 //!
+//! Termwiz mode (extra arg `termwiz`, Step 15): raw
+//! enable emits bracketed paste (2004), mouse
+//! 1003/1006 and modifyOtherKeys, the first flush
+//! repaints (hide, clear, CRLF-separated lines), key
+//! frames replay queued deltas (per-cell cup + attrs
+//! + symbol, so selection text is asserted with
+//! spaces removed from the stripped output -- cups
+//! strip to spaces between delta cells), resize
+//! autoresizes the surface and repaints (footer on
+//! the last CRLF line, asserted via the repaint
+//! clear + footer text instead of a row-20 cup), and
+//! exit is the drop sequence (cnorm, 2004l, 1006l,
+//! 1003l, modifyOtherKeys off, 1049l).
+//!
 //! Assertion contract with the demo (see c_notes.md):
 //! the list highlight symbol is "> ", items are Apple,
 //! Banana, Cherry, ... in that order, the footer text
@@ -196,6 +210,28 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 
 fn stripped_contains(bytes: &[u8], needle: &str) -> bool {
     contains(&strip_ansi(bytes), needle.as_bytes())
+}
+
+/// Termwiz delta frames put a cup before every queued
+/// cell, and cups strip to spaces, so contiguous text
+/// only holds with spaces removed on both sides.
+fn stripped_nospace_contains(bytes: &[u8], needle: &str) -> bool {
+    let hay: Vec<u8> = strip_ansi(bytes)
+        .into_iter()
+        .filter(|b| *b != b' ' && *b != b'\r' && *b != b'\n')
+        .collect();
+    let want: Vec<u8> = needle.bytes().filter(|b| *b != b' ').collect();
+    contains(&hay, &want)
+}
+
+/// Selection/footer predicate: exact stripped text,
+/// or space-insensitive in termwiz mode (see above).
+fn text_contains(bytes: &[u8], needle: &str, termwiz_mode: bool) -> bool {
+    if termwiz_mode {
+        stripped_nospace_contains(bytes, needle)
+    } else {
+        stripped_contains(bytes, needle)
+    }
 }
 
 struct Session {
@@ -463,7 +499,14 @@ fn run(program: &str, extra_args: &[String]) -> Result<(), String> {
 
     let termion_mode = extra_args.iter().any(|a| a == "termion");
     let termina_mode = extra_args.iter().any(|a| a == "termina");
-    let result = drive(&mut session, lflag_before, termion_mode, termina_mode);
+    let termwiz_mode = extra_args.iter().any(|a| a == "termwiz");
+    let result = drive(
+        &mut session,
+        lflag_before,
+        termion_mode,
+        termina_mode,
+        termwiz_mode,
+    );
     if let Err(message) = &result {
         eprintln!("FAIL {message}");
         eprintln!("---- captured output (escaped) ----");
@@ -478,18 +521,22 @@ fn drive(
     lflag_before: u32,
     termion_mode: bool,
     termina_mode: bool,
+    termwiz_mode: bool,
 ) -> Result<(), String> {
     // 1. Initial frame.
     // Termina mouse capture is 1000/1002/1006 with no
-    // 1015 (that is the crossterm/termion set), so the
+    // 1015 (that is the crossterm/termion set), and
+    // termwiz is 1003/1006 with no 1015 either, so the
     // shared initial-frame predicate drops 1015 there
-    // and the termina block below pins its own set.
+    // and the mode blocks below pin their own sets.
+    // The termwiz first frame is a repaint: hide +
+    // clear + CRLF lines, asserted in its block.
     session.wait_from(0, "initial frame", |chunk| {
         contains(chunk, b"\x1b[?1049h")
             && contains(chunk, b"\x1b[?25l")
-            && (termina_mode || contains(chunk, b"\x1b[?1015h"))
-            && stripped_contains(chunk, "> Apple")
-            && stripped_contains(chunk, "j/k/arrows move, q quit")
+            && (termina_mode || termwiz_mode || contains(chunk, b"\x1b[?1015h"))
+            && text_contains(chunk, "> Apple", termwiz_mode)
+            && text_contains(chunk, "j/k/arrows move, q quit", termwiz_mode)
     })?;
     if termion_mode {
         // Termion MouseTerminal: 1000/1002/1015/1006,
@@ -530,6 +577,40 @@ fn drive(
             "PASS termina capture (1006/2004/1004 present, no 1003, no 1015)"
         );
     }
+    if termwiz_mode {
+        // Termwiz: raw enable emits paste 2004 and
+        // mouse 1003/1006 (never 1000/1002/1015, never
+        // focus 1004); first flush repaints with clear.
+        for seq in [
+            &b"\x1b[?1003h"[..],
+            &b"\x1b[?1006h"[..],
+            &b"\x1b[?2004h"[..],
+            &b"\x1b[2J"[..],
+        ] {
+            if !contains(&session.out, seq) {
+                return Err(format!(
+                    "termwiz enable sequence missing: {}",
+                    escape(seq)
+                ));
+            }
+        }
+        for seq in [
+            &b"\x1b[?1000h"[..],
+            &b"\x1b[?1002h"[..],
+            &b"\x1b[?1015h"[..],
+            &b"\x1b[?1004h"[..],
+        ] {
+            if contains(&session.out, seq) {
+                return Err(format!(
+                    "unexpected sequence in termwiz mode: {}",
+                    escape(seq)
+                ));
+            }
+        }
+        println!(
+            "PASS termwiz capture (1003/1006/2004 present, no 1000, no 1002, no 1015, no 1004)"
+        );
+    }
     println!("PASS initial frame (alternate screen, hidden cursor, mouse, > Apple, footer)");
 
     let lflag_raw = session.slave_lflag()?;
@@ -544,7 +625,7 @@ fn drive(
     let mark = session.mark();
     session.send(b"j")?;
     session.wait_from(mark, "selection on Banana after j", |chunk| {
-        stripped_contains(chunk, "> Banana")
+        text_contains(chunk, "> Banana", termwiz_mode)
     })?;
     println!("PASS j moves selection to Banana");
 
@@ -552,7 +633,7 @@ fn drive(
     let mark = session.mark();
     session.send(b"\x1b[B")?;
     session.wait_from(mark, "selection on Cherry after Down", |chunk| {
-        stripped_contains(chunk, "> Cherry")
+        text_contains(chunk, "> Cherry", termwiz_mode)
     })?;
     println!("PASS Down arrow moves selection to Cherry");
 
@@ -560,7 +641,7 @@ fn drive(
     let mark = session.mark();
     session.send(b"k")?;
     session.wait_from(mark, "selection on Banana after k", |chunk| {
-        stripped_contains(chunk, "> Banana")
+        text_contains(chunk, "> Banana", termwiz_mode)
     })?;
     println!("PASS k moves selection back to Banana");
 
@@ -568,7 +649,7 @@ fn drive(
     let mark = session.mark();
     session.send(b"\x1b[A")?;
     session.wait_from(mark, "selection on Apple after Up", |chunk| {
-        stripped_contains(chunk, "> Apple")
+        text_contains(chunk, "> Apple", termwiz_mode)
     })?;
     println!("PASS Up arrow moves selection back to Apple");
 
@@ -593,9 +674,17 @@ fn drive(
     // demo in a pgrp the tty does not signal), the
     // assertion is the demo's handler + redraw path.
     unsafe { kill(session.pid, SIGWINCH) };
+    // Termwiz resize repaints CRLF-separated lines, so
+    // there is no row-20 cup: the repaint clear plus
+    // the footer as the last line is the assertion.
     session.wait_from(mark, "footer redraw at row 20 after resize", |chunk| {
-        contains(chunk, b"\x1b[20;1H")
-            && stripped_contains(chunk, "j/k/arrows move, q quit")
+        if termwiz_mode {
+            contains(chunk, b"\x1b[2J")
+                && text_contains(chunk, "j/k/arrows move, q quit", true)
+        } else {
+            contains(chunk, b"\x1b[20;1H")
+                && stripped_contains(chunk, "j/k/arrows move, q quit")
+        }
     })?;
     println!("PASS resize SIGWINCH redraws footer at row 20 (60x20)");
 
@@ -650,6 +739,29 @@ fn drive(
         }
         println!(
             "PASS termina restore (1004l, 2004l, 1006l..1000l, no 1003l, no 1015l)"
+        );
+    }
+    if termwiz_mode {
+        // Drop sequence: cnorm, paste off, mouse off,
+        // modifyOtherKeys off, leave alternate screen.
+        for seq in [
+            &b"\x1b[?12l"[..],
+            &b"\x1b[?25h"[..],
+            &b"\x1b[?2004l"[..],
+            &b"\x1b[?1006l"[..],
+            &b"\x1b[?1003l"[..],
+            &b"\x1b[>4;0m"[..],
+            &b"\x1b[?1049l"[..],
+        ] {
+            if !contains(tail, seq) {
+                return Err(format!(
+                    "termwiz drop sequence missing after q: {}",
+                    escape(seq)
+                ));
+            }
+        }
+        println!(
+            "PASS termwiz restore (cnorm, 2004l, 1006l, 1003l, modifyOtherKeys off, 1049l)"
         );
     }
     println!("PASS restore sequences (show cursor, leave alternate screen)");

@@ -391,5 +391,37 @@ kaj mul() -> songkhya {
   dhoro tna_p: songkhya = chhapao("termina draw bytes: ");
   dhoro tna_q: songkhya = print_num(nijlekha_doirgho(&tna_out));
   dhoro tna_r: songkhya = chhapao_line("");
+
+  // Step 15: termwiz backend, queue + flush. Sized
+  // 4x1 surface, red "hi" queued with draw_to (which
+  // appends nothing), first flush_to is the repaint:
+  // hide ESC[?25l (6) + clear ESC[H ESC[2J (7) +
+  // grouped reset ESC(B ESC[0m (7) + fg ESC[31m (5) +
+  // "hi" (2, trailing default spaces trimmed) +
+  // cursor ESC[H (3) + show ESC[?12l ESC[?25h (12)
+  // = 42 bytes. Colour level / NO_COLOR pinned so
+  // the count does not depend on the environment.
+  dhoro bodlano twz_backend: TermwizBackend =
+    rat_termwiz_new_sized(1, 4, 1);
+  dhoro twz_lvl: songkhya =
+    rat_termwiz_set_color_level(&twz_backend, 3);
+  dhoro twz_nc: songkhya =
+    rat_termwiz_set_no_color(&twz_backend, 0);
+  dhoro bodlano twz_buf: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano twz_prev: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano twz_red: Style = rat_style_new();
+  dhoro twz_s: songkhya =
+    twz_red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro twz_x: songkhya =
+    twz_buf.set_string(0, 0, "hi", &twz_red);
+  dhoro bodlano twz_out: nijlekha = nijlekha_notun();
+  dhoro twz_o: songkhya = nijlekha_shuru(&bodlano twz_out);
+  dhoro twz_n: songkhya = rat_termwiz_draw_to(
+    &twz_backend, &twz_prev, &twz_buf, &bodlano twz_out);
+  dhoro twz_f: songkhya = rat_termwiz_flush_to(
+    &twz_backend, &bodlano twz_out);
+  dhoro twz_p: songkhya = chhapao("termwiz draw bytes: ");
+  dhoro twz_q: songkhya = print_num(nijlekha_doirgho(&twz_out));
+  dhoro twz_r: songkhya = chhapao_line("");
   ferot 0;
 }

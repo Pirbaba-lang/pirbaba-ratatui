@@ -29,7 +29,11 @@ set -u
 # NO_COLOR=1 (crossterm degrades colour commands to
 # ESC[m / ESC[;m; the Pirbaba backend probes the same
 # env at construction). Separate processes each run,
-# so crossterm's memoized probe is honest.
+# so crossterm's memoized probe is honest. Step 15
+# termwiz byte scenes ride the same pair: the oracle
+# reads NO_COLOR itself and forces termwiz
+# ColorLevel::MonoChrome when it is set non-empty,
+# mirroring the Pirbaba termwiz backend probe.
 
 PIRBABA_SCENES=${PIRBABA_SCENES:-tools/scenes/ratatui-scenes}
 ORACLE=${ORACLE:-tools/oracle/target/release/ratatui-oracle}

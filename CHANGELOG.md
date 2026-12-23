@@ -1,5 +1,74 @@
 # Changelog
 
+## 0.15.0
+
+Step 15: termwiz backend — ratatui-termwiz 0.1.2 /
+termwiz 0.23.3, on released Pirbaba 0.13.1.
+
+- New src/ratatui/termwiz.prr (spliced after
+  termina): TermwizBackend as a stateful surface
+  mirror with queue + flush (draw_to queues the
+  buffer diff and appends nothing, flush_to emits;
+  first flush repaints — hide, clear, CRLF-separated
+  lines with trailing default spaces trimmed,
+  grouped reset ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m
+  then rapid/italic/crossed-out, palette-classic /
+  indexed 38;5;n / RGB 38:2::r:g:b colours, cursor
+  absolute and show trailer — later flushes replay
+  queued changes as a per-cell cup + attrs + symbol
+  delta with attr dedup, repainting when the queue
+  exceeds 3 + 1.2 * w * h), colour levels (Mono /
+  Sixteen / TwoFiftySix / TrueColor probed, RGB
+  degraded below truecolor, mono and NO_COLOR emit
+  no colour sequences, underline colour never
+  emitted), clear (clear_region All only, other
+  kinds -1), append_lines no-op, cursor hide/show/
+  set with a mirror get (no CPR), size from the
+  surface mirror vs live window size/pixels, scroll
+  regions (csr pair), alternate-screen, mouse
+  (1003/1006), bracketed-paste (2004) and raw
+  wrappers (raw enable also emits paste, mouse and
+  modifyOtherKeys), drop sequence (cnorm, paste/
+  mouse/modifyOtherKeys off, leave alternate
+  screen), title, FromTermwiz colour/style
+  conversions (palette index always Indexed,
+  modifier_from_intensity/underline/blink),
+  Terminal glue (new/viewport/autoresize/draw/
+  clear; autoresize resizes the surface) and the
+  termwiz input parser (plain chars with no SHIFT,
+  Ctrl letters, Alt prefix, ESC ESC as Escape +
+  ALT, arrows/F/tilde keys, SGR mouse with 1-based
+  wire coordinates and release button 0, bracketed
+  paste, CSI-u, modifyOtherKeys, unsupported
+  sequences resync). 69 new English free fns, each
+  with Banglish + Bangla aliases (584 total per
+  language; N counted from the landed module at
+  integration).
+- Differential: 10 termwiz byte scenes vs real
+  ratatui-termwiz, byte scenes 29 -> 39, both
+  NO_COLOR modes; pty harness also drives the
+  interactive demo in termwiz mode (mouse 1003/1006
+  and paste 2004 present, no 1000/1002/1015/1004,
+  keys, SIGWINCH resize repaint, drop-sequence
+  restore, termios). Cases +347 termwiz section
+  (3409 + 347 = 3756 by construction);
+  run_tests 30 -> 31 (demo termwiz line, 42 bytes).
+- Proven: pending CI (counts above are by
+  construction; no run id yet). Byte scenes 39,
+  cases 3756, run_tests 31, pty termwiz mode to be
+  verified on the integration push.
+- Parity: termwiz missing row becomes termwiz
+  partial (22 have / 25 partial / 0 missing, 47
+  rows). Divergences in docs/PARITY.md (pinned
+  xterm-256color profile + colour-level probe,
+  stateful surface mirror, queue + flush, clear_
+  region errors, append no-op, cursor mirror with
+  no CPR, stale size vs live window size, writer
+  is fd + nijlekha *_to forms, one raw terminal
+  per process, RT7).
+- Not 1.0, no API freeze, no registry publish
+  (RT7 blocks prebuilt).
+
 ## 0.14.0
 
 Step 14: termina backend — ratatui-termina 0.1.0 /

@@ -1885,6 +1885,16 @@ fn main() {
     bytes_termina_underline();
     bytes_termina_clear_cursor();
     bytes_termina_viewport_fixed();
+    bytes_termwiz_plain();
+    bytes_termwiz_fg();
+    bytes_termwiz_colors();
+    bytes_termwiz_mods();
+    bytes_termwiz_gap();
+    bytes_termwiz_wide();
+    bytes_termwiz_underline();
+    bytes_termwiz_clear_cursor();
+    bytes_termwiz_viewport_fixed();
+    bytes_termwiz_seq();
     layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
@@ -2733,6 +2743,551 @@ fn bytes_termina_viewport_fixed() {
         std::mem::forget(terminal);
     }
     print_bytescene("bytes-termina-viewport-fixed", &out.borrow()[..]);
+}
+
+// Step 15 termwiz byte scenes: real ratatui-termwiz
+// 0.1.2 TermwizBackend over termwiz 0.23.3. Unlike the
+// other backends there is no writer to capture:
+// TermwizBackend wraps only a
+// BufferedTerminal<SystemTerminal>, so each scene runs
+// on its own PTY (posix_openpt route, as in
+// tools/pty-harness; no new deps) and the bytes are
+// read back from the master. Buffer constructions
+// mirror the termina scenes cell-for-cell (underline
+// keeps the extra x/y cells: termwiz draw never sets
+// an underline colour, and that omission is exactly
+// what the scene pins) so byte differences are
+// backend-only. The surface is sized to the buffer
+// area (clear-cursor 20x6, viewport-fixed 80x24, seq
+// 12x2) via TIOCSWINSZ on the slave before
+// BufferedTerminal::new reads the screen size.
+//
+// Capabilities are pinned, not probed from the CI
+// environment: TERM xterm-256color, COLORTERM
+// truecolor. NO_COLOR is the one env input, read here
+// to mirror scene_compare.sh's two runs: set
+// non-empty forces ColorLevel::MonoChrome, the same
+// rule termwiz's own ProbeHints::new_from_env applies
+// and the Pirbaba backend probes at construction.
+//
+// Two upstream quirks shape the harness:
+//   - BufferedTerminal::flush renders the surface
+//     changes into the tty write buffer but does NOT
+//     flush the tty itself (the terminal.flush() call
+//     is commented out upstream), so Backend::flush
+//     alone can leave every byte in a 4 KiB buffer.
+//     flush_termwiz therefore also flushes the
+//     underlying terminal, which writes and tcdrains.
+//   - UnixTerminal's Drop renders cursor-visible,
+//     resets bracketed paste / mouse / modifyOtherKeys,
+//     exits the alternate screen, flushes and restores
+//     termios. Every scene forgets its backend (and
+//     the viewport scene its Terminal) so no drop
+//     bytes reach the master; the leaked dup'd slave
+//     fds and SIGWINCH pipes are process-lifetime
+//     only. The master is drained by poll until a
+//     quiet period, never by EOF (the forgotten
+//     backend keeps the slave open).
+// The slave's OPOST is cleared before construction so
+// the line discipline cannot rewrite output bytes
+// (LF -> CRLF); nothing else about termios affects
+// slave-to-master bytes, and no input is ever sent.
+mod termwiz_pty {
+    use std::fs::File;
+    use std::os::raw::{c_char, c_int, c_ulong, c_void};
+    use std::os::unix::io::FromRawFd;
+
+    use ratatui_termwiz::TermwizBackend;
+    use termwiz::caps::{Capabilities, ColorLevel, ProbeHints};
+    use termwiz::terminal::buffered::BufferedTerminal;
+    use termwiz::terminal::UnixTerminal;
+
+    const O_RDWR: c_int = 2;
+    const O_NOCTTY: c_int = 0o400;
+    const O_NONBLOCK: c_int = 0o4000;
+    const F_GETFL: c_int = 3;
+    const F_SETFL: c_int = 4;
+    const TIOCSWINSZ: c_ulong = 0x5414;
+    const TCSANOW: c_int = 0;
+    const OPOST: u32 = 0o1;
+    const POLLIN: i16 = 0x1;
+
+    #[repr(C)]
+    struct Winsize {
+        ws_row: u16,
+        ws_col: u16,
+        ws_xpixel: u16,
+        ws_ypixel: u16,
+    }
+
+    /// glibc struct termios (x86_64/aarch64 layout, as
+    /// in tools/pty-harness). Only c_oflag is written;
+    /// the full layout must be present for tcgetattr /
+    /// tcsetattr.
+    #[repr(C)]
+    #[derive(Clone, Copy)]
+    struct Termios {
+        c_iflag: u32,
+        c_oflag: u32,
+        c_cflag: u32,
+        c_lflag: u32,
+        c_line: u8,
+        c_cc: [u8; 32],
+        c_ispeed: u32,
+        c_ospeed: u32,
+    }
+
+    #[repr(C)]
+    struct PollFd {
+        fd: c_int,
+        events: i16,
+        revents: i16,
+    }
+
+    extern "C" {
+        fn posix_openpt(flags: c_int) -> c_int;
+        fn grantpt(fd: c_int) -> c_int;
+        fn unlockpt(fd: c_int) -> c_int;
+        fn ptsname_r(fd: c_int, buf: *mut c_char, buflen: usize) -> c_int;
+        fn open(path: *const c_char, flags: c_int, ...) -> c_int;
+        fn close(fd: c_int) -> c_int;
+        fn ioctl(fd: c_int, request: c_ulong, ...) -> c_int;
+        fn tcgetattr(fd: c_int, termios: *mut Termios) -> c_int;
+        fn tcsetattr(fd: c_int, action: c_int, termios: *const Termios) -> c_int;
+        fn fcntl(fd: c_int, cmd: c_int, ...) -> c_int;
+        fn poll(fds: *mut PollFd, nfds: c_ulong, timeout: c_int) -> c_int;
+        fn read(fd: c_int, buf: *mut c_void, count: usize) -> isize;
+    }
+
+    fn expect_ok(what: &str, rc: c_int) {
+        assert!(
+            rc == 0,
+            "termwiz pty: {what} failed: {}",
+            std::io::Error::last_os_error()
+        );
+    }
+
+    pub struct Pty {
+        master: c_int,
+        // Kept open until finish() so the slave side
+        // outlives construction; UnixTerminal dups it
+        // for its own read/write handles.
+        slave: File,
+    }
+
+    impl Pty {
+        /// Open a fresh PTY of cols x rows and build a
+        /// TermwizBackend whose surface matches it.
+        pub fn backend(cols: u16, rows: u16) -> (Self, TermwizBackend) {
+            let master = unsafe { posix_openpt(O_RDWR | O_NOCTTY) };
+            assert!(
+                master >= 0,
+                "termwiz pty: posix_openpt failed: {}",
+                std::io::Error::last_os_error()
+            );
+            expect_ok("grantpt", unsafe { grantpt(master) });
+            expect_ok("unlockpt", unsafe { unlockpt(master) });
+            let mut name = [0u8; 128];
+            expect_ok("ptsname_r", unsafe {
+                ptsname_r(master, name.as_mut_ptr() as *mut c_char, name.len())
+            });
+            let slave_fd = unsafe { open(name.as_ptr() as *const c_char, O_RDWR | O_NOCTTY) };
+            assert!(
+                slave_fd >= 0,
+                "termwiz pty: open slave failed: {}",
+                std::io::Error::last_os_error()
+            );
+            let winsize = Winsize {
+                ws_row: rows,
+                ws_col: cols,
+                ws_xpixel: 0,
+                ws_ypixel: 0,
+            };
+            expect_ok("ioctl TIOCSWINSZ", unsafe {
+                ioctl(slave_fd, TIOCSWINSZ, &winsize as *const Winsize)
+            });
+            let mut termios = Termios {
+                c_iflag: 0,
+                c_oflag: 0,
+                c_cflag: 0,
+                c_lflag: 0,
+                c_line: 0,
+                c_cc: [0; 32],
+                c_ispeed: 0,
+                c_ospeed: 0,
+            };
+            expect_ok("tcgetattr", unsafe { tcgetattr(slave_fd, &mut termios) });
+            termios.c_oflag &= !OPOST;
+            expect_ok("tcsetattr", unsafe {
+                tcsetattr(slave_fd, TCSANOW, &termios)
+            });
+            let flags = unsafe { fcntl(master, F_GETFL) };
+            assert!(
+                flags >= 0,
+                "termwiz pty: fcntl F_GETFL failed: {}",
+                std::io::Error::last_os_error()
+            );
+            assert!(
+                unsafe { fcntl(master, F_SETFL, flags | O_NONBLOCK) } >= 0,
+                "termwiz pty: fcntl F_SETFL failed: {}",
+                std::io::Error::last_os_error()
+            );
+            let slave = unsafe { File::from_raw_fd(slave_fd) };
+            let hints = ProbeHints::default()
+                .term(Some("xterm-256color".to_string()))
+                .colorterm(Some("truecolor".to_string()));
+            let hints = if std::env::var_os("NO_COLOR")
+                .map(|value| !value.is_empty())
+                .unwrap_or(false)
+            {
+                hints.color_level(Some(ColorLevel::MonoChrome))
+            } else {
+                hints
+            };
+            let caps = Capabilities::new_with_hints(hints)
+                .expect("termwiz pty: Capabilities::new_with_hints");
+            let terminal = UnixTerminal::new_with(caps, &slave, &slave)
+                .expect("termwiz pty: UnixTerminal::new_with");
+            let buffered = BufferedTerminal::new(terminal)
+                .expect("termwiz pty: BufferedTerminal::new");
+            (
+                Self { master, slave },
+                TermwizBackend::with_buffered_terminal(buffered),
+            )
+        }
+
+        /// Drain the master until a 100 ms quiet period
+        /// (all scene bytes are written and tcdrained
+        /// synchronously before this is called, so one
+        /// quiet poll means the stream is complete),
+        /// then close the master and drop the slave.
+        pub fn finish(self) -> Vec<u8> {
+            let mut out: Vec<u8> = Vec::new();
+            loop {
+                let mut pfd = PollFd {
+                    fd: self.master,
+                    events: POLLIN,
+                    revents: 0,
+                };
+                let ready = unsafe { poll(&mut pfd, 1, 100) };
+                if ready == 0 {
+                    break;
+                }
+                if ready < 0 {
+                    // EINTR and friends: retry; a hard
+                    // error surfaces as a short read on
+                    // the next pass or an empty scene,
+                    // which the diff reports honestly.
+                    continue;
+                }
+                let mut buf = [0u8; 8192];
+                let n = unsafe {
+                    read(self.master, buf.as_mut_ptr() as *mut c_void, buf.len())
+                };
+                if n > 0 {
+                    out.extend_from_slice(&buf[..n as usize]);
+                } else if n == 0 {
+                    break;
+                }
+                // n < 0 is WouldBlock on the nonblocking
+                // master: loop back to the quiet poll.
+            }
+            unsafe { close(self.master) };
+            drop(self.slave);
+            out
+        }
+    }
+}
+
+/// Backend::flush renders the queued surface changes
+/// into termwiz's tty write buffer; the tty flush that
+/// actually writes and tcdrains is a second call (see
+/// the Step 15 header). Both, always, in this order.
+fn flush_termwiz(backend: &mut ratatui_termwiz::TermwizBackend) {
+    use termwiz::terminal::Terminal as _;
+    backend.flush().unwrap();
+    backend
+        .buffered_terminal_mut()
+        .terminal()
+        .flush()
+        .unwrap();
+}
+
+fn draw_bytes_termwiz(cur: &Buffer) -> Vec<u8> {
+    let prev = Buffer::empty(cur.area);
+    let updates = prev.diff(cur);
+    let (pty, mut backend) = termwiz_pty::Pty::backend(cur.area.width, cur.area.height);
+    backend.draw(updates.into_iter()).unwrap();
+    flush_termwiz(&mut backend);
+    std::mem::forget(backend);
+    pty.finish()
+}
+
+fn bytes_termwiz_plain() {
+    let area = Rect::new(0, 0, 10, 2);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "hello", Style::new());
+    buf.set_string(0, 1, "world", Style::new());
+    print_bytescene("bytes-termwiz-plain", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_fg() {
+    let area = Rect::new(0, 0, 12, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "red", Style::new().fg(Color::Red));
+    buf.set_string(
+        3,
+        0,
+        "green",
+        Style::new().fg(Color::Green).bg(Color::Blue),
+    );
+    buf.set_string(8, 0, "!", Style::new());
+    print_bytescene("bytes-termwiz-fg", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_colors() {
+    let area = Rect::new(0, 0, 8, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().fg(Color::Gray));
+    buf.set_string(1, 0, "b", Style::new().bg(Color::DarkGray));
+    buf.set_string(2, 0, "c", Style::new().fg(Color::White));
+    buf.set_string(3, 0, "d", Style::new().fg(Color::LightRed));
+    buf.set_string(4, 0, "e", Style::new().fg(Color::Indexed(200)));
+    buf.set_string(5, 0, "f", Style::new().bg(Color::Rgb(10, 20, 30)));
+    buf.set_string(6, 0, "g", Style::new().fg(Color::Reset));
+    buf.set_string(7, 0, "h", Style::new());
+    print_bytescene("bytes-termwiz-colors", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_mods() {
+    let area = Rect::new(0, 0, 16, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().add_modifier(Modifier::BOLD));
+    buf.set_string(1, 0, "b", Style::new());
+    buf.set_string(
+        2,
+        0,
+        "c",
+        Style::new().add_modifier(Modifier::REVERSED | Modifier::ITALIC),
+    );
+    buf.set_string(3, 0, "d", Style::new().add_modifier(Modifier::DIM));
+    buf.set_string(
+        4,
+        0,
+        "e",
+        Style::new().add_modifier(Modifier::BOLD | Modifier::DIM),
+    );
+    buf.set_string(5, 0, "f", Style::new());
+    buf.set_string(6, 0, "g", Style::new().add_modifier(Modifier::HIDDEN));
+    buf.set_string(
+        7,
+        0,
+        "h",
+        Style::new().add_modifier(Modifier::UNDERLINED),
+    );
+    buf.set_string(
+        8,
+        0,
+        "i",
+        Style::new().add_modifier(Modifier::CROSSED_OUT),
+    );
+    buf.set_string(
+        9,
+        0,
+        "j",
+        Style::new().add_modifier(Modifier::SLOW_BLINK),
+    );
+    buf.set_string(
+        10,
+        0,
+        "k",
+        Style::new().add_modifier(Modifier::RAPID_BLINK),
+    );
+    buf.set_string(11, 0, "l", Style::new());
+    print_bytescene("bytes-termwiz-mods", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_gap() {
+    let area = Rect::new(0, 0, 12, 3);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new());
+    buf.set_string(5, 0, "b", Style::new());
+    buf.set_string(2, 2, "c", Style::new());
+    buf.set_string(11, 2, "d", Style::new());
+    print_bytescene("bytes-termwiz-gap", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_wide() {
+    let area = Rect::new(0, 0, 10, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a\u{4e16}\u{754c}b", Style::new());
+    print_bytescene("bytes-termwiz-wide", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_underline() {
+    // Identical buffer to bytes-termina-underline,
+    // x/y cells included. ratatui-termwiz draw sets
+    // fg/bg/intensity/italic/underline/reverse/
+    // invisible/strikethrough/blink per cell and never
+    // an underline colour, so the underline colours
+    // below must not reach the byte stream at all.
+    let area = Rect::new(0, 0, 14, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(
+        0,
+        0,
+        "red",
+        Style::new()
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Red),
+    );
+    buf.set_string(
+        3,
+        0,
+        "rgb",
+        Style::new()
+            .fg(Color::Green)
+            .underline_color(Color::Rgb(10, 20, 30)),
+    );
+    buf.set_string(6, 0, "plain", Style::new());
+    buf.set_string(
+        11,
+        0,
+        "x",
+        Style::new()
+            .fg(Color::Rgb(80, 100, 120))
+            .bg(Color::Rgb(80, 100, 120))
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Rgb(80, 100, 120)),
+    );
+    buf.set_string(12, 0, "y", Style::new());
+    print_bytescene("bytes-termwiz-underline", &draw_bytes_termwiz(&buf));
+}
+
+fn bytes_termwiz_clear_cursor() {
+    use ratatui::backend::ClearType;
+    use termwiz::terminal::Terminal as _;
+    // 20x6 surface: scroll regions 1..3 / 0..2 and
+    // cursor (3, 4) all fit inside it.
+    let (pty, mut backend) = termwiz_pty::Pty::backend(20, 6);
+    backend.clear().unwrap();
+    // Only ClearType::All is supported upstream; the
+    // other four are errors and queue nothing. The
+    // Pirbaba clear_region_to mirrors that (-1, no
+    // bytes), so the errors are ignored here.
+    let _ = backend.clear_region(ClearType::AfterCursor);
+    let _ = backend.clear_region(ClearType::BeforeCursor);
+    let _ = backend.clear_region(ClearType::CurrentLine);
+    let _ = backend.clear_region(ClearType::UntilNewLine);
+    // Backend::append_lines is the trait default
+    // no-op: ratatui-termwiz does not override it.
+    backend.append_lines(2).unwrap();
+    backend.set_cursor_position(Position::new(3, 4)).unwrap();
+    backend.hide_cursor().unwrap();
+    backend.show_cursor().unwrap();
+    backend.scroll_region_up(1..3, 2).unwrap();
+    backend.scroll_region_down(0..2, 1).unwrap();
+    // Alternate screen is a Terminal trait method.
+    // Mouse capture and bracketed paste have no trait
+    // method at all: upstream enables them only inside
+    // set_raw_mode (bracketed paste ?2004h, any-event
+    // mouse ?1003h, SGR mouse ?1006h, then
+    // modifyOtherKeys ESC[>4;2m) and disables them
+    // only in Drop (forgotten here, by design), while
+    // set_cooked_mode emits just modifyOtherKeys
+    // ESC[>4;1m and restores termios. The scene
+    // therefore drives raw/cooked, and the Pirbaba
+    // side mirrors the exact byte order with its
+    // enable_bracketed_paste_to / enable_mouse_capture_to
+    // wrappers plus the two modifyOtherKeys sequences
+    // appended raw; the disable wrappers are exercised
+    // by the cases, not this scene.
+    // Ordering note: the backend calls above queue
+    // surface changes, while the terminal calls write
+    // straight into the tty buffer, so the alt/raw/
+    // cooked bytes precede the flushed surface delta
+    // in the stream. The Pirbaba side appends in the
+    // same order (wrappers append at call time,
+    // flush_to emits the queued delta last).
+    backend
+        .buffered_terminal_mut()
+        .terminal()
+        .enter_alternate_screen()
+        .unwrap();
+    backend
+        .buffered_terminal_mut()
+        .terminal()
+        .exit_alternate_screen()
+        .unwrap();
+    backend
+        .buffered_terminal_mut()
+        .terminal()
+        .set_raw_mode()
+        .unwrap();
+    backend
+        .buffered_terminal_mut()
+        .terminal()
+        .set_cooked_mode()
+        .unwrap();
+    flush_termwiz(&mut backend);
+    std::mem::forget(backend);
+    print_bytescene("bytes-termwiz-clear-cursor", &pty.finish());
+}
+
+fn bytes_termwiz_viewport_fixed() {
+    use termwiz::terminal::Terminal as _;
+    let (pty, backend) = termwiz_pty::Pty::backend(80, 24);
+    let mut terminal = Terminal::with_options(
+        backend,
+        TerminalOptions {
+            viewport: Viewport::Fixed(Rect::new(2, 1, 10, 2)),
+        },
+    )
+    .unwrap();
+    terminal
+        .draw(|frame| {
+            let area = frame.area();
+            frame
+                .buffer_mut()
+                .set_string(area.x, area.y, "hi", Style::new().fg(Color::Red));
+            frame.set_cursor_position(Position::new(4, 2));
+        })
+        .unwrap();
+    // Terminal::draw flushed the backend (surface ->
+    // tty buffer); push the tty buffer itself out
+    // before forgetting, or the bytes never leave.
+    terminal
+        .backend_mut()
+        .buffered_terminal_mut()
+        .terminal()
+        .flush()
+        .unwrap();
+    std::mem::forget(terminal);
+    print_bytescene("bytes-termwiz-viewport-fixed", &pty.finish());
+}
+
+fn bytes_termwiz_seq() {
+    // Two frames on one 12x2 backend: frame A plain,
+    // frame B recolours hello, extends world to
+    // world! and hides the cursor. The second draw is
+    // the A->B diff, so the scene pins the surface
+    // delta path, not just first-frame repaint.
+    let area = Rect::new(0, 0, 12, 2);
+    let mut buf_a = Buffer::empty(area);
+    buf_a.set_string(0, 0, "hello", Style::new());
+    buf_a.set_string(0, 1, "world", Style::new());
+    let mut buf_b = Buffer::empty(area);
+    buf_b.set_string(0, 0, "hello", Style::new().fg(Color::Red));
+    buf_b.set_string(0, 1, "world!", Style::new());
+    let (pty, mut backend) = termwiz_pty::Pty::backend(12, 2);
+    let prev = Buffer::empty(area);
+    backend.draw(prev.diff(&buf_a).into_iter()).unwrap();
+    flush_termwiz(&mut backend);
+    backend.draw(buf_a.diff(&buf_b).into_iter()).unwrap();
+    backend.hide_cursor().unwrap();
+    flush_termwiz(&mut backend);
+    std::mem::forget(backend);
+    print_bytescene("bytes-termwiz-seq", &pty.finish());
 }
 
 // ---- Step 7: layout Flex matrix differential ----

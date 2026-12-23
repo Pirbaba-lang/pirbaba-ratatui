@@ -6708,6 +6708,8 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = cases_termina();
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_termwiz();
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -11753,6 +11755,1063 @@ kaj cases_termina() -> songkhya {
     inc_ev2.kind(), RAT_EVENT_MOUSE);
   t = t + 1; p = p + eq_num("tna completed x",
     inc_ev2.x(), 9);
+
+  ferot p * 1000 + t;
+}
+
+// Step 15 termwiz cases: stateful surface mirror with
+// queue + flush. Queue-only mutators (draw_to, clear,
+// cursor, scroll, title, append) append nothing to the
+// nijlekha; flush_to emits. First flush is a repaint:
+// hide ESC[?25l, clear ESC[H ESC[2J, CRLF-separated
+// lines (trailing default spaces trimmed), grouped
+// reset ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m, then
+// rapid ESC[6m / italic ESC[3m / strike ESC[9m, then
+// fg/bg (palette classic, indexed 38;5;n / 48;5;n,
+// RGB 38:2::r:g:b at truecolor, degraded to ESC[39m
+// below it, no colour sequences at mono / NO_COLOR),
+// cursor absolute at the end (0,0 is ESC[H) and show
+// ESC[?12l ESC[?25h when visible. Later flushes replay
+// queued changes as a delta (per cell cup + attrs +
+// symbol, attr dedup) unless the queue exceeds
+// 3 + 1.2 * w * h, which repaints. Scroll is the csr
+// pair ESC[{s+1};{e}r ESC[{amt}S/T ESC[1;{rows}r.
+// No tty is touched: sized backends on fd 1 with
+// explicit colour level / NO_COLOR, bytes captured
+// with flush_to, raw mode only asserted not-enabled.
+
+kaj twz_backend(w: songkhya, h: songkhya) -> TermwizBackend {
+  dhoro bodlano b: TermwizBackend =
+    rat_termwiz_new_sized(1, w, h);
+  dhoro z1: songkhya = rat_termwiz_set_color_level(&b, 3);
+  dhoro z2: songkhya = rat_termwiz_set_no_color(&b, 0);
+  ferot b;
+}
+kaj twz_exp_crlf(exp: &bodlano nijlekha) -> songkhya {
+  dhoro a: bul = bait_jog(exp, 13);
+  dhoro b: bul = bait_jog(exp, 10);
+  ferot 1;
+}
+// repaint head: hide + clear
+kaj twz_exp_repaint_head(exp: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = backend_exp_esc(exp, "[?25l");
+  dhoro b: songkhya = backend_exp_esc(exp, "[H");
+  dhoro c: songkhya = backend_exp_esc(exp, "[2J");
+  ferot 1;
+}
+// grouped reset with no modifier bits: ESC(B ESC[0m
+kaj twz_exp_reset(exp: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = backend_exp_esc(exp, "(B");
+  dhoro b: songkhya = backend_exp_esc(exp, "[0m");
+  ferot 1;
+}
+kaj twz_feed_esc(p: &bodlano TermwizEventParser,
+    s: &lekha) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, 27);
+  dhoro c: bul = lekha_jog(&bodlano tmp, s);
+  ferot rat_termwiz_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+kaj twz_feed_byte(p: &bodlano TermwizEventParser,
+    byte: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, byte);
+  ferot rat_termwiz_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+kaj twz_str(s: &lekha) -> Event {
+  dhoro bodlano p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  dhoro n: songkhya = rat_termwiz_event_parser_feed(
+    &bodlano p, s);
+  ferot rat_termwiz_event_parser_next(&bodlano p);
+}
+kaj twz_esc(s: &lekha) -> Event {
+  dhoro bodlano p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  dhoro n: songkhya = twz_feed_esc(&bodlano p, s);
+  ferot rat_termwiz_event_parser_next(&bodlano p);
+}
+kaj twz_byte(byte: songkhya) -> Event {
+  dhoro bodlano p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  dhoro n: songkhya = twz_feed_byte(&bodlano p, byte);
+  ferot rat_termwiz_event_parser_next(&bodlano p);
+}
+kaj twz_key(name: &lekha, ev: &Event, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_KEY);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.ch(), ch);
+  p = p + eq_num(name, ev.mods(), mods);
+  ferot p;
+}
+kaj twz_str_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = twz_str(s);
+  ferot twz_key(name, &ev, code, ch, mods);
+}
+kaj twz_esc_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = twz_esc(s);
+  ferot twz_key(name, &ev, code, ch, mods);
+}
+kaj twz_byte_key(name: &lekha, byte: songkhya,
+    code: songkhya, ch: songkhya,
+    mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = twz_byte(byte);
+  ferot twz_key(name, &ev, code, ch, mods);
+}
+// 6 assertions: kind MOUSE, code, button, x, y, mods.
+// SGR wire coordinates are kept 1-based upstream.
+kaj twz_esc_mouse(name: &lekha, s: &lekha,
+    code: songkhya, button: songkhya, x: songkhya,
+    y: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = twz_esc(s);
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_MOUSE);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.button(), button);
+  p = p + eq_num(name, ev.x(), x);
+  p = p + eq_num(name, ev.y(), y);
+  p = p + eq_num(name, ev.mods(), mods);
+  ferot p;
+}
+
+kaj cases_termwiz() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano exp: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano exp);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+
+  // construction / fd / surface size / resize. size()
+  // is the surface mirror (stale by design); window
+  // size is the live probe, shape only off-tty.
+  dhoro bodlano backend: TermwizBackend = rat_termwiz_new();
+  t = t + 1; p = p + eq_num("termwiz fd default",
+    rat_termwiz_fd(&backend), 1);
+  dhoro bodlano backend2: TermwizBackend =
+    rat_termwiz_new_fd(2);
+  t = t + 1; p = p + eq_num("termwiz fd two",
+    rat_termwiz_fd(&backend2), 2);
+  dhoro bodlano sized: TermwizBackend =
+    rat_termwiz_new_sized(1, 4, 2);
+  t = t + 1; p = p + eq_num("termwiz sized fd",
+    rat_termwiz_fd(&sized), 1);
+  dhoro sz1: Size = rat_termwiz_size(&sized);
+  t = t + 1; p = p + eq_num("termwiz size width",
+    sz1.width(), 4);
+  t = t + 1; p = p + eq_num("termwiz size height",
+    sz1.height(), 2);
+  z = rat_termwiz_resize(&sized, 6, 3);
+  dhoro sz2: Size = rat_termwiz_size(&sized);
+  t = t + 1; p = p + eq_num("termwiz resize width",
+    sz2.width(), 6);
+  t = t + 1; p = p + eq_num("termwiz resize height",
+    sz2.height(), 3);
+  dhoro wsz: Size = rat_termwiz_window_size(&sized);
+  t = t + 1; p = p + eq_num("termwiz window width nonneg",
+    bul_num(wsz.width() >= 0), 1);
+  t = t + 1; p = p + eq_num("termwiz window height nonneg",
+    bul_num(wsz.height() >= 0), 1);
+  dhoro wpix: Size = rat_termwiz_window_pixels(&sized);
+  t = t + 1; p = p + eq_num("termwiz pixels nonneg",
+    bul_num(wpix.width() >= 0), 1);
+  dhoro tsz: Size = rat_termwiz_terminal_size();
+  t = t + 1; p = p + eq_num("termwiz terminal size nonneg",
+    bul_num(tsz.width() >= 0), 1);
+  t = t + 1; p = p + eq_num("termwiz is_tty bad fd",
+    rat_termwiz_is_tty(9999), 0);
+  // colour level probe is environment-dependent; the
+  // setter/getter pair is exact (Mono 0, Sixteen 1,
+  // TwoFiftySix 2, TrueColor 3)
+  dhoro lvl0: songkhya = rat_termwiz_color_level(&backend);
+  t = t + 1; p = p + eq_num("termwiz level probed range",
+    bul_num(lvl0 >= 0), 1);
+  t = t + 1; p = p + eq_num("termwiz level probed range hi",
+    bul_num(lvl0 <= 3), 1);
+  z = rat_termwiz_set_color_level(&sized, 2);
+  t = t + 1; p = p + eq_num("termwiz level 256",
+    rat_termwiz_color_level(&sized), 2);
+  z = rat_termwiz_set_color_level(&sized, 0);
+  t = t + 1; p = p + eq_num("termwiz level mono",
+    rat_termwiz_color_level(&sized), 0);
+  z = rat_termwiz_set_color_level(&sized, 3);
+  t = t + 1; p = p + eq_num("termwiz level truecolor",
+    rat_termwiz_color_level(&sized), 3);
+  z = rat_termwiz_set_no_color(&sized, 1);
+  t = t + 1; p = p + eq_num("termwiz no_color on",
+    rat_termwiz_no_color(&sized), 1);
+  z = rat_termwiz_set_no_color(&sized, 0);
+  t = t + 1; p = p + eq_num("termwiz no_color off",
+    rat_termwiz_no_color(&sized), 0);
+  // cursor mirror starts at the origin; set queues
+  // (appends nothing) and the mirror reads it back
+  // with no CPR query
+  dhoro cp0: Position = rat_termwiz_get_cursor_position(&sized);
+  t = t + 1; p = p + eq_num("termwiz cursor origin x",
+    cp0.x(), 0);
+  t = t + 1; p = p + eq_num("termwiz cursor origin y",
+    cp0.y(), 0);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_set_cursor_position_to(&sized, 3, 2,
+    &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz set cursor queues",
+    nijlekha_doirgho(&out), 0);
+  dhoro cp1: Position = rat_termwiz_get_cursor_position(&sized);
+  t = t + 1; p = p + eq_num("termwiz cursor mirror x",
+    cp1.x(), 3);
+  t = t + 1; p = p + eq_num("termwiz cursor mirror y",
+    cp1.y(), 2);
+  z = rat_termwiz_hide_cursor_to(&sized, &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz hide queues",
+    nijlekha_doirgho(&out), 0);
+  z = rat_termwiz_show_cursor_to(&sized, &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz show queues",
+    nijlekha_doirgho(&out), 0);
+
+  // first flush repaint, plain text, cursor hidden by
+  // queue so no show trailer: hide 6 + clear 7 +
+  // ESC(B 3 + ESC[0m 4 + "hi" 2 + ESC[H 3 = 25. The
+  // two trailing default spaces are trimmed. draw_to
+  // queues and appends nothing, returns the cell diff.
+  dhoro bodlano b_plain: TermwizBackend = twz_backend(4, 1);
+  z = rat_termwiz_hide_cursor_to(&b_plain, &bodlano out);
+  dhoro bodlano buf_hi: Buffer = rat_buffer_empty(4, 1);
+  z = buf_hi.set_string(0, 0, "hi", &plain);
+  dhoro bodlano prev_hi: Buffer = rat_buffer_empty(4, 1);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz draw queues count",
+    rat_termwiz_draw_to(&b_plain, &prev_hi, &buf_hi,
+      &bodlano out), 2);
+  t = t + 1; p = p + eq_num("termwiz draw queues bytes",
+    nijlekha_doirgho(&out), 0);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_text(&bodlano exp, "hi");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  t = t + 1; p = p + eq_num("termwiz repaint plain bytes",
+    rat_termwiz_flush_to(&b_plain, &bodlano out), 25);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint plain",
+    &out, &exp);
+  // empty diff queues nothing
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz draw empty count",
+    rat_termwiz_draw_to(&b_plain, &buf_hi, &buf_hi,
+      &bodlano out), 0);
+  t = t + 1; p = p + eq_num("termwiz draw empty bytes",
+    nijlekha_doirgho(&out), 0);
+
+  // repaint red "hi", cursor visible by default: the
+  // demo/consumer byte count. hide 6 + clear 7 +
+  // ESC(B 3 + ESC[0m 4 + ESC[31m 5 + "hi" 2 +
+  // ESC[H 3 + ESC[?12l 6 + ESC[?25h 6 = 42
+  dhoro bodlano b_red: TermwizBackend = twz_backend(4, 1);
+  dhoro bodlano buf_red: Buffer = rat_buffer_empty(4, 1);
+  z = buf_red.set_string(0, 0, "hi", &red);
+  dhoro bodlano prev_red: Buffer = rat_buffer_empty(4, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_red, &prev_red, &buf_red,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[31m");
+  z = backend_exp_text(&bodlano exp, "hi");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[?12l");
+  z = backend_exp_esc(&bodlano exp, "[?25h");
+  t = t + 1; p = p + eq_num("termwiz repaint red bytes",
+    rat_termwiz_flush_to(&b_red, &bodlano out), 42);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint red",
+    &out, &exp);
+
+  // repaint two lines: CRLF separation, second line
+  // red, cursor queued to (2, 1) so the trailer is
+  // ESC[2;3H and the mirror agrees
+  dhoro bodlano b_two: TermwizBackend = twz_backend(3, 2);
+  z = rat_termwiz_hide_cursor_to(&b_two, &bodlano out);
+  z = rat_termwiz_set_cursor_position_to(&b_two, 2, 1,
+    &bodlano out);
+  dhoro bodlano buf_two: Buffer = rat_buffer_empty(3, 2);
+  z = buf_two.set_string(0, 0, "ab", &plain);
+  z = buf_two.set_string(0, 1, "c", &red);
+  dhoro bodlano prev_two: Buffer = rat_buffer_empty(3, 2);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz two line count",
+    rat_termwiz_draw_to(&b_two, &prev_two, &buf_two,
+      &bodlano out), 3);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_text(&bodlano exp, "ab");
+  z = twz_exp_crlf(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[31m");
+  z = backend_exp_text(&bodlano exp, "c");
+  z = backend_exp_esc(&bodlano exp, "[2;3H");
+  z = rat_termwiz_flush_to(&b_two, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint two lines",
+    &out, &exp);
+  dhoro cp2: Position = rat_termwiz_get_cursor_position(&b_two);
+  t = t + 1; p = p + eq_num("termwiz cursor after flush x",
+    cp2.x(), 2);
+  t = t + 1; p = p + eq_num("termwiz cursor after flush y",
+    cp2.y(), 1);
+
+  // show queued before the first flush: show trailer
+  dhoro bodlano b_show: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_show_cursor_to(&b_show, &bodlano out);
+  dhoro bodlano buf_show: Buffer = rat_buffer_empty(2, 1);
+  z = buf_show.set_string(0, 0, "x", &plain);
+  dhoro bodlano prev_show: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_show, &prev_show, &buf_show,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_text(&bodlano exp, "x");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = backend_exp_esc(&bodlano exp, "[?12l");
+  z = backend_exp_esc(&bodlano exp, "[?25h");
+  z = rat_termwiz_flush_to(&b_show, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint show",
+    &out, &exp);
+
+  // grouped modifier order in the reset group
+  // (bold, dim, underlined, reversed, slow blink,
+  // hidden), then rapid / italic / crossed-out as
+  // their own sequences after the group
+  dhoro bodlano b_mods: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_hide_cursor_to(&b_mods, &bodlano out);
+  dhoro bodlano many: Style = rat_style_new();
+  z = many.add_modifier(RAT_MOD_BOLD);
+  z = many.add_modifier(RAT_MOD_DIM);
+  z = many.add_modifier(RAT_MOD_UNDERLINED);
+  z = many.add_modifier(RAT_MOD_REVERSED);
+  z = many.add_modifier(RAT_MOD_SLOW_BLINK);
+  z = many.add_modifier(RAT_MOD_HIDDEN);
+  z = many.add_modifier(RAT_MOD_RAPID_BLINK);
+  z = many.add_modifier(RAT_MOD_ITALIC);
+  z = many.add_modifier(RAT_MOD_CROSSED_OUT);
+  dhoro bodlano buf_mods: Buffer = rat_buffer_empty(2, 1);
+  z = buf_mods.set_string(0, 0, "a", &many);
+  dhoro bodlano prev_mods: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_mods, &prev_mods, &buf_mods,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "(B");
+  z = backend_exp_esc(&bodlano exp, "[0;1;2;4;7;5;8m");
+  z = backend_exp_esc(&bodlano exp, "[6m");
+  z = backend_exp_esc(&bodlano exp, "[3m");
+  z = backend_exp_esc(&bodlano exp, "[9m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_mods, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint mods",
+    &out, &exp);
+
+  // colours at truecolor: classic palette (named and
+  // bright), indexed 38;5;n / 48;5;n, RGB colon form
+  dhoro bodlano b_col: TermwizBackend = twz_backend(6, 1);
+  z = rat_termwiz_hide_cursor_to(&b_col, &bodlano out);
+  dhoro bodlano st_idx: Style = rat_style_new();
+  z = st_idx.fg(rat_color_indexed(200));
+  z = st_idx.bg(rat_color_indexed(201));
+  dhoro bodlano st_rgb: Style = rat_style_new();
+  z = st_rgb.fg(rat_color_rgb(10, 20, 30));
+  z = st_rgb.bg(rat_color_rgb(1, 2, 3));
+  dhoro bodlano st_bright: Style = rat_style_new();
+  z = st_bright.fg(rat_color_named(RAT_COLOR_LIGHTRED));
+  z = st_bright.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano buf_col: Buffer = rat_buffer_empty(6, 1);
+  z = buf_col.set_string(0, 0, "a", &st_idx);
+  z = buf_col.set_string(1, 0, "b", &st_rgb);
+  z = buf_col.set_string(2, 0, "c", &st_bright);
+  dhoro bodlano prev_col: Buffer = rat_buffer_empty(6, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_col, &prev_col, &buf_col,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[38;5;200m");
+  z = backend_exp_esc(&bodlano exp, "[48;5;201m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[38:2::10:20:30m");
+  z = backend_exp_esc(&bodlano exp, "[48:2::1:2:3m");
+  z = backend_exp_text(&bodlano exp, "b");
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[91m");
+  z = backend_exp_esc(&bodlano exp, "[44m");
+  z = backend_exp_text(&bodlano exp, "c");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_col, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint colours",
+    &out, &exp);
+  // indexed below 16 still uses the 38;5;n form
+  dhoro bodlano b_idx1: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_hide_cursor_to(&b_idx1, &bodlano out);
+  dhoro bodlano st_idx1: Style = rat_style_new();
+  z = st_idx1.fg(rat_color_indexed(1));
+  dhoro bodlano buf_idx1: Buffer = rat_buffer_empty(2, 1);
+  z = buf_idx1.set_string(0, 0, "a", &st_idx1);
+  dhoro bodlano prev_idx1: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_idx1, &prev_idx1, &buf_idx1,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_idx1, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint indexed 1",
+    &out, &exp);
+  // a styled trailing space is not trimmed; the
+  // default space after it is
+  dhoro bodlano b_trail: TermwizBackend = twz_backend(3, 1);
+  z = rat_termwiz_hide_cursor_to(&b_trail, &bodlano out);
+  dhoro bodlano st_bgred: Style = rat_style_new();
+  z = st_bgred.bg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano buf_trail: Buffer = rat_buffer_empty(3, 1);
+  z = buf_trail.set_string(0, 0, "a", &plain);
+  z = buf_trail.set_string(1, 0, " ", &st_bgred);
+  dhoro bodlano prev_trail: Buffer = rat_buffer_empty(3, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_trail, &prev_trail, &buf_trail,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_text(&bodlano exp, "a");
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[41m");
+  z = backend_exp_text(&bodlano exp, " ");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_trail, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz repaint styled space",
+    &out, &exp);
+
+  // RGB below truecolor degrades to the default
+  // colour sequences; indexed still emits at 256
+  dhoro bodlano b_deg: TermwizBackend = twz_backend(3, 1);
+  z = rat_termwiz_set_color_level(&b_deg, 2);
+  z = rat_termwiz_hide_cursor_to(&b_deg, &bodlano out);
+  dhoro bodlano buf_deg: Buffer = rat_buffer_empty(3, 1);
+  z = buf_deg.set_string(0, 0, "a", &st_rgb);
+  z = buf_deg.set_string(1, 0, "b", &st_idx);
+  dhoro bodlano prev_deg: Buffer = rat_buffer_empty(3, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_deg, &prev_deg, &buf_deg,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[39m");
+  z = backend_exp_esc(&bodlano exp, "[49m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[38;5;200m");
+  z = backend_exp_esc(&bodlano exp, "[48;5;201m");
+  z = backend_exp_text(&bodlano exp, "b");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_deg, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz rgb degraded 256",
+    &out, &exp);
+  // mono: no colour sequences, modifiers still group
+  dhoro bodlano b_mono: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_set_color_level(&b_mono, 0);
+  z = rat_termwiz_hide_cursor_to(&b_mono, &bodlano out);
+  dhoro bodlano st_boldred: Style = rat_style_new();
+  z = st_boldred.fg(rat_color_named(RAT_COLOR_RED));
+  z = st_boldred.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano buf_mono: Buffer = rat_buffer_empty(2, 1);
+  z = buf_mono.set_string(0, 0, "a", &st_boldred);
+  dhoro bodlano prev_mono: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_mono, &prev_mono, &buf_mono,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "(B");
+  z = backend_exp_esc(&bodlano exp, "[0;1m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_mono, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz mono no colour",
+    &out, &exp);
+  // NO_COLOR override reads as mono even at truecolor
+  dhoro bodlano b_nc: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_set_no_color(&b_nc, 1);
+  z = rat_termwiz_hide_cursor_to(&b_nc, &bodlano out);
+  dhoro bodlano buf_nc: Buffer = rat_buffer_empty(2, 1);
+  z = buf_nc.set_string(0, 0, "a", &st_boldred);
+  dhoro bodlano prev_nc: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_nc, &prev_nc, &buf_nc,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_nc, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz no_color mono",
+    &out, &exp);
+  // underline colour is never emitted
+  dhoro bodlano b_ul: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_hide_cursor_to(&b_ul, &bodlano out);
+  dhoro bodlano st_ul: Style = rat_style_new();
+  z = st_ul.set_underline_color(rat_color_named(RAT_COLOR_RED));
+  z = st_ul.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro bodlano buf_ul: Buffer = rat_buffer_empty(2, 1);
+  z = buf_ul.set_string(0, 0, "a", &st_ul);
+  dhoro bodlano prev_ul: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_ul, &prev_ul, &buf_ul,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "(B");
+  z = backend_exp_esc(&bodlano exp, "[0;4m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_ul, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz underline colour silent",
+    &out, &exp);
+
+  // delta flush: queued cell changes replay per cell
+  // as cup + attrs + symbol (cup before attr bytes),
+  // attr dedup across the two red cells, cursor
+  // absolute trailer, no show while hidden
+  dhoro bodlano b_delta: TermwizBackend = twz_backend(6, 2);
+  z = rat_termwiz_hide_cursor_to(&b_delta, &bodlano out);
+  dhoro bodlano buf_d0: Buffer = rat_buffer_empty(6, 2);
+  z = buf_d0.set_string(0, 0, "ab", &plain);
+  dhoro bodlano prev_d0: Buffer = rat_buffer_empty(6, 2);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_delta, &prev_d0, &buf_d0,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_delta, &bodlano out);
+  dhoro bodlano buf_d1: Buffer = rat_buffer_empty(6, 2);
+  z = buf_d1.set_string(0, 0, "ab", &plain);
+  z = buf_d1.set_string(2, 1, "xy", &st_boldred);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz delta count",
+    rat_termwiz_draw_to(&b_delta, &buf_d0, &buf_d1,
+      &bodlano out), 2);
+  t = t + 1; p = p + eq_num("termwiz delta queues bytes",
+    nijlekha_doirgho(&out), 0);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[2;3H");
+  z = backend_exp_esc(&bodlano exp, "(B");
+  z = backend_exp_esc(&bodlano exp, "[0;1m");
+  z = backend_exp_esc(&bodlano exp, "[31m");
+  z = backend_exp_text(&bodlano exp, "x");
+  z = backend_exp_esc(&bodlano exp, "[2;4H");
+  z = backend_exp_text(&bodlano exp, "y");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_delta, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz delta seq",
+    &out, &exp);
+
+  // repaint threshold: 2x1 repaints when the queue
+  // exceeds 3 + 1.2 * 2 = 5.4, so three alternating
+  // 2-cell draws (6 queued changes) repaint "cd"
+  dhoro bodlano b_thr: TermwizBackend = twz_backend(2, 1);
+  z = rat_termwiz_hide_cursor_to(&b_thr, &bodlano out);
+  dhoro bodlano buf_ab: Buffer = rat_buffer_empty(2, 1);
+  z = buf_ab.set_string(0, 0, "ab", &plain);
+  dhoro bodlano buf_cd: Buffer = rat_buffer_empty(2, 1);
+  z = buf_cd.set_string(0, 0, "cd", &plain);
+  dhoro bodlano prev_thr: Buffer = rat_buffer_empty(2, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_thr, &prev_thr, &buf_ab,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_thr, &bodlano out);
+  z = rat_termwiz_draw_to(&b_thr, &buf_ab, &buf_cd,
+    &bodlano out);
+  z = rat_termwiz_draw_to(&b_thr, &buf_cd, &buf_ab,
+    &bodlano out);
+  z = rat_termwiz_draw_to(&b_thr, &buf_ab, &buf_cd,
+    &bodlano out);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = twz_exp_repaint_head(&bodlano exp);
+  z = twz_exp_reset(&bodlano exp);
+  z = backend_exp_text(&bodlano exp, "cd");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  t = t + 1; p = p + eq_num("termwiz threshold repaint bytes",
+    rat_termwiz_flush_to(&b_thr, &bodlano out), 25);
+  t = t + 1; p = p + backend_eq_buf("termwiz threshold repaint",
+    &out, &exp);
+
+  // clear queues; clear_region All is the only kind
+  // the surface accepts, the rest are -1 and queue
+  // nothing; append_lines is a no-op returning 0
+  dhoro bodlano b_clr: TermwizBackend = twz_backend(4, 2);
+  z = rat_termwiz_hide_cursor_to(&b_clr, &bodlano out);
+  dhoro bodlano buf_clr: Buffer = rat_buffer_empty(4, 2);
+  z = buf_clr.set_string(0, 0, "hi", &plain);
+  dhoro bodlano prev_clr: Buffer = rat_buffer_empty(4, 2);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_clr, &prev_clr, &buf_clr,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_clr, &bodlano out);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_clear_to(&b_clr, &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz clear queues",
+    nijlekha_doirgho(&out), 0);
+  z = rat_termwiz_flush_to(&b_clr, &bodlano out);
+  t = t + 1; p = p + has_text("termwiz clear flush clears",
+    &out, "[2J");
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz clear region all ok",
+    rat_termwiz_clear_region_to(&b_clr, RAT_CLEAR_ALL,
+      &bodlano out), 0);
+  t = t + 1; p = p + eq_num("termwiz clear region all queues",
+    nijlekha_doirgho(&out), 0);
+  t = t + 1; p = p + eq_num("termwiz clear region after err",
+    rat_termwiz_clear_region_to(&b_clr,
+      RAT_CLEAR_AFTER_CURSOR, &bodlano out), 0 - 1);
+  t = t + 1; p = p + eq_num("termwiz clear region before err",
+    rat_termwiz_clear_region_to(&b_clr,
+      RAT_CLEAR_BEFORE_CURSOR, &bodlano out), 0 - 1);
+  t = t + 1; p = p + eq_num("termwiz clear region line err",
+    rat_termwiz_clear_region_to(&b_clr,
+      RAT_CLEAR_CURRENT_LINE, &bodlano out), 0 - 1);
+  t = t + 1; p = p + eq_num("termwiz clear region until err",
+    rat_termwiz_clear_region_to(&b_clr,
+      RAT_CLEAR_UNTIL_NEW_LINE, &bodlano out), 0 - 1);
+  t = t + 1; p = p + eq_num("termwiz clear region err queues",
+    nijlekha_doirgho(&out), 0);
+  z = rat_termwiz_flush_to(&b_clr, &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz append lines noop",
+    rat_termwiz_append_lines_to(&b_clr, 3, &bodlano out), 0);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz append lines zero",
+    rat_termwiz_append_lines_to(&b_clr, 0, &bodlano out), 0);
+  t = t + 1; p = p + eq_num("termwiz append lines queues",
+    nijlekha_doirgho(&out), 0);
+
+  // scroll regions replay in the delta flush as the
+  // csr pair around ESC[{amt}S / ESC[{amt}T, reset
+  // to the full surface height
+  dhoro bodlano b_scr: TermwizBackend = twz_backend(4, 3);
+  z = rat_termwiz_hide_cursor_to(&b_scr, &bodlano out);
+  dhoro bodlano buf_scr: Buffer = rat_buffer_empty(4, 3);
+  z = buf_scr.set_string(0, 0, "a", &plain);
+  dhoro bodlano prev_scr: Buffer = rat_buffer_empty(4, 3);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_draw_to(&b_scr, &prev_scr, &buf_scr,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_scr, &bodlano out);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_scroll_region_up_to(&b_scr, 0, 2, 1,
+    &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz scroll up queues",
+    nijlekha_doirgho(&out), 0);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[1;2r");
+  z = backend_exp_esc(&bodlano exp, "[1S");
+  z = backend_exp_esc(&bodlano exp, "[1;3r");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_scr, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz scroll up seq",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_scroll_region_down_to(&b_scr, 1, 3, 2,
+    &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz scroll down queues",
+    nijlekha_doirgho(&out), 0);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[2;3r");
+  z = backend_exp_esc(&bodlano exp, "[2T");
+  z = backend_exp_esc(&bodlano exp, "[1;3r");
+  z = backend_exp_esc(&bodlano exp, "[H");
+  z = rat_termwiz_flush_to(&b_scr, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz scroll down seq",
+    &out, &exp);
+
+  // wrapper sequences: alternate screen 1049, mouse
+  // 1003 + 1006 (disable exact reverse), bracketed
+  // paste 2004; exact bytes and byte counts
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?1049h");
+  z = backend_exp_esc(&bodlano exp, "[?1049l");
+  t = t + 1; p = p + eq_num("termwiz enter alt bytes",
+    rat_termwiz_enter_alternate_screen_to(&bodlano out), 8);
+  z = rat_termwiz_leave_alternate_screen_to(&bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz alt screen",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?1003h");
+  z = backend_exp_esc(&bodlano exp, "[?1006h");
+  z = backend_exp_esc(&bodlano exp, "[?1006l");
+  z = backend_exp_esc(&bodlano exp, "[?1003l");
+  t = t + 1; p = p + eq_num("termwiz mouse enable bytes",
+    rat_termwiz_enable_mouse_capture_to(&bodlano out), 16);
+  t = t + 1; p = p + eq_num("termwiz mouse disable bytes",
+    rat_termwiz_disable_mouse_capture_to(&bodlano out), 16);
+  t = t + 1; p = p + backend_eq_buf("termwiz mouse capture",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?2004h");
+  z = backend_exp_esc(&bodlano exp, "[?2004l");
+  t = t + 1; p = p + eq_num("termwiz paste enable bytes",
+    rat_termwiz_enable_bracketed_paste_to(&bodlano out), 8);
+  z = rat_termwiz_disable_bracketed_paste_to(&bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termwiz bracketed paste",
+    &out, &exp);
+  // drop: cnorm, paste off, mouse off, modifyOtherKeys
+  // off, leave alternate screen (51 bytes)
+  dhoro bodlano b_drop: TermwizBackend = twz_backend(4, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?12l");
+  z = backend_exp_esc(&bodlano exp, "[?25h");
+  z = backend_exp_esc(&bodlano exp, "[?2004l");
+  z = backend_exp_esc(&bodlano exp, "[?1006l");
+  z = backend_exp_esc(&bodlano exp, "[?1003l");
+  z = backend_exp_esc(&bodlano exp, "[>4;0m");
+  z = backend_exp_esc(&bodlano exp, "[?1049l");
+  t = t + 1; p = p + eq_num("termwiz drop bytes",
+    rat_termwiz_drop_to(&b_drop, &bodlano out), 51);
+  t = t + 1; p = p + backend_eq_buf("termwiz drop seq",
+    &out, &exp);
+
+  // conversions: palette index is always Indexed on
+  // the way in (even 1, never named Red); named and
+  // indexed map back, Reset/RGB have no palette index
+  t = t + 1; p = p + eq_num("termwiz palette 0 indexed",
+    rat_termwiz_color_from_palette(0), rat_color_indexed(0));
+  t = t + 1; p = p + eq_num("termwiz palette 1 indexed",
+    rat_termwiz_color_from_palette(1), rat_color_indexed(1));
+  t = t + 1; p = p + eq_num("termwiz palette 15 indexed",
+    rat_termwiz_color_from_palette(15), rat_color_indexed(15));
+  t = t + 1; p = p + eq_num("termwiz palette 255 indexed",
+    rat_termwiz_color_from_palette(255),
+    rat_color_indexed(255));
+  t = t + 1; p = p + eq_num("termwiz to palette red",
+    rat_termwiz_color_to_palette(
+      rat_color_named(RAT_COLOR_RED)), 1);
+  t = t + 1; p = p + eq_num("termwiz to palette gray",
+    rat_termwiz_color_to_palette(
+      rat_color_named(RAT_COLOR_GRAY)), 7);
+  t = t + 1; p = p + eq_num("termwiz to palette darkgray",
+    rat_termwiz_color_to_palette(
+      rat_color_named(RAT_COLOR_DARKGRAY)), 8);
+  t = t + 1; p = p + eq_num("termwiz to palette white",
+    rat_termwiz_color_to_palette(
+      rat_color_named(RAT_COLOR_WHITE)), 15);
+  t = t + 1; p = p + eq_num("termwiz to palette indexed",
+    rat_termwiz_color_to_palette(rat_color_indexed(200)), 200);
+  t = t + 1; p = p + eq_num("termwiz to palette reset",
+    rat_termwiz_color_to_palette(
+      rat_color_named(RAT_COLOR_RESET)), 0 - 1);
+  t = t + 1; p = p + eq_num("termwiz to palette rgb",
+    rat_termwiz_color_to_palette(rat_color_rgb(1, 2, 3)),
+    0 - 1);
+  dhoro twz_fg_style: Style =
+    rat_termwiz_style_fg(rat_color_named(RAT_COLOR_RED));
+  t = t + 1; p = p + eq_num("termwiz style fg",
+    twz_fg_style.fg_color(), rat_color_named(RAT_COLOR_RED));
+  dhoro twz_bg_style: Style =
+    rat_termwiz_style_bg(rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("termwiz style bg",
+    twz_bg_style.bg_color(), rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("termwiz mod intensity normal",
+    rat_termwiz_modifier_from_intensity(0), 0);
+  t = t + 1; p = p + eq_num("termwiz mod intensity bold",
+    rat_termwiz_modifier_from_intensity(1), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("termwiz mod intensity dim",
+    rat_termwiz_modifier_from_intensity(2), RAT_MOD_DIM);
+  t = t + 1; p = p + eq_num("termwiz mod underline none",
+    rat_termwiz_modifier_from_underline(0), 0);
+  t = t + 1; p = p + eq_num("termwiz mod underline single",
+    rat_termwiz_modifier_from_underline(1), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("termwiz mod underline double",
+    rat_termwiz_modifier_from_underline(2), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("termwiz mod blink none",
+    rat_termwiz_modifier_from_blink(0), 0);
+  t = t + 1; p = p + eq_num("termwiz mod blink slow",
+    rat_termwiz_modifier_from_blink(1), RAT_MOD_SLOW_BLINK);
+  t = t + 1; p = p + eq_num("termwiz mod blink rapid",
+    rat_termwiz_modifier_from_blink(2), RAT_MOD_RAPID_BLINK);
+
+  // title queues and rides the repaint flush
+  dhoro bodlano b_title: TermwizBackend = twz_backend(4, 1);
+  z = rat_termwiz_hide_cursor_to(&b_title, &bodlano out);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_termwiz_set_title_to(&b_title, "twz-title",
+    &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz title queues",
+    nijlekha_doirgho(&out), 0);
+  dhoro bodlano buf_title: Buffer = rat_buffer_empty(4, 1);
+  z = buf_title.set_string(0, 0, "hi", &plain);
+  dhoro bodlano prev_title: Buffer = rat_buffer_empty(4, 1);
+  z = rat_termwiz_draw_to(&b_title, &prev_title, &buf_title,
+    &bodlano out);
+  dhoro title_bytes: songkhya =
+    rat_termwiz_flush_to(&b_title, &bodlano out);
+  t = t + 1; p = p + eq_num("termwiz title repaint longer",
+    bul_num(title_bytes > 25), 1);
+  t = t + 1; p = p + has_text("termwiz title in repaint",
+    &out, "twz-title");
+  t = t + 1; p = p + has_text("termwiz title repaint body",
+    &out, "hi");
+
+  // raw mode state untouched by cases; the shared
+  // disable is silent when nothing is enabled
+  z = rat_termwiz_raw_mode_disable();
+  t = t + 1; p = p + eq_num("termwiz raw not enabled",
+    rat_raw_mode_is_enabled(), 0);
+
+  // terminal glue: fixed viewport draw count and
+  // bytes (queue + flush captured together, so the
+  // shape holds either way), autoresize is a no-op
+  // for Fixed, clear repaints, fullscreen shape
+  dhoro bodlano b_glue: TermwizBackend = twz_backend(12, 3);
+  dhoro bodlano term: Terminal =
+    rat_terminal_new_termwiz_viewport(
+      RAT_VIEWPORT_FIXED, 2, 1, 10, 2, 0 - 1);
+  dhoro bodlano frame: Frame = term.frame();
+  z = frame.set_string(2, 1, "hi", &red);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termwiz terminal draw count",
+    rat_terminal_draw_termwiz_to(&bodlano term, &b_glue,
+      &bodlano out), 2);
+  z = rat_termwiz_flush_to(&b_glue, &bodlano out);
+  t = t + 1; p = p + has_text("termwiz terminal draw body",
+    &out, "hi");
+  t = t + 1; p = p + eq_num("termwiz autoresize fixed",
+    rat_terminal_autoresize_termwiz(&bodlano term, &b_glue), 0);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_terminal_clear_termwiz_to(&bodlano term, &b_glue,
+    &bodlano out);
+  z = rat_termwiz_flush_to(&b_glue, &bodlano out);
+  t = t + 1; p = p + has_text("termwiz terminal clear clears",
+    &out, "[2J");
+  dhoro bodlano term_full: Terminal =
+    rat_terminal_new_termwiz();
+  t = t + 1; p = p + eq_num("termwiz terminal full width",
+    bul_num(term_full.area().width() > 0), 1);
+
+  // alias smoke: Banglish + Bangla constructors
+  dhoro bodlano alias_b: TermwizBackend = rat_termwiz_notun();
+  t = t + 1; p = p + eq_num("termwiz banglish alias fd",
+    rat_termwiz_fd(&alias_b), 1);
+  dhoro bodlano alias_b2: TermwizBackend =
+    রাট_টার্মউইজ_নতুন();
+  t = t + 1; p = p + eq_num("termwiz bangla alias fd",
+    rat_termwiz_fd(&alias_b2), 1);
+
+  // ---- input parser: plain bytes ----
+  // plain chars carry no SHIFT (uppercase included),
+  // Ctrl letters are Char + CONTROL
+  t = t + 4; p = p + twz_str_key("twz char a", "a",
+    RAT_KEY_CHAR, 97, 0);
+  t = t + 4; p = p + twz_str_key("twz char A no shift", "A",
+    RAT_KEY_CHAR, 65, 0);
+  t = t + 4; p = p + twz_str_key("twz char bangla", "ক",
+    RAT_KEY_CHAR, 2453, 0);
+  t = t + 4; p = p + twz_byte_key("twz enter cr", 13,
+    RAT_KEY_ENTER, 0, 0);
+  t = t + 4; p = p + twz_byte_key("twz tab", 9,
+    RAT_KEY_TAB, 0, 0);
+  t = t + 4; p = p + twz_byte_key("twz backspace", 127,
+    RAT_KEY_BACKSPACE, 0, 0);
+  t = t + 4; p = p + twz_byte_key("twz ctrl c", 3,
+    RAT_KEY_CHAR, 99, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + twz_byte_key("twz ctrl a", 1,
+    RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + twz_byte_key("twz ctrl space", 0,
+    RAT_KEY_CHAR, 32, RAT_KEYMOD_CONTROL);
+  // ESC + key is Alt, still no SHIFT for uppercase
+  t = t + 4; p = p + twz_esc_key("twz alt a", "a",
+    RAT_KEY_CHAR, 97, RAT_KEYMOD_ALT);
+  t = t + 4; p = p + twz_esc_key("twz alt A", "A",
+    RAT_KEY_CHAR, 65, RAT_KEYMOD_ALT);
+  // ESC ESC is Escape with ALT, consuming both bytes
+  dhoro bodlano ee_p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_byte(&bodlano ee_p, 27);
+  z = twz_feed_byte(&bodlano ee_p, 27);
+  dhoro ee_ev: Event = rat_termwiz_event_parser_next(
+    &bodlano ee_p);
+  t = t + 4; p = p + twz_key("twz esc esc alt", &ee_ev,
+    RAT_KEY_ESC, 0, RAT_KEYMOD_ALT);
+  t = t + 1; p = p + eq_num("twz esc esc drained",
+    rat_termwiz_event_parser_pending(&ee_p), 0);
+  // lone ESC held, then flushed
+  dhoro bodlano esc_p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_byte(&bodlano esc_p, 27);
+  dhoro esc_none: Event = rat_termwiz_event_parser_next(
+    &bodlano esc_p);
+  t = t + 1; p = p + eq_num("twz esc held",
+    esc_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("twz esc pending",
+    rat_termwiz_event_parser_pending(&esc_p), 1);
+  dhoro esc_ev: Event =
+    rat_termwiz_event_parser_flush_esc(&bodlano esc_p);
+  t = t + 4; p = p + twz_key("twz esc flushed", &esc_ev,
+    RAT_KEY_ESC, 0, 0);
+  // CSI and SS3 arrows / home / end / backtab
+  t = t + 4; p = p + twz_esc_key("twz up", "[A",
+    RAT_KEY_UP, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz down", "[B",
+    RAT_KEY_DOWN, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz right", "[C",
+    RAT_KEY_RIGHT, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz left", "[D",
+    RAT_KEY_LEFT, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz home", "[H",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz end", "[F",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz backtab", "[Z",
+    RAT_KEY_BACKTAB, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + twz_esc_key("twz ss3 up", "OA",
+    RAT_KEY_UP, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz ctrl up", "[1;5A",
+    RAT_KEY_UP, 0, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + twz_esc_key("twz shift down", "[1;2B",
+    RAT_KEY_DOWN, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + twz_esc_key("twz alt right", "[1;3C",
+    RAT_KEY_RIGHT, 0, RAT_KEYMOD_ALT);
+  // F keys: SS3 P-S and the tilde table
+  t = t + 4; p = p + twz_esc_key("twz ss3 f1", "OP",
+    RAT_KEY_F, 1, 0);
+  t = t + 4; p = p + twz_esc_key("twz ss3 f4", "OS",
+    RAT_KEY_F, 4, 0);
+  t = t + 4; p = p + twz_esc_key("twz f5 tilde", "[15~",
+    RAT_KEY_F, 5, 0);
+  t = t + 4; p = p + twz_esc_key("twz f12 tilde", "[24~",
+    RAT_KEY_F, 12, 0);
+  // tilde keys with modifiers
+  t = t + 4; p = p + twz_esc_key("twz insert", "[2~",
+    RAT_KEY_INSERT, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz delete", "[3~",
+    RAT_KEY_DELETE, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz page up", "[5~",
+    RAT_KEY_PAGE_UP, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz page down", "[6~",
+    RAT_KEY_PAGE_DOWN, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz home tilde", "[7~",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz end tilde", "[8~",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz ctrl delete", "[3;5~",
+    RAT_KEY_DELETE, 0, RAT_KEYMOD_CONTROL);
+  // kitty CSI-u and modifyOtherKeys both parse
+  t = t + 4; p = p + twz_esc_key("twz csi-u a", "[97u",
+    RAT_KEY_CHAR, 97, 0);
+  t = t + 4; p = p + twz_esc_key("twz csi-u ctrl a",
+    "[97;5u", RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + twz_esc_key("twz csi-u esc", "[27u",
+    RAT_KEY_ESC, 0, 0);
+  t = t + 4; p = p + twz_esc_key("twz mok ctrl a",
+    "[27;5;97~", RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + twz_esc_key("twz mok shift A",
+    "[27;2;65~", RAT_KEY_CHAR, 65, RAT_KEYMOD_SHIFT);
+  // SGR mouse: wire coordinates stay 1-based, release
+  // keeps button 0 (Left), wheel and drag shapes
+  t = t + 6; p = p + twz_esc_mouse("twz sgr press",
+    "[<0;10;5M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 10, 5, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr release",
+    "[<0;10;5m", RAT_MOUSE_UP, RAT_MOUSE_LEFT, 10, 5, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr right",
+    "[<2;3;4M", RAT_MOUSE_DOWN, RAT_MOUSE_RIGHT, 3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr middle",
+    "[<1;3;4M", RAT_MOUSE_DOWN, RAT_MOUSE_MIDDLE, 3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr drag",
+    "[<32;3;4M", RAT_MOUSE_DRAG, RAT_MOUSE_LEFT, 3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr moved",
+    "[<35;3;4M", RAT_MOUSE_MOVED, RAT_MOUSE_NONE, 3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr wheel up",
+    "[<64;3;4M", RAT_MOUSE_SCROLL_UP, RAT_MOUSE_NONE, 3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr wheel down",
+    "[<65;3;4M", RAT_MOUSE_SCROLL_DOWN, RAT_MOUSE_NONE,
+    3, 4, 0);
+  t = t + 6; p = p + twz_esc_mouse("twz sgr ctrl press",
+    "[<16;2;2M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 2, 2,
+    RAT_KEYMOD_CONTROL);
+  // bracketed paste text, empty paste, resync after
+  dhoro bodlano pp: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_esc(&bodlano pp, "[200~hello");
+  dhoro p_none: Event = rat_termwiz_event_parser_next(
+    &bodlano pp);
+  t = t + 1; p = p + eq_num("twz paste open none",
+    p_none.kind(), RAT_EVENT_NONE);
+  z = twz_feed_esc(&bodlano pp, "[201~");
+  dhoro paste_ev: Event = rat_termwiz_event_parser_next(
+    &bodlano pp);
+  t = t + 1; p = p + eq_num("twz paste kind",
+    paste_ev.kind(), RAT_EVENT_PASTE);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("twz paste text len",
+    rat_event_text(&paste_ev, &bodlano out), 5);
+  t = t + 1; p = p + eq_text("twz paste text", &out, "hello");
+  dhoro bodlano pp2: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_esc(&bodlano pp2, "[200~");
+  z = twz_feed_esc(&bodlano pp2, "[201~x");
+  dhoro paste2_ev: Event = rat_termwiz_event_parser_next(
+    &bodlano pp2);
+  t = t + 1; p = p + eq_num("twz paste empty kind",
+    paste2_ev.kind(), RAT_EVENT_PASTE);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("twz paste empty text",
+    rat_event_text(&paste2_ev, &bodlano out), 0);
+  dhoro after_paste: Event = rat_termwiz_event_parser_next(
+    &bodlano pp2);
+  t = t + 4; p = p + twz_key("twz key after paste",
+    &after_paste, RAT_KEY_CHAR, 120, 0);
+  // unknown sequences are unsupported and resync
+  dhoro bodlano un_p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_esc(&bodlano un_p, "[999~");
+  z = rat_termwiz_event_parser_feed(&bodlano un_p, "b");
+  dhoro un_ev: Event = rat_termwiz_event_parser_next(
+    &bodlano un_p);
+  t = t + 1; p = p + eq_num("twz unsupported kind",
+    un_ev.kind(), RAT_EVENT_UNSUPPORTED);
+  dhoro un_next: Event = rat_termwiz_event_parser_next(
+    &bodlano un_p);
+  t = t + 4; p = p + twz_key("twz unsupported resync",
+    &un_next, RAT_KEY_CHAR, 98, 0);
+  // incomplete sequence stays buffered, then completes
+  dhoro bodlano inc_p: TermwizEventParser =
+    rat_termwiz_event_parser_new();
+  z = twz_feed_esc(&bodlano inc_p, "[<0;10");
+  dhoro inc_ev: Event = rat_termwiz_event_parser_next(
+    &bodlano inc_p);
+  t = t + 1; p = p + eq_num("twz incomplete none",
+    inc_ev.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("twz incomplete pending",
+    rat_termwiz_event_parser_pending(&inc_p), 7);
+  z = rat_termwiz_event_parser_feed(&bodlano inc_p, ";5M");
+  dhoro inc_ev2: Event = rat_termwiz_event_parser_next(
+    &bodlano inc_p);
+  t = t + 1; p = p + eq_num("twz completed mouse",
+    inc_ev2.kind(), RAT_EVENT_MOUSE);
+  t = t + 1; p = p + eq_num("twz completed x",
+    inc_ev2.x(), 10);
 
   ferot p * 1000 + t;
 }

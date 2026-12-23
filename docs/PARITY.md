@@ -1,15 +1,15 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 14 (core + List/Table/Tabs/
+Honest matrix for Step 15 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout + serde
 JSON + macros equivalent + termion backend +
-termina backend), measured
+termina backend + termwiz backend), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
 (tests/cases) and/or the 89 differential buffer scenes
-+ 29 byte scenes (both NO_COLOR modes) + the layout
++ 39 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI, plus 103 serde records exact
@@ -19,8 +19,17 @@ end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **22 have, 24 partial, 1 missing** (47 rows).
-Step 14 added the termina backend (ratatui-termina
+Counts: **22 have, 25 partial, 0 missing** (47 rows).
+Step 15 added the termwiz backend (ratatui-termwiz
+0.1.2 / termwiz 0.23.3 stateful surface mirror with
+queue + flush repaint/delta draw, colour levels,
+clear, cursor mirror, size, scroll regions,
+alternate-screen/mouse/bracketed-paste/raw wrappers
+and the termwiz input parser), flipping the termwiz
+row missing -> partial; 10 termwiz byte scenes added
+to the differential (29 -> 39, both NO_COLOR modes)
+and the pty harness now also drives the demo in
+termwiz mode. Step 14 added the termina backend (ratatui-termina
 0.1.0 / termina 0.3.3 grouped-SGR draw, clear,
 cursor, size, scroll regions, alternate-screen/
 mouse/bracketed-paste/focus/raw wrappers and the
@@ -88,7 +97,7 @@ solver divergence).
 | Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* honour CellDiffOption Skip/AlwaysUpdate/ForcedWidth + deprecated skip; no BufferDiff iterator type; ansi diff emitter + buffer clone drop diff_option/skip |
 | Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
 | Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); wrap edge cases simplified vs upstream WordWrapper; text style not applied to the whole area |
-| Terminal / backends | partial | test backend + ANSI emitter + crossterm + termion + termina backends; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
+| Terminal / backends | partial | test backend + ANSI emitter + crossterm + termion + termina + termwiz backends; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
 | Symbols sets | partial | border + scrollbar + line + bar + shade sets and marker tables; no braille/half_block/pixel/merge set accessors |
 | Color parsing / palette | partial | Color::from_str exact (rat_color_parse, -2 on error); no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly, set_cursor_position/hide_cursor; no render_widget generic |
@@ -106,7 +115,7 @@ solver divergence).
 | crossterm backend + events | have | cell-diff draw byte-matched in 11 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
 | termion backend | partial | ratatui-termion 0.1.2 draw byte-matched in 9 termion byte scenes in both NO_COLOR modes (indexed colours Gray=7/DarkGray=8/White=15, ModifierDiff remove-then-add, width-blind goto skip, trailer ESC[39m ESC[49m ESC[m, NO_COLOR suppresses non-Reset fg/bg), clear/clear_region/append_lines/cursor/scroll regions, size on fd 1 always, CPR get from /dev/tty (100 ms), alternate-screen/mouse-terminal/raw wrappers, FromTermion colour/style conversions, termion input parser (Char('\n')/Char('\t'), Ctrl letters, X10/SGR/rxvt mouse, Unsupported raw bytes); writer is fd + nijlekha *_to forms not a generic Write, NO_COLOR probed at construction (termion memoizes on first colour write), malformed CPR returns (-1,-1) not upstream's panic, raw state is the shared backend globals (one raw terminal per process), no TermRead iterators/read_line/read_passwd/async input, no DetectColors, save/restore cursor is post-0.1.2 upstream and absent; divergences below |
 | termina backend | partial | ratatui-termina 0.1.0 / termina 0.3.3 draw byte-matched in 9 termina byte scenes in both NO_COLOR modes (grouped SGR fg/bg/underline-colour/modifier order, palette 0-15 collapse, underline 58:5:n / 58:2::r:g:b, estimated-parameter chunk split over 10, ModifierDiff remove-then-add, HIDDEN 8/28, trailer ESC[m, NO_COLOR ignored upstream), clear/clear_region (After ESC[0J, Before ESC[J, UntilNewLine ESC[0K)/append_lines/cursor/scroll regions (amount 1 elided, reset ESC[r), size on the backend fd with COLUMNS/LINES fallback, CPR get, alternate-screen/mouse (1000/1002/1006)/bracketed-paste (2004)/focus (1004)/raw wrappers, FromTermina colour/style conversions (style_to, modifier_from_intensity/underline/blink), termina input parser (ESC ESC one Escape, modifier mask + key kind, tilde F keys as written upstream, kitty CSI-u, SGR/X10/rxvt mouse, paste, focus, CPR, unsupported resync); writer is fd + nijlekha *_to forms not a generic termina Terminal, no event reader thread or OSC/DCS/DA response events, malformed CPR returns (-1, -1), raw state is the shared backend globals (one raw terminal per process); divergences below |
-| termwiz backend | missing | later step |
+| termwiz backend | partial | ratatui-termwiz 0.1.2 / termwiz 0.23.3 draw byte-matched in 10 termwiz byte scenes in both NO_COLOR modes (stateful surface mirror, queue + flush: first-flush repaint hide/clear/CRLF lines with trailing default spaces trimmed, grouped reset ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m then rapid/italic/crossed-out, palette-classic / indexed 38;5;n / RGB 38:2::r:g:b colours, cursor-absolute + show trailer; queued-change delta per cell cup + attrs + symbol with attr dedup, repaint over 3 + 1.2 * w * h queued; colour levels Mono/Sixteen/TwoFiftySix/TrueColor with RGB degraded below truecolor and no colour sequences at mono/NO_COLOR, underline colour never emitted), clear (clear_region All only, other kinds -1), append_lines no-op, cursor hide/show/set with mirror get (no CPR), surface size vs live window size/pixels, scroll regions (csr pair), title, alternate-screen/mouse (1003/1006)/bracketed-paste (2004)/raw wrappers (raw enable emits paste + mouse + modifyOtherKeys), drop sequence (cnorm, 2004l, 1006l, 1003l, modifyOtherKeys off, 1049l), FromTermwiz colour/style conversions (palette index always Indexed, modifier_from_intensity/underline/blink), termwiz input parser (plain chars no SHIFT, Ctrl letters, Alt prefix, ESC ESC as Escape + ALT, arrows/F/tilde, SGR mouse 1-based wire coordinates with release button 0, bracketed paste, CSI-u, modifyOtherKeys, unsupported resync); pinned xterm-256color profile with colour-level probe, writer is fd + nijlekha *_to forms not a generic termwiz Terminal, raw state is the shared backend globals (one raw terminal per process); divergences below |
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
@@ -134,7 +143,7 @@ Step 8 surface and honest divergences:
   force_color_output; construction-time probe is the
   divergence. Degradation bytes are exact: SetColors
   ESC[;m, underline/reset ESC[m, tail ESC[m x3 +
-  ESC[0m. scene_compare.sh proves all 29 byte scenes
+  ESC[0m. scene_compare.sh proves all 39 byte scenes
   with NO_COLOR unset and NO_COLOR=1.
 - SIGWINCH: sigaction with a plain onirapod handler
   installed via fn_addr (pirbaba-libc precedent; fat
@@ -288,6 +297,65 @@ Step 14 termina surface and honest divergences:
   crossterm-shaped reader, which also supplies the
   SIGWINCH resize (upstream resize likewise comes
   from SIGWINCH, not the parser).
+
+Step 15 termwiz surface and honest divergences:
+
+- Profile is pinned to xterm-256color with a
+  colour-level probe (Mono / Sixteen / TwoFiftySix /
+  TrueColor, settable per backend); there is no
+  terminfo database lookup and no other terminal
+  profile. NO_COLOR reads as mono. RGB degrades to
+  the default colour sequences (ESC[39m / ESC[49m)
+  below truecolor instead of a nearest-palette
+  approximation, mono emits no colour sequences at
+  all (modifiers still group), and underline colour
+  is never emitted.
+- The backend is a stateful surface mirror with
+  queue + flush, unlike the stateless diff emitters:
+  draw_to queues the buffer diff into the surface
+  and appends nothing, flush_to emits. The first
+  flush repaints (hide, clear, CRLF-separated lines,
+  trailing default spaces trimmed, grouped reset
+  ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m with rapid /
+  italic / crossed-out after the group, cursor
+  absolute at the end, show ESC[?12l ESC[?25h when
+  visible); later flushes replay queued changes as
+  a delta (per cell cup + attrs + symbol, cup before
+  attr bytes, attr dedup), repainting instead when
+  the queue exceeds 3 + 1.2 * w * h. Resize
+  autoresizes the surface mirror and repaints.
+- clear_region accepts All only; AfterCursor,
+  BeforeCursor, CurrentLine and UntilNewLine return
+  -1 and queue nothing. append_lines is a no-op
+  returning 0. Cursor get reads the surface mirror;
+  no CPR query is ever written. size() is the
+  surface size (stale until resize/autoresize),
+  while window_size / window_pixels probe live.
+- Scroll regions emit the csr pair
+  ESC[{start+1};{end}r + ESC[{amount}S/T +
+  ESC[1;{rows}r in the delta flush. Mouse capture
+  is 1003/1006 (no 1000/1002/1015), bracketed paste
+  is 2004 with the raw paste text surfaced, and raw
+  enable emits paste + mouse + modifyOtherKeys.
+  Drop is cnorm + 2004l + 1006l + 1003l +
+  ESC[>4;0m + 1049l. Title queues and rides the
+  repaint flush.
+- Input: termwiz event shapes parsed into the
+  shared Event model. Upstream quirks kept: plain
+  chars carry no SHIFT (uppercase included), ESC +
+  key is Alt, ESC ESC is Escape with ALT, SGR mouse
+  coordinates stay 1-based wire coordinates and
+  release keeps button 0, CSI-u and modifyOtherKeys
+  both parse. Unsupported sequences read as
+  RAT_EVENT_UNSUPPORTED and parsing resyncs. No
+  resize event from the parser; the interactive
+  demo in termwiz mode still reads keys through the
+  crossterm-shaped reader, which supplies the
+  SIGWINCH resize.
+- Writer is fd + nijlekha *_to forms, not a generic
+  termwiz Terminal/Write; raw state is the shared
+  backend globals, so one raw terminal per process
+  and RT7 still blocks prebuilt shipping.
 
 ## Layout solver divergence
 

@@ -1,12 +1,12 @@
 # API reference
 
-pirbaba-ratatui 0.14.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.15.0, mirroring ratatui 0.30.2 core
 (including Flex layout) and the
 List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
 RatatuiMascot/calendar Monthly widgets plus the
 crossterm backend and events, serde JSON, macros and
-the termion and termina backends.
+the termion, termina and termwiz backends.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -1674,3 +1674,159 @@ Aliases: every termina free fn has a Banglish alias
 and a Bangla alias (রাট_টার্মিনা_নতুন,
 রাট_টার্মিনা_আঁকো_তে, রাট_টার্মিনাল_আঁকো_টার্মিনা),
 1:1:1; 61 new English free fns, 515/515/515 total.
+
+## Termwiz backend (Step 15)
+
+`TermwizBackend` (fd + stateful surface mirror;
+methods mirror the free fns) is the
+ratatui-termwiz 0.1.2 / termwiz 0.23.3 backend
+shape, pinned to an xterm-256color profile:
+`rat_termwiz_new()` (stdout, probed size) /
+`rat_termwiz_new_fd(fd)` /
+`rat_termwiz_new_sized(fd, w, h)`, `rat_termwiz_fd(b)`,
+`rat_termwiz_resize(b, w, h)` (resizes the surface
+mirror). Colour: `rat_termwiz_set_color_level(b,
+level)` / `rat_termwiz_color_level(b)` with levels
+Mono 0, Sixteen 1, TwoFiftySix 2, TrueColor 3
+(probed at construction), and
+`rat_termwiz_set_no_color(b, flag)` /
+`rat_termwiz_no_color(b)` (NO_COLOR probed at
+construction; on reads as mono).
+
+Draw is queue + flush, unlike the stateless
+backends: `rat_termwiz_draw_to(b, prev, cur, out)`
+queues the buffer diff into the surface, appends
+nothing to `out`, and returns the queued cell
+count; `rat_termwiz_draw(b, prev, cur)` queues and
+flushes to the fd. `rat_termwiz_flush_to(b, out)`
+emits and returns the byte count;
+`rat_termwiz_flush(b)` emits to the fd. The first
+flush repaints: hide ESC[?25l, clear ESC[H ESC[2J,
+CRLF-separated lines with trailing default spaces
+trimmed (styled spaces kept), per attr run a
+grouped reset ESC(B ESC[0[;1][;2][;4][;7][;5][;8]m
+(bold, dim, underlined, reversed, slow blink,
+hidden in that order) followed by rapid ESC[6m,
+italic ESC[3m and crossed-out ESC[9m when set,
+then fg/bg (palette colours classic 30-37/90-97
+and 40-47/100-107, Indexed 38;5;n / 48;5;n, RGB
+38:2::r:g:b / 48:2::r:g:b at truecolor, degraded
+to ESC[39m / ESC[49m below truecolor, no colour
+sequences at mono or under NO_COLOR; underline
+colour is never emitted), cursor absolute at the
+end ((0, 0) is ESC[H, otherwise ESC[{y+1};{x+1}H)
+and show ESC[?12l ESC[?25h when the cursor is
+visible. Later flushes replay the queued changes
+as a delta: per cell cup + attrs + symbol (cup
+before attr bytes, attr dedup across cells),
+cursor absolute and show trailer as above; when
+the queue exceeds 3 + 1.2 * w * h changes the
+flush repaints instead. A red "hi" on a sized 4x1
+surface flushes 42 bytes (demo/consumer line).
+
+Commands queue like draw (the `*_to` form appends
+nothing and the change rides the next flush; the
+fd form queues and flushes):
+`rat_termwiz_clear_to(b, out)` /
+`rat_termwiz_clear(b)`,
+`rat_termwiz_clear_region_to(b, kind, out)` /
+`rat_termwiz_clear_region(b, kind)` (RAT_CLEAR_*;
+All is ok, every other kind returns -1 and queues
+nothing), `rat_termwiz_append_lines_to(b, n, out)`
+/ `rat_termwiz_append_lines(b, n)` (no-op, returns
+0), `rat_termwiz_hide_cursor_to(b, out)` /
+`rat_termwiz_hide_cursor(b)`,
+`rat_termwiz_show_cursor_to(b, out)` /
+`rat_termwiz_show_cursor(b)`,
+`rat_termwiz_set_cursor_position_to(b, x, y, out)`
+/ `rat_termwiz_set_cursor_position(b, x, y)`,
+`rat_termwiz_scroll_region_up_to(b, start, end,
+amount, out)` / `rat_termwiz_scroll_region_up(b,
+...)` and the `down` pair (replayed in the delta
+flush as ESC[{start+1};{end}r + ESC[{amount}S/T +
+ESC[1;{rows}r), `rat_termwiz_set_title_to(b, title,
+out)` / `rat_termwiz_set_title(b, title)` (rides
+the repaint flush).
+
+Size and cursor: `rat_termwiz_size(b)` is the
+surface size (stale until resize/autoresize);
+`rat_termwiz_terminal_size()`,
+`rat_termwiz_window_size(b)` and
+`rat_termwiz_window_pixels(b)` probe live;
+`rat_termwiz_is_tty(fd)` is 1/0.
+`rat_termwiz_get_cursor_position(b)` reads the
+surface mirror Position, 0-based; no CPR query is
+written.
+
+Wrappers (byte appenders returning bytes appended,
+plus `rat_termwiz_drop(b)` on the fd):
+`rat_termwiz_enter_alternate_screen_to(out)` /
+`rat_termwiz_leave_alternate_screen_to(out)`
+(ESC[?1049h/l), `rat_termwiz_enable_mouse_capture_to(out)`
+(1003/1006, no 1000/1002/1015) /
+`rat_termwiz_disable_mouse_capture_to(out)` (exact
+reverse), `rat_termwiz_enable_bracketed_paste_to(out)`
+/ `rat_termwiz_disable_bracketed_paste_to(out)`
+(ESC[?2004h/l), `rat_termwiz_drop_to(b, out)` /
+`rat_termwiz_drop(b)` (cnorm ESC[?12l ESC[?25h,
+2004l, 1006l, 1003l, ESC[>4;0m, 1049l; 51 bytes),
+`rat_termwiz_raw_mode_enable_fd(fd)` (cfmakeraw on
+the fd and emits bracketed paste, mouse capture
+and modifyOtherKeys) /
+`rat_termwiz_raw_mode_disable()` /
+`rat_termwiz_raw_mode_suspend()` /
+`rat_termwiz_raw_mode_activate(fd)` (shared
+saved-termios globals, RT7; the interactive demo
+restores through the shared `rat_raw_mode_disable`,
+which is silent). Conversions:
+`rat_termwiz_color_from_palette(index)` (always
+Indexed, even below 16) /
+`rat_termwiz_color_to_palette(color)` (named and
+indexed map back, -1 for Reset/RGB),
+`rat_termwiz_style_fg(color)` /
+`rat_termwiz_style_bg(color)`, and
+`rat_termwiz_modifier_from_intensity(n)` (Normal/
+Bold/Dim = 0/1/2),
+`rat_termwiz_modifier_from_underline(n)` (None/
+Single/Double/Curly/Dotted/Dashed = 0..5, any
+non-None reads as UNDERLINED),
+`rat_termwiz_modifier_from_blink(n)` (None/Slow/
+Rapid = 0/1/2).
+
+Terminal glue: `rat_terminal_new_termwiz()`,
+`rat_terminal_new_termwiz_viewport(kind, x, y, w, h,
+cursor_row)`, `rat_terminal_autoresize_termwiz(term,
+b)` (also resizes the surface mirror, so the next
+draw repaints), `rat_terminal_draw_termwiz(term, b)`
+/ `rat_terminal_draw_termwiz_to(term, b, out)`,
+`rat_terminal_clear_termwiz_to(term, b, out)` /
+`rat_terminal_clear_termwiz(term, b)`; same viewport
+rules as the crossterm glue.
+
+Input: `TermwizEventParser` with
+`rat_termwiz_event_parser_new/feed/next/pending/
+flush_esc` parses termwiz event shapes into Event:
+plain chars carry no SHIFT (uppercase included),
+Enter/Tab/Backspace, Ctrl letters as Char +
+CONTROL, Alt prefix (ESC + key, still no SHIFT),
+ESC ESC as Escape with ALT, CSI and SS3
+arrows/Home/End/BackTab with modifier mask, F keys
+in SS3 and tilde form, Insert/Delete/PageUp/
+PageDown tilde keys, kitty CSI-u and
+modifyOtherKeys (both parse), SGR mouse with
+1-based wire coordinates kept as-is and release
+keeping button 0 (Left), drag/moved/wheel shapes,
+bracketed paste text via `rat_event_text`;
+unsupported sequences are RAT_EVENT_UNSUPPORTED
+(8) and parsing resyncs on the following bytes.
+No resize event from the parser; the interactive
+demo in termwiz mode still reads keys through the
+crossterm-shaped reader, which supplies the
+SIGWINCH resize.
+
+Aliases: every termwiz free fn has a Banglish alias
+(termwiz stays Latin, e.g. `rat_termwiz_notun`)
+and a Bangla alias (রাট_টার্মউইজ_নতুন), 1:1:1;
+69 new English free fns, 584/584/584 total
+(N counted from src/ratatui/termwiz.prr at
+integration).
