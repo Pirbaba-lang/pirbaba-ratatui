@@ -118,8 +118,9 @@ Free-function aliases: 130 English / 130 Banglish /
 130 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 18 have /
 23 partial / 4 missing (docs/PARITY.md). Compiler
-problems RT1-RT9 in docs/PIRBABA_PROBLEMS.md; Step 6
-found no new problem (calendar today extends RT8's
+problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md;
+Step 6 found RT10 (const/fn collision diagnostic;
+calendar today extends RT8's
 extern surface with libc time/localtime_r/gmtime_r).
 RT3 is worked around with direct libc FFI, not fixed.
 The layout solver is a documented deterministic

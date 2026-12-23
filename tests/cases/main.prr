@@ -6317,9 +6317,9 @@ kaj cases_logo() -> songkhya {
 
   // ---- aliases (Banglish + Bangla) and constants ----
   t = t + 1; p = p + eq_num("logo banglish const khudro",
-    rat_logo_khudro, RAT_LOGO_TINY);
+    rat_logo_akar_khudro, RAT_LOGO_TINY);
   t = t + 1; p = p + eq_num("logo bangla const chhoto",
-    রাট_লোগো_ছোট, RAT_LOGO_SMALL);
+    রাট_লোগো_আকার_ছোট, RAT_LOGO_SMALL);
   dhoro bodlano a_new: RatatuiLogo = rat_logo_notun(RAT_LOGO_SMALL);
   t = t + 1; p = p + eq_num("logo alias notun kind",
     a_new.size_kind(), RAT_LOGO_SMALL);

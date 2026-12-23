@@ -310,6 +310,40 @@ error location does not map to source
 - Ask: scope path-dependency fetch to package files
   / honour ignore rules for build output.
 
+### RT10: const/fn name collision reported as generic const error
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: low (positioned error, but the message
+  names neither the collision nor the other
+  declaration; same diagnostic family as RT4).
+- Status: workaround (constants renamed).
+- Evidence: CI run 51261221283, both jobs red.
+  `sthir rat_logo_khudro: songkhya = 0;` (line 416)
+  and the alias `kaj rat_logo_khudro() -> RatatuiLogo`
+  (line 14380) share one name. The compiler reported
+  `error at lib.prr:14380:5: const error: non-const
+  expression, type mismatch, overflow or duplicate
+  const` — pointing at the function, calling it a
+  const error, and never mentioning the constant at
+  line 416 that it collides with.
+- Expected: a duplicate-definition diagnostic naming
+  both declarations and their lines (const at 416,
+  fn at 14380), as other duplicate-name errors do.
+- Minimal repro (the shape that failed):
+
+  ```pirbaba
+  sthir rat_logo_khudro: songkhya = 0;
+  kaj rat_logo_khudro() -> songkhya { ferot 0; }
+  ```
+
+- Workaround in tree: the size constants are named
+  `rat_logo_akar_khudro` / `rat_logo_akar_chhoto`
+  (and Bangla equivalents), leaving the short names
+  to the alias functions.
+- Ask: name both colliding declarations in the
+  diagnostic; failing that, reserve the "const error"
+  wording for actual const-expression failures.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -366,8 +400,9 @@ poll timeout (documented in docs/PARITY.md).
 ## Step 6 note
 
 Step 6 (Fill/RatatuiLogo/RatatuiMascot/calendar
-Monthly, package 0.6.0) found no new Pirbaba
-problems. RT1's hoisted impls held for the five new
+Monthly, package 0.6.0) found one new Pirbaba
+problem, RT10 above (const/fn collision diagnostic,
+CI 51261221283). RT1's hoisted impls held for the five new
 types; RT2 covers logo/mascot glyph width (all
 width-1 art, exact). Calendar `today` extends RT8's
 extern surface with libc `time` / `localtime_r` /

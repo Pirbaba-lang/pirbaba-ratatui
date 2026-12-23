@@ -413,10 +413,10 @@ sthir rat_legend_nai: songkhya = 8;
 // 2 x 27.
 sthir RAT_LOGO_TINY: songkhya = 0;
 sthir RAT_LOGO_SMALL: songkhya = 1;
-sthir rat_logo_khudro: songkhya = 0;
-sthir rat_logo_chhoto: songkhya = 1;
-স্থির রাট_লোগো_ক্ষুদ্র: সংখ্যা = ০;
-স্থির রাট_লোগো_ছোট: সংখ্যা = ১;
+sthir rat_logo_akar_khudro: songkhya = 0;
+sthir rat_logo_akar_chhoto: songkhya = 1;
+স্থির রাট_লোগো_আকার_ক্ষুদ্র: সংখ্যা = ০;
+স্থির রাট_লোগো_আকার_ছোট: সংখ্যা = ১;
 
 // ---- mascot eye states (widgets::MascotEyeColor) ----
 // Default is the upstream default.

@@ -30,8 +30,10 @@ crate split are post-0.30.2 and not copied).
   scenes 51 -> 61, byte scenes stay 6. Aliases
   112 -> 130 per language. Parity 18 have /
   23 partial / 4 missing.
-- No new Pirbaba problems; RT1-RT9 remain open with
-  workarounds (today extends RT8's extern surface).
+- One new Pirbaba problem, RT10 (const/fn name
+  collision reported as a generic const error);
+  RT1-RT10 remain open with workarounds (today
+  extends RT8's extern surface).
 
 Not yet: macros, Flex layout, serde, termion/
 termwiz/termina backends, viewport, cursor get,
