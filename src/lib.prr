@@ -11744,8 +11744,10 @@ bastobayon CrosstermBackend {
     ferot rat_backend_clear(&b);
   }
   kaj size(&ami) -> Size {
-    dhoro b: CrosstermBackend = CrosstermBackend { st: ami.st };
-    ferot rat_backend_size(&b);
+    // No local handle + &local here: returning a
+    // droppable Size borrowed from a local trips the
+    // drop checker (CI 51258186046).
+    ferot rtb_size_from_fd(rtw_w(ami.st, 0));
   }
 }
 
@@ -12217,12 +12219,15 @@ kaj rat_backend_clear(b: &CrosstermBackend) -> songkhya {
 
 // ioctl TIOCGWINSZ on the backend fd (stdout), then
 // fd 0, then fd 2; 80x24 when every probe fails
-kaj rat_backend_size(b: &CrosstermBackend) -> Size {
-  dhoro bodlano packed: songkhya = rtb_size_probe(rtb_backend_fd(b));
+kaj rtb_size_from_fd(fd: songkhya) -> Size {
+  dhoro bodlano packed: songkhya = rtb_size_probe(fd);
   jodi packed == 0 { packed = rtb_size_probe(0); }
   jodi packed == 0 { packed = rtb_size_probe(2); }
   jodi packed == 0 { ferot rat_size_new(80, 24); }
   ferot rat_size_new(packed / 100000, packed % 100000);
+}
+kaj rat_backend_size(b: &CrosstermBackend) -> Size {
+  ferot rtb_size_from_fd(rtb_backend_fd(b));
 }
 
 // crossterm MoveTo(x, y): ESC[{y+1};{x+1}H
