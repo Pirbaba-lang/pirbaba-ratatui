@@ -2889,6 +2889,8 @@ kaj mul() -> songkhya {
   dhoro rm10: songkhya = scene_macro_vertical_layout();
   dhoro rm11: songkhya = scene_macro_horizontal_layout();
   dhoro rm12: songkhya = scene_macro_constraints_mixed();
+  dhoro rp01: songkhya = scene_symbols_sets();
+  dhoro rp02: songkhya = scene_symbols_merge();
   dhoro r62: songkhya = bytes_plain();
   dhoro r63: songkhya = bytes_fg();
   dhoro r64: songkhya = bytes_mods();
@@ -4098,4 +4100,105 @@ kaj layout_matrix() -> songkhya {
     flex = flex + 1;
   }
   ferot seq;
+}
+
+// Step 16 symbols scenes.
+kaj scene_put_glyph(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, glyph: &nijlekha) -> songkhya {
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro view: &lekha = nijlekha_lekha(glyph);
+  ferot buf.set_string(x, y, view, &plain);
+}
+kaj scene_symbols_sets() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano x: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano z: songkhya = 0;
+  // row 0: braille patterns
+  jotokkhon x < 16 {
+    z = nijlekha_khali(&bodlano out);
+    ok = rat_symbol_braille(x * 17, &bodlano out);
+    z = scene_put_glyph(&bodlano buf, x, 0, &out);
+    x = x + 1;
+  }
+  // row 1: quadrants 0..15
+  x = 0;
+  jotokkhon x < 16 {
+    z = nijlekha_khali(&bodlano out);
+    ok = rat_symbol_quadrant(x, &bodlano out);
+    z = scene_put_glyph(&bodlano buf, x, 1, &out);
+    x = x + 1;
+  }
+  // row 2: sextants then octants (stepped patterns)
+  x = 0;
+  jotokkhon x < 8 {
+    z = nijlekha_khali(&bodlano out);
+    ok = rat_symbol_sextant(x * 9, &bodlano out);
+    z = scene_put_glyph(&bodlano buf, x, 2, &out);
+    x = x + 1;
+  }
+  x = 0;
+  jotokkhon x < 8 {
+    z = nijlekha_khali(&bodlano out);
+    ok = rat_symbol_octant(x * 36, &bodlano out);
+    z = scene_put_glyph(&bodlano buf, 8 + x, 2, &out);
+    x = x + 1;
+  }
+  // row 3: half blocks + shade/block for context
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_UPPER, &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 0, 3, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_LOWER, &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 1, 3, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_FULL, &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 2, 3, &out);
+  ferot print_scene("symbols-sets", &buf);
+}
+kaj scene_symbols_merge() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 3);
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano ok: bul = mittha;
+  dhoro bodlano z: songkhya = 0;
+  // row 0: exact merges
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "│", "─", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 0, 0, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "│", "━", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 1, 0, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "┘", "╔", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 2, 0, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "┌", "┘", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 3, 0, &out);
+  // row 1: fuzzy merges
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┘", "╔", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 0, 1, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "╎", "╍", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 1, 1, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┃", "═", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 2, 1, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "═", "┃", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 3, 1, &out);
+  // row 2: replace + non-border
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_REPLACE, "│", "━", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 0, 2, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "a", "╭", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 1, 2, &out);
+  z = nijlekha_khali(&bodlano out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "┌", "a", &bodlano out);
+  z = scene_put_glyph(&bodlano buf, 2, 2, &out);
+  ferot print_scene("symbols-merge", &buf);
 }

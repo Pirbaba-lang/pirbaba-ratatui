@@ -1,6 +1,6 @@
 # API reference
 
-pirbaba-ratatui 0.15.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.16.0, mirroring ratatui 0.30.2 core
 (including Flex layout) and the
 List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
@@ -1831,3 +1831,38 @@ and a Bangla alias (রাট_টার্মউইজ_নতুন), 1:1:1;
 69 new English free fns, 584/584/584 total
 (N counted from src/ratatui/termwiz.prr at
 integration).
+
+## Step 16 partials hardening
+
+- Symbols: `rat_symbol_braille(pattern, out)`,
+  `rat_symbol_half_block(kind, out)` with
+  `RAT_SYM_HALF_UPPER/LOWER/FULL`,
+  `rat_symbol_quadrant/sextant/octant(pattern, out)`
+  (upstream row-major bit-pattern order), and
+  `rat_symbol_merge(strategy, prev, next, out)` with
+  `RAT_MERGE_REPLACE/EXACT/FUZZY` plus
+  `rat_cell_merge_symbol(cell, strategy, symbol)`.
+  Out-of-range pattern/kind/strategy appends nothing
+  and returns false (cell form returns 0, unchanged).
+- Stylize: `rat_<style|span|line|text>_not_<modifier>`
+  for the nine modifiers, and named-color shorthands
+  `rat_<style|line|text>_<color>` /
+  `rat_<style|line|text>_on_<color>` for the sixteen
+  named colors, mirroring the existing Span set.
+  Copy-return; Line/Text set the line/text style only.
+- BufferDiff iterator: `rat_buffer_diff(prev, next)`,
+  `rat_buffer_diff_next(diff)` (1 current / 0 done),
+  `rat_buffer_diff_x/y/cell(diff)`,
+  `rat_buffer_diff_remaining(diff)`; same updates and
+  order as `rat_buffer_diff_len` / `_nth_*`.
+- `rat_buffer_clone(src)` copies the full cell records
+  including diff_option/skip; `rat_ansi_diff` honours
+  CellDiffOption Skip/AlwaysUpdate/ForcedWidth and
+  the skip flag.
+- Paragraph grapheme style is now
+  Text.style patched by line style patched by span
+  style, as upstream.
+
+Aliases: every Step 16 free fn has a Banglish and a
+Bangla alias, 1:1:1 (not_* is `_na` / `_না`);
+146 new English free fns, 730/730/730 total.

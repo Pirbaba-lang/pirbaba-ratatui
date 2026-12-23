@@ -1,14 +1,16 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 15 (core + List/Table/Tabs/
+Honest matrix for Step 16 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout + serde
 JSON + macros equivalent + termion backend +
-termina backend + termwiz backend), measured
+termina backend + termwiz backend + symbols sets
++ Stylize not_*/color shorthands + BufferDiff
+iterator), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
-(tests/cases) and/or the 89 differential buffer scenes
+(tests/cases) and/or the 91 differential buffer scenes
 + 39 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
@@ -20,6 +22,16 @@ narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
 Counts: **22 have, 25 partial, 0 missing** (47 rows).
+Step 16 hardened partials without flipping a row:
+symbols braille/half_block/pixel (quadrant/sextant/
+octant) accessors + MergeStrategy merge +
+Cell::merge_symbol (2 new differential scenes,
+89 -> 91); Stylize not_* forms for Style/Span/Line/
+Text + named-color shorthands for Style/Line/Text;
+BufferDiff iterator type; buffer clone and the ansi
+diff emitter now preserve/honour CellDiffOption and
+skip; Paragraph graphemes now patch Text.style under
+line/span styles (upstream styled_graphemes base).
 Step 15 added the termwiz backend (ratatui-termwiz
 0.1.2 / termwiz 0.23.3 stateful surface mirror with
 queue + flush repaint/delta draw, colour levels,
@@ -92,13 +104,13 @@ solver divergence).
 | Border symbols | have | rat_border_symbol for the four border types |
 | Layout solver | partial | same weighted constraint system + strengths as upstream cassowary, solved as LP (Bland simplex); degenerate optima can pick a different vertex than kasuari, n>10 equality pairs become chains; see below |
 | Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
-| Style extras | partial | underline colour (Style/Cell/Buffer + widget-stored styles, SGR 58); Stylize shorthands for Style/Span/Line/Text (+ Span color shorthands); no not_* forms, widget Stylize, or underline-variant modifiers |
+| Style extras | partial | underline colour (Style/Cell/Buffer + widget-stored styles, SGR 58); Stylize shorthands for Style/Span/Line/Text incl. not_* forms and named-color fg/bg shorthands on all four; no widget Stylize, StyledGrapheme/&str forms, or underline-variant modifiers |
 | Text extras | partial | Masked as free fns (per-codepoint, value not retained); grapheme handling simplified vs unicode-segmentation |
-| Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* honour CellDiffOption Skip/AlwaysUpdate/ForcedWidth + deprecated skip; no BufferDiff iterator type; ansi diff emitter + buffer clone drop diff_option/skip |
+| Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* + BufferDiff iterator (rat_buffer_diff/next/x/y/cell/remaining) honour CellDiffOption Skip/AlwaysUpdate/ForcedWidth + deprecated skip; buffer clone copies full cell records incl. diff_option/skip; ansi diff emitter honours diff options (no wide-glyph invalidation shadow, unset colour compares raw) |
 | Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
-| Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); wrap edge cases simplified vs upstream WordWrapper; text style not applied to the whole area |
+| Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); paragraph style over whole area + Text.style patched under line/span grapheme styles, as upstream; wrap edge cases simplified vs upstream WordWrapper |
 | Terminal / backends | partial | test backend + ANSI emitter + crossterm + termion + termina + termwiz backends; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
-| Symbols sets | partial | border + scrollbar + line + bar + shade sets and marker tables; no braille/half_block/pixel/merge set accessors |
+| Symbols sets | partial | border + scrollbar + line + bar + shade + braille (256) + half_block + pixel quadrant/sextant/octant accessors and MergeStrategy Replace/Exact/Fuzzy merge + Cell merge_symbol, differential-scene pinned; fresh-cell merge keeps the space symbol where upstream None takes the next symbol |
 | Color parsing / palette | partial | Color::from_str exact (rat_color_parse, -2 on error); no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly, set_cursor_position/hide_cursor; no render_widget generic |
 | List | have | ListItem/ListState, highlight symbol (plain or styled Line)/style/spacing, direction, scroll_padding, stateful scrolling |

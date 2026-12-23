@@ -242,6 +242,24 @@ kaj mul() -> songkhya {
     &twz_backend, &bodlano twz_out);
   dhoro q6e: songkhya = chhapao(" termwiz=");
   dhoro q5e: songkhya = print_num(nijlekha_doirgho(&twz_out));
+  // Step 16 partials: braille glyph bytes (3) + fuzzy
+  // merge glyph bytes (3) + BufferDiff remaining (1).
+  dhoro bodlano pt_out: nijlekha = nijlekha_notun();
+  dhoro pt_o: songkhya = nijlekha_shuru(&bodlano pt_out);
+  dhoro pt_ok: bul = rat_symbol_braille(255, &bodlano pt_out);
+  dhoro pt_ok2: bul = rat_symbol_merge(RAT_MERGE_FUZZY,
+    "┘", "╔", &bodlano pt_out);
+  dhoro bodlano pt_prev: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano pt_next: Buffer = rat_buffer_empty(2, 1);
+  dhoro bodlano pt_plain: Style = rat_style_new();
+  dhoro pt_x: songkhya =
+    pt_next.set_string(0, 0, "x", &pt_plain);
+  dhoro bodlano pt_diff: BufferDiff =
+    rat_buffer_diff(&pt_prev, &pt_next);
+  dhoro pt_total: songkhya = nijlekha_doirgho(&pt_out) +
+    rat_buffer_diff_remaining(&pt_diff);
+  dhoro q6f: songkhya = chhapao(" partials=");
+  dhoro q5f: songkhya = print_num(pt_total);
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

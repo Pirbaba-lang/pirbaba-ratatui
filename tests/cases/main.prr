@@ -6710,6 +6710,8 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = cases_termwiz();
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_partials(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -12858,5 +12860,382 @@ kaj cases_termwiz() -> songkhya {
   t = t + 1; p = p + eq_num("twz completed x",
     inc_ev2.x(), 10);
 
+  ferot p * 1000 + t;
+}
+
+// Step 16 partials hardening: symbols sets, Stylize
+// not_* + color shorthands, BufferDiff iterator,
+// buffer clone / ansi diff diff-option preservation,
+// Paragraph Text style.
+kaj sym_case(name: &lekha, ok: bul, out: &nijlekha,
+    want: &lekha) -> songkhya {
+  jodi ok == mittha {
+    dhoro a: songkhya = chhapao("FAIL ");
+    dhoro b: songkhya = chhapao(name);
+    dhoro c: songkhya = chhapao_line(" returned false");
+    ferot 0;
+  }
+  ferot eq_text(name, out, want);
+}
+kaj cases_partials(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano ok: bul = mittha;
+  // ---- symbols: braille / half_block / pixel ----
+  z = nijlekha_khali(out);
+  ok = rat_symbol_braille(0, out);
+  t = t + 1; p = p + sym_case("sym braille 0", ok, out, "⠀");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_braille(1, out);
+  t = t + 1; p = p + sym_case("sym braille 1", ok, out, "⠁");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_braille(3, out);
+  t = t + 1; p = p + sym_case("sym braille 3", ok, out, "⠉");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_braille(255, out);
+  t = t + 1; p = p + sym_case("sym braille 255", ok, out, "⣿");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_braille(256, out);
+  t = t + 1; p = p + eq_num("sym braille 256 false",
+    bul_num(ok) + nijlekha_doirgho(out), 0);
+  ok = rat_symbol_braille(0 - 1, out);
+  t = t + 1; p = p + eq_num("sym braille -1 false",
+    bul_num(ok), 0);
+  z = nijlekha_khali(out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_UPPER, out);
+  t = t + 1; p = p + sym_case("sym half upper", ok, out, "▀");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_LOWER, out);
+  t = t + 1; p = p + sym_case("sym half lower", ok, out, "▄");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_half_block(RAT_SYM_HALF_FULL, out);
+  t = t + 1; p = p + sym_case("sym half full", ok, out, "█");
+  ok = rat_symbol_half_block(3, out);
+  t = t + 1; p = p + eq_num("sym half 3 false", bul_num(ok), 0);
+  z = nijlekha_khali(out);
+  ok = rat_symbol_quadrant(0, out);
+  t = t + 1; p = p + sym_case("sym quadrant 0", ok, out, " ");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_quadrant(3, out);
+  t = t + 1; p = p + sym_case("sym quadrant 3", ok, out, "▀");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_quadrant(5, out);
+  t = t + 1; p = p + sym_case("sym quadrant 5", ok, out, "▌");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_quadrant(15, out);
+  t = t + 1; p = p + sym_case("sym quadrant 15", ok, out, "█");
+  ok = rat_symbol_quadrant(16, out);
+  t = t + 1; p = p + eq_num("sym quadrant 16 false",
+    bul_num(ok), 0);
+  z = nijlekha_khali(out);
+  ok = rat_symbol_sextant(1, out);
+  t = t + 1; p = p + sym_case("sym sextant 1", ok, out, "🬀");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_sextant(21, out);
+  t = t + 1; p = p + sym_case("sym sextant 21", ok, out, "▌");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_sextant(42, out);
+  t = t + 1; p = p + sym_case("sym sextant 42", ok, out, "▐");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_sextant(63, out);
+  t = t + 1; p = p + sym_case("sym sextant 63", ok, out, "█");
+  ok = rat_symbol_sextant(64, out);
+  t = t + 1; p = p + eq_num("sym sextant 64 false",
+    bul_num(ok), 0);
+  z = nijlekha_khali(out);
+  ok = rat_symbol_octant(1, out);
+  t = t + 1; p = p + sym_case("sym octant 1", ok, out, "𜺨");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_octant(5, out);
+  t = t + 1; p = p + sym_case("sym octant 5", ok, out, "▘");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_octant(15, out);
+  t = t + 1; p = p + sym_case("sym octant 15", ok, out, "▀");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_octant(85, out);
+  t = t + 1; p = p + sym_case("sym octant 85", ok, out, "▌");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_octant(255, out);
+  t = t + 1; p = p + sym_case("sym octant 255", ok, out, "█");
+  ok = rat_symbol_octant(256, out);
+  t = t + 1; p = p + eq_num("sym octant 256 false",
+    bul_num(ok), 0);
+  // ---- symbols: merge strategies ----
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_REPLACE, "│", "━", out);
+  t = t + 1; p = p + sym_case("merge replace", ok, out, "━");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "│", "─", out);
+  t = t + 1; p = p + sym_case("merge exact cross", ok, out, "┼");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "│", "━", out);
+  t = t + 1; p = p + sym_case("merge exact heavy", ok, out, "┿");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "┘", "╔", out);
+  t = t + 1; p = p + sym_case("merge exact fallback", ok, out, "╔");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┘", "╔", out);
+  t = t + 1; p = p + sym_case("merge fuzzy double", ok, out, "╬");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "╎", "╍", out);
+  t = t + 1; p = p + sym_case("merge fuzzy dashed", ok, out, "┿");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┘", "╭", out);
+  t = t + 1; p = p + sym_case("merge fuzzy rounded", ok, out, "┼");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┃", "═", out);
+  t = t + 1; p = p + sym_case("merge fuzzy thick double", ok, out, "╬");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "═", "┃", out);
+  t = t + 1; p = p + sym_case("merge fuzzy double thick", ok, out, "╋");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "┐", "╔", out);
+  t = t + 1; p = p + sym_case("merge fuzzy tee down", ok, out, "╦");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_FUZZY, "╔", "┐", out);
+  t = t + 1; p = p + sym_case("merge fuzzy tee plain", ok, out, "┬");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "a", "╭", out);
+  t = t + 1; p = p + sym_case("merge prev non-border", ok, out, "a");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "┌", "a", out);
+  t = t + 1; p = p + sym_case("merge next non-border", ok, out, "a");
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(RAT_MERGE_EXACT, "", "─", out);
+  t = t + 1; p = p + eq_num("merge empty prev",
+    bul_num(ok) + nijlekha_doirgho(out), 1);
+  z = nijlekha_khali(out);
+  ok = rat_symbol_merge(3, "│", "─", out);
+  t = t + 1; p = p + eq_num("merge bad strategy",
+    bul_num(ok) + nijlekha_doirgho(out), 0);
+  // cell merge symbol
+  dhoro bodlano mcell: Cell = rat_cell_new();
+  z = mcell.set_symbol("┘");
+  z = rat_cell_merge_symbol(&bodlano mcell, RAT_MERGE_EXACT, "┏");
+  z = nijlekha_khali(out);
+  ok = mcell.symbol(out);
+  t = t + 1; p = p + sym_case("cell merge exact", ok, out, "╆");
+  z = mcell.set_symbol("╭");
+  z = rat_cell_merge_symbol(&bodlano mcell, RAT_MERGE_FUZZY, "┘");
+  z = nijlekha_khali(out);
+  ok = mcell.symbol(out);
+  t = t + 1; p = p + sym_case("cell merge fuzzy", ok, out, "┼");
+  z = rat_cell_merge_symbol(&bodlano mcell, 9, "─");
+  t = t + 1; p = p + eq_num("cell merge bad strategy", z, 0);
+  z = nijlekha_khali(out);
+  ok = rat_chinho_braille(255, out);
+  t = t + 1; p = p + sym_case("sym alias braille", ok, out, "⣿");
+  z = nijlekha_khali(out);
+  ok = রাট_চিহ্ন_মেশাও(RAT_MERGE_FUZZY, "┘", "╔", out);
+  t = t + 1; p = p + sym_case("sym alias merge bangla", ok, out, "╬");
+  t = t + 1; p = p + eq_num("merge const alias",
+    rat_mishao_hubohu, RAT_MERGE_EXACT);
+  // ---- Stylize not_* ----
+  dhoro bodlano base: Style = rat_style_new();
+  dhoro bodlano bold: Style = rat_style_bold(&base);
+  dhoro bodlano notbold: Style = rat_style_not_bold(&bold);
+  t = t + 1; p = p + eq_num("stylize not_bold clears",
+    notbold.modifier(), 0);
+  t = t + 1; p = p + eq_num("stylize not_bold original kept",
+    bold.modifier(), RAT_MOD_BOLD);
+  dhoro bodlano allmods: Style = rat_style_add_modifier(&base,
+    RAT_MOD_BOLD + RAT_MOD_DIM + RAT_MOD_ITALIC +
+    RAT_MOD_UNDERLINED + RAT_MOD_SLOW_BLINK +
+    RAT_MOD_RAPID_BLINK + RAT_MOD_REVERSED +
+    RAT_MOD_HIDDEN + RAT_MOD_CROSSED_OUT);
+  dhoro bodlano nb1: Style = rat_style_not_dim(&base);
+  dhoro bodlano patched1: Style = allmods.patch(&nb1);
+  t = t + 1; p = p + eq_num("stylize not_dim sub",
+    patched1.modifier(), allmods.modifier() - RAT_MOD_DIM);
+  dhoro bodlano nb2: Style = rat_style_not_italic(&base);
+  dhoro bodlano patched2: Style = allmods.patch(&nb2);
+  t = t + 1; p = p + eq_num("stylize not_italic sub",
+    patched2.modifier(), allmods.modifier() - RAT_MOD_ITALIC);
+  dhoro bodlano nb3: Style = rat_style_not_underlined(&base);
+  dhoro bodlano patched3: Style = allmods.patch(&nb3);
+  t = t + 1; p = p + eq_num("stylize not_underlined sub",
+    patched3.modifier(), allmods.modifier() - RAT_MOD_UNDERLINED);
+  dhoro bodlano nb4: Style = rat_style_not_slow_blink(&base);
+  dhoro bodlano patched4: Style = allmods.patch(&nb4);
+  t = t + 1; p = p + eq_num("stylize not_slow_blink sub",
+    patched4.modifier(), allmods.modifier() - RAT_MOD_SLOW_BLINK);
+  dhoro bodlano nb5: Style = rat_style_not_rapid_blink(&base);
+  dhoro bodlano patched5: Style = allmods.patch(&nb5);
+  t = t + 1; p = p + eq_num("stylize not_rapid_blink sub",
+    patched5.modifier(), allmods.modifier() - RAT_MOD_RAPID_BLINK);
+  dhoro bodlano nb6: Style = rat_style_not_reversed(&base);
+  dhoro bodlano patched6: Style = allmods.patch(&nb6);
+  t = t + 1; p = p + eq_num("stylize not_reversed sub",
+    patched6.modifier(), allmods.modifier() - RAT_MOD_REVERSED);
+  dhoro bodlano nb7: Style = rat_style_not_hidden(&base);
+  dhoro bodlano patched7: Style = allmods.patch(&nb7);
+  t = t + 1; p = p + eq_num("stylize not_hidden sub",
+    patched7.modifier(), allmods.modifier() - RAT_MOD_HIDDEN);
+  dhoro bodlano nb8: Style = rat_style_not_crossed_out(&base);
+  dhoro bodlano patched8: Style = allmods.patch(&nb8);
+  t = t + 1; p = p + eq_num("stylize not_crossed_out sub",
+    patched8.modifier(), allmods.modifier() - RAT_MOD_CROSSED_OUT);
+  dhoro bodlano span1: Span = rat_span_new("hi");
+  dhoro bodlano span_bold: Span = rat_span_bold(&span1);
+  dhoro bodlano span_not: Span = rat_span_not_bold(&span_bold);
+  dhoro bodlano span_style: Style = span_not.style();
+  t = t + 1; p = p + eq_num("stylize span not_bold",
+    span_style.modifier(), 0);
+  dhoro bodlano line1: Line = rat_line_new();
+  dhoro bodlano line_bold: Line = rat_line_bold(&line1);
+  dhoro bodlano line_not: Line = rat_line_not_bold(&line_bold);
+  dhoro bodlano line_style: Style = line_not.style();
+  t = t + 1; p = p + eq_num("stylize line not_bold",
+    line_style.modifier(), 0);
+  dhoro bodlano text1: Text = rat_text_from("hi");
+  dhoro bodlano text_bold: Text = rat_text_bold(&text1);
+  dhoro bodlano text_not: Text = rat_text_not_bold(&text_bold);
+  dhoro bodlano text_style: Style = rat_text_style(&text_not);
+  t = t + 1; p = p + eq_num("stylize text not_bold",
+    text_style.modifier(), 0);
+  // ---- Stylize color shorthands Style/Line/Text ----
+  dhoro bodlano sred: Style = rat_style_red(&base);
+  t = t + 1; p = p + eq_num("stylize style red fg",
+    sred.fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("stylize style red bg unset",
+    sred.bg_color(), 0 - 1);
+  dhoro bodlano sblue: Style = rat_style_on_blue(&sred);
+  t = t + 1; p = p + eq_num("stylize style on_blue bg",
+    sblue.bg_color(), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("stylize style on_blue fg kept",
+    sblue.fg_color(), RAT_COLOR_RED);
+  dhoro bodlano scyan: Style = rat_style_cyan(&sred);
+  t = t + 1; p = p + eq_num("stylize style last wins",
+    scyan.fg_color(), RAT_COLOR_CYAN);
+  dhoro bodlano swhite: Style = rat_style_white(&base);
+  dhoro bodlano sblack: Style = rat_style_on_black(&base);
+  dhoro bodlano sgray: Style = rat_style_dark_gray(&base);
+  dhoro bodlano slight: Style = rat_style_light_magenta(&base);
+  t = t + 1; p = p + eq_num("stylize style colors",
+    swhite.fg_color() + sblack.bg_color() +
+    sgray.fg_color() + slight.fg_color(),
+    RAT_COLOR_WHITE + RAT_COLOR_BLACK +
+    RAT_COLOR_DARKGRAY + RAT_COLOR_LIGHTMAGENTA);
+  dhoro bodlano line_red: Line = rat_line_red(&line1);
+  dhoro bodlano line_red_style: Style = line_red.style();
+  t = t + 1; p = p + eq_num("stylize line red",
+    line_red_style.fg_color(), RAT_COLOR_RED);
+  dhoro bodlano text_blue: Text = rat_text_on_blue(&text1);
+  dhoro bodlano text_blue_style: Style = rat_text_style(&text_blue);
+  t = t + 1; p = p + eq_num("stylize text on_blue",
+    text_blue_style.bg_color(), RAT_COLOR_BLUE);
+  dhoro bodlano alias_not: Style = rat_style_mota_na(&bold);
+  t = t + 1; p = p + eq_num("stylize alias not banglish",
+    alias_not.modifier(), 0);
+  dhoro bodlano alias_bn: Text = রাট_টেক্সট_পিছনে_নীল(&text1);
+  dhoro bodlano alias_bn_style: Style = rat_text_style(&alias_bn);
+  t = t + 1; p = p + eq_num("stylize alias bangla",
+    alias_bn_style.bg_color(), RAT_COLOR_BLUE);
+  // ---- BufferDiff iterator ----
+  dhoro bodlano prev: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano next: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano plain: Style = rat_style_new();
+  z = next.set_string(1, 0, "x", &plain);
+  z = next.set_string(3, 1, "y", &plain);
+  dhoro bodlano diff: BufferDiff = rat_buffer_diff(&prev, &next);
+  t = t + 1; p = p + eq_num("diff iter remaining start",
+    rat_buffer_diff_remaining(&diff), 2);
+  t = t + 1; p = p + eq_num("diff iter x before next",
+    rat_buffer_diff_x(&diff), 0 - 1);
+  z = rat_buffer_diff_next(&bodlano diff);
+  t = t + 1; p = p + eq_num("diff iter first",
+    z * 100 + rat_buffer_diff_x(&diff) * 10 +
+    rat_buffer_diff_y(&diff), 110);
+  dhoro bodlano dcell: Cell = rat_buffer_diff_cell(&diff);
+  z = nijlekha_khali(out);
+  ok = dcell.symbol(out);
+  t = t + 1; p = p + sym_case("diff iter cell x", ok, out, "x");
+  z = rat_buffer_diff_next(&bodlano diff);
+  t = t + 1; p = p + eq_num("diff iter second",
+    z * 100 + rat_buffer_diff_x(&diff) * 10 +
+    rat_buffer_diff_y(&diff), 131);
+  t = t + 1; p = p + eq_num("diff iter remaining end",
+    rat_buffer_diff_remaining(&diff), 0);
+  z = rat_buffer_diff_next(&bodlano diff);
+  t = t + 1; p = p + eq_num("diff iter exhausted", z, 0);
+  z = rat_buffer_diff_next(&bodlano diff);
+  t = t + 1; p = p + eq_num("diff iter stays exhausted",
+    z + rat_buffer_diff_x(&diff), 0 - 1);
+  dhoro bodlano diff_alias: BufferDiff =
+    rat_buffer_parthokko(&prev, &next);
+  z = রাট_বাফার_পার্থক্য_পরবর্তী(&bodlano diff_alias);
+  t = t + 1; p = p + eq_num("diff iter alias",
+    z + rat_buffer_parthokko_x(&diff_alias), 2);
+  // ---- buffer clone preserves diff options ----
+  dhoro bodlano origin: Rect = rat_rect_new(2, 3, 4, 2);
+  dhoro bodlano src: Buffer = rat_buffer_new(&origin);
+  z = src.set_string(2, 3, "ab", &plain);
+  z = src.cell_set_diff_option(2, 3, RAT_CELL_DIFF_SKIP, 0);
+  z = src.cell_set_diff_option(3, 3,
+    RAT_CELL_DIFF_FORCED_WIDTH, 3);
+  z = src.cell_set_skip(4, 3, 1);
+  dhoro bodlano cloned: Buffer = rat_buffer_clone(&src);
+  t = t + 1; p = p + eq_num("clone area origin",
+    cloned.area().x() * 10 + cloned.area().y(), 23);
+  t = t + 1; p = p + eq_num("clone diff skip kind",
+    cloned.cell_diff_option_kind(2, 3), RAT_CELL_DIFF_SKIP);
+  t = t + 1; p = p + eq_num("clone diff forced kind",
+    cloned.cell_diff_option_kind(3, 3),
+    RAT_CELL_DIFF_FORCED_WIDTH);
+  t = t + 1; p = p + eq_num("clone diff forced width",
+    cloned.cell_diff_option_width(3, 3), 3);
+  t = t + 1; p = p + eq_num("clone skip flag",
+    cloned.cell_skip(4, 3), 1);
+  z = cloned.set_string(2, 3, "z", &plain);
+  dhoro bodlano src_cell: Cell = src.cell_at(2, 3);
+  z = nijlekha_khali(out);
+  ok = src_cell.symbol(out);
+  t = t + 1; p = p + sym_case("clone no alias", ok, out, "a");
+  dhoro bodlano cloned_alias: Buffer = rat_buffer_onulipi(&src);
+  t = t + 1; p = p + eq_num("clone alias kind",
+    cloned_alias.cell_diff_option_kind(2, 3),
+    RAT_CELL_DIFF_SKIP);
+  // ---- ansi diff honours diff options ----
+  dhoro bodlano aprev: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano acur: Buffer = rat_buffer_empty(4, 1);
+  z = acur.set_string(0, 0, "abcd", &plain);
+  z = acur.cell_set_diff_option(1, 0, RAT_CELL_DIFF_SKIP, 0);
+  z = nijlekha_khali(out);
+  z = rat_ansi_diff(&aprev, &acur, out);
+  t = t + 1; p = p + eq_num("ansi diff skip cell", z, 3);
+  dhoro bodlano bcur: Buffer = rat_buffer_empty(4, 1);
+  z = bcur.cell_set_diff_option(2, 0,
+    RAT_CELL_DIFF_ALWAYS_UPDATE, 0);
+  z = nijlekha_khali(out);
+  z = rat_ansi_diff(&aprev, &bcur, out);
+  t = t + 1; p = p + eq_num("ansi diff always update", z, 1);
+  dhoro bodlano ccur: Buffer = rat_buffer_empty(4, 1);
+  z = ccur.set_string(0, 0, "abcd", &plain);
+  z = ccur.cell_set_diff_option(0, 0,
+    RAT_CELL_DIFF_FORCED_WIDTH, 3);
+  z = nijlekha_khali(out);
+  z = rat_ansi_diff(&aprev, &ccur, out);
+  t = t + 1; p = p + eq_num("ansi diff forced width", z, 2);
+  dhoro bodlano dcur: Buffer = rat_buffer_empty(4, 1);
+  z = dcur.set_string(0, 0, "abcd", &plain);
+  z = dcur.cell_set_skip(0, 0, 1);
+  z = nijlekha_khali(out);
+  z = rat_ansi_diff(&aprev, &dcur, out);
+  t = t + 1; p = p + eq_num("ansi diff skip flag", z, 3);
+  // ---- Paragraph Text style ----
+  dhoro bodlano ptext: Text = rat_text_from("hi");
+  dhoro bodlano red_fg: Style = rat_style_red(&base);
+  z = rat_text_set_style(&bodlano ptext, &red_fg);
+  dhoro bodlano para: Paragraph = rat_paragraph_from_text(&ptext);
+  dhoro bodlano pbuf: Buffer = rat_buffer_empty(6, 2);
+  dhoro bodlano parea: Rect = rat_rect_new(0, 0, 6, 2);
+  z = para.render(&bodlano pbuf, &parea);
+  dhoro bodlano hcell: Cell = pbuf.cell_at(0, 0);
+  t = t + 1; p = p + eq_num("paragraph text style fg",
+    hcell.fg(), RAT_COLOR_RED);
+  dhoro bodlano ecell: Cell = pbuf.cell_at(4, 0);
+  t = t + 1; p = p + eq_num("paragraph empty no text fg",
+    bul_num(ecell.fg() == RAT_COLOR_RED), 0);
   ferot p * 1000 + t;
 }

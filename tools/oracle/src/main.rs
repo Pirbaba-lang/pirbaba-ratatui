@@ -1856,6 +1856,8 @@ fn main() {
     scene_macro_vertical_layout();
     scene_macro_horizontal_layout();
     scene_macro_constraints_mixed();
+    scene_symbols_sets();
+    scene_symbols_merge();
     bytes_plain();
     bytes_fg();
     bytes_mods();
@@ -3438,4 +3440,57 @@ fn layout_matrix() {
             }
         }
     }
+}
+
+// Step 16 symbols scenes.
+fn scene_symbols_sets() {
+    let mut buf = Buffer::empty(Rect::new(0, 0, 16, 4));
+    for x in 0..16u16 {
+        let glyph = symbols::braille::BRAILLE[usize::from(x) * 17].to_string();
+        buf.set_string(x, 0, glyph, Style::default());
+    }
+    for x in 0..16u16 {
+        let glyph = symbols::pixel::QUADRANTS[usize::from(x)].to_string();
+        buf.set_string(x, 1, glyph, Style::default());
+    }
+    for x in 0..8u16 {
+        let glyph = symbols::pixel::SEXTANTS[usize::from(x) * 9].to_string();
+        buf.set_string(x, 2, glyph, Style::default());
+    }
+    for x in 0..8u16 {
+        let glyph = symbols::pixel::OCTANTS[usize::from(x) * 36].to_string();
+        buf.set_string(8 + x, 2, glyph, Style::default());
+    }
+    buf.set_string(0, 3, symbols::half_block::UPPER.to_string(), Style::default());
+    buf.set_string(1, 3, symbols::half_block::LOWER.to_string(), Style::default());
+    buf.set_string(2, 3, symbols::half_block::FULL.to_string(), Style::default());
+    print_scene("symbols-sets", &buf);
+}
+
+fn scene_symbols_merge() {
+    use symbols::merge::MergeStrategy::{Exact, Fuzzy, Replace};
+    let mut buf = Buffer::empty(Rect::new(0, 0, 12, 3));
+    let rows: [[&str; 4]; 3] = [
+        [
+            Exact.merge("│", "─"),
+            Exact.merge("│", "━"),
+            Exact.merge("┘", "╔"),
+            Exact.merge("┌", "┘"),
+        ],
+        [
+            Fuzzy.merge("┘", "╔"),
+            Fuzzy.merge("╎", "╍"),
+            Fuzzy.merge("┃", "═"),
+            Fuzzy.merge("═", "┃"),
+        ],
+        [Replace.merge("│", "━"), Exact.merge("a", "╭"), Exact.merge("┌", "a"), " "],
+    ];
+    for (y, row) in rows.iter().enumerate() {
+        for (x, glyph) in row.iter().enumerate() {
+            if *glyph != " " {
+                buf.set_string(x as u16, y as u16, *glyph, Style::default());
+            }
+        }
+    }
+    print_scene("symbols-merge", &buf);
 }

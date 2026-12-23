@@ -1,5 +1,39 @@
 # Changelog
 
+## 0.16.0
+
+Step 16: remaining-partials hardening, on released
+Pirbaba 0.13.1.
+
+- Symbols sets: rat_symbol_braille (256 patterns),
+  rat_symbol_half_block (RAT_SYM_HALF_UPPER/LOWER/
+  FULL), rat_symbol_quadrant/sextant/octant pixel
+  sets, rat_symbol_merge (MergeStrategy Replace/
+  Exact/Fuzzy, RAT_MERGE_*) and
+  rat_cell_merge_symbol, exact vs ratatui-core
+  0.1.2 symbols.
+- Stylize: not_* forms for Style/Span/Line/Text
+  (36) and named-color fg/bg shorthands for
+  Style/Line/Text (96), mirroring the Span set.
+- BufferDiff iterator type (rat_buffer_diff/next/x/
+  y/cell/remaining), rat_buffer_clone copying full
+  cell records incl. diff_option/skip, and
+  rat_ansi_diff honouring CellDiffOption/skip.
+- Paragraph grapheme style now patches Text.style
+  under line/span styles, as upstream.
+- 146 new English free fns, each with Banglish +
+  Bangla aliases (730 total per language).
+- Differential: 2 new buffer scenes (symbols-sets,
+  symbols-merge), buffer scenes 89 -> 91. Cases
+  +92 partials section (3756 + 92 = 3848 by
+  construction); consumer line gains partials=7.
+- Parity: no row flips (22 have / 25 partial /
+  0 missing, 47 rows); Style extras, Symbols sets,
+  Buffer extras and Paragraph extras reasons
+  narrowed in docs/PARITY.md.
+- Not 1.0, no API freeze, no registry publish
+  (RT7 blocks prebuilt).
+
 ## 0.15.0
 
 Step 15: termwiz backend — ratatui-termwiz 0.1.2 /

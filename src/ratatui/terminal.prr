@@ -120,4 +120,12 @@ kaj rat_ansi_parthokko(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> s
 কাজ রাট_আনসি_পার্থক্য(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
   ferot rat_ansi_diff(prev, cur, out);
 }
+kaj rat_buffer_onulipi(src: &Buffer) -> Buffer {
+  dhoro clone: Buffer = rat_buffer_clone(src);
+  ferot clone;
+}
+কাজ রাট_বাফার_অনুলিপি(src: &Buffer) -> Buffer {
+  dhoro clone: Buffer = rat_buffer_clone(src);
+  ferot clone;
+}
 

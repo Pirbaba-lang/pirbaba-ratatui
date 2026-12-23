@@ -202,6 +202,36 @@ sthir RAT_SYM_SHADE_LIGHT: songkhya = 1;
 sthir RAT_SYM_SHADE_MEDIUM: songkhya = 2;
 sthir RAT_SYM_SHADE_DARK: songkhya = 3;
 sthir RAT_SYM_SHADE_FULL: songkhya = 4;
+// ---- half-block symbol kinds (symbols::half_block) ----
+// rat_symbol_half_block(kind, out): 0 = upper half,
+// 1 = lower half, 2 = full block. The braille and
+// pixel sets (symbols::braille / symbols::pixel) take a
+// row-major bit pattern instead of a kind, so they need
+// no constants: rat_symbol_braille (0..255),
+// rat_symbol_quadrant (0..15), rat_symbol_sextant
+// (0..63) and rat_symbol_octant (0..255).
+sthir RAT_SYM_HALF_UPPER: songkhya = 0;
+sthir RAT_SYM_HALF_LOWER: songkhya = 1;
+sthir RAT_SYM_HALF_FULL: songkhya = 2;
+sthir rat_chinho_ordhek_upor: songkhya = 0;
+sthir rat_chinho_ordhek_nich: songkhya = 1;
+sthir rat_chinho_ordhek_puro: songkhya = 2;
+স্থির রাট_চিহ্ন_অর্ধ_উপর: সংখ্যা = ০;
+স্থির রাট_চিহ্ন_অর্ধ_নিচ: সংখ্যা = ১;
+স্থির রাট_চিহ্ন_অর্ধ_পুরো: সংখ্যা = ২;
+// ---- symbol merge strategies (symbols::merge) ----
+// Kinds for rat_symbol_merge and rat_cell_merge_symbol,
+// in upstream MergeStrategy declaration order; Replace
+// is the upstream default.
+sthir RAT_MERGE_REPLACE: songkhya = 0;
+sthir RAT_MERGE_EXACT: songkhya = 1;
+sthir RAT_MERGE_FUZZY: songkhya = 2;
+sthir rat_mishao_bodli: songkhya = 0;
+sthir rat_mishao_hubohu: songkhya = 1;
+sthir rat_mishao_kachakachi: songkhya = 2;
+স্থির রাট_মেশাও_বদলি: সংখ্যা = ০;
+স্থির রাট_মেশাও_হুবহু: সংখ্যা = ১;
+স্থির রাট_মেশাও_কাছাকাছি: সংখ্যা = ২;
 
 // ---- Step 2 widget constants ----
 
@@ -491,6 +521,7 @@ kathamo Line { st: songkhya }
 kathamo Text { st: songkhya }
 kathamo Buffer { st: songkhya }
 kathamo Cell { st: songkhya }
+kathamo BufferDiff { st: songkhya }
 
 // Buffer layouts (words):
 // Rect: 0 x 1 y 2 width 3 height

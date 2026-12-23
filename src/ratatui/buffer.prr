@@ -821,6 +821,77 @@ kaj rat_buffer_diff_nth_cell(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell 
   ferot Cell { st: buf };
 }
 
+// ---- BufferDiff iterator (upstream buffer::BufferDiff) ----
+// Words: 0 prev st, 1 next st, 2 next update index,
+// 3 current flat cell index (-1 before first / after
+// exhaustion), 4 total updates. The iterator borrows
+// both buffers by handle: mutating either buffer while
+// iterating is the caller's responsibility, as upstream
+// borrows prev/next. Yields the same updates, in the
+// same order, as rat_buffer_diff_len / _nth_*.
+kaj rat_buffer_diff(prev: &Buffer, next: &Buffer) -> BufferDiff {
+  dhoro buf: songkhya = rt_buf(5);
+  dhoro z0: songkhya = rt_wset(buf, 0, prev.st);
+  dhoro z1: songkhya = rt_wset(buf, 1, next.st);
+  dhoro z2: songkhya = rt_wset(buf, 2, 0);
+  dhoro z3: songkhya = rt_wset(buf, 3, 0 - 1);
+  dhoro total: songkhya = rat_buffer_diff_len(prev, next);
+  dhoro z4: songkhya = rt_wset(buf, 4, total);
+  ferot BufferDiff { st: buf };
+}
+// Advance to the next update; 1 when one is current
+// (read it with rat_buffer_diff_x / _y / _cell), 0 at
+// exhaustion (stays exhausted on further calls).
+kaj rat_buffer_diff_next(diff: &bodlano BufferDiff) -> songkhya {
+  jodi diff.st == 0 { ferot 0; }
+  dhoro prev: Buffer = Buffer { st: rt_w(diff.st, 0) };
+  dhoro next: Buffer = Buffer { st: rt_w(diff.st, 1) };
+  dhoro n: songkhya = rt_w(diff.st, 2);
+  dhoro i: songkhya = rt_diff_scan(&prev, &next, n);
+  jodi i < 0 {
+    dhoro z: songkhya = rt_wset(diff.st, 3, 0 - 1);
+    ferot 0;
+  }
+  dhoro z1: songkhya = rt_wset(diff.st, 2, n + 1);
+  dhoro z2: songkhya = rt_wset(diff.st, 3, i);
+  ferot 1;
+}
+kaj rat_buffer_diff_x(diff: &BufferDiff) -> songkhya {
+  jodi diff.st == 0 { ferot 0 - 1; }
+  dhoro i: songkhya = rt_w(diff.st, 3);
+  jodi i < 0 { ferot 0 - 1; }
+  dhoro prev_st: songkhya = rt_w(diff.st, 0);
+  ferot rt_w(prev_st, 0) + i % rt_w(prev_st, 2);
+}
+kaj rat_buffer_diff_y(diff: &BufferDiff) -> songkhya {
+  jodi diff.st == 0 { ferot 0 - 1; }
+  dhoro i: songkhya = rt_w(diff.st, 3);
+  jodi i < 0 { ferot 0 - 1; }
+  dhoro prev_st: songkhya = rt_w(diff.st, 0);
+  ferot rt_w(prev_st, 1) + i / rt_w(prev_st, 2);
+}
+// Snapshot copy of the current update cell (reset cell
+// when none is current).
+kaj rat_buffer_diff_cell(diff: &BufferDiff) -> Cell {
+  dhoro buf: songkhya = rt_buf(8);
+  dhoro z0: songkhya = rt_cell_reset(buf);
+  jodi diff.st == 0 { ferot Cell { st: buf }; }
+  dhoro i: songkhya = rt_w(diff.st, 3);
+  jodi i >= 0 {
+    dhoro next_st: songkhya = rt_w(diff.st, 1);
+    dhoro z1: songkhya = rt_cell_copy_rec(buf,
+      rt_w(next_st, 4) + i * 8 * 8);
+  }
+  ferot Cell { st: buf };
+}
+// Updates not yet yielded (upstream size_hint exact).
+kaj rat_buffer_diff_remaining(diff: &BufferDiff) -> songkhya {
+  jodi diff.st == 0 { ferot 0; }
+  dhoro left: songkhya = rt_w(diff.st, 4) - rt_w(diff.st, 2);
+  jodi left < 0 { ferot 0; }
+  ferot left;
+}
+
 // ================= symbols =================
 // Border glyph for (border_type, position), appended to
 // out. Unknown type/position appends nothing, mittha.
@@ -908,6 +979,483 @@ kaj rat_symbol_shade(level: songkhya, out: &bodlano nijlekha) -> bul {
   ferot mittha;
 }
 
+
+// ---- symbol sets (symbols::braille / half_block /
+// pixel / merge) ----
+// The braille and pixel glyphs are indexed by their
+// row-major bit pattern, exactly as upstream
+// ratatui-core 0.1.2 orders BRAILLE / QUADRANTS /
+// SEXTANTS / OCTANTS (pattern is the table index, not
+// the codepoint). Tables are glyph strings in pattern
+// order; the 256-glyph sets are four 64-glyph chunks
+// selected by pattern / 64, the Sparkline slice
+// pattern. Every accessor appends one glyph to out and
+// returns sotto, or appends nothing and returns mittha
+// on an out-of-range pattern/kind, the rat_symbol_block
+// contract.
+// Append the pattern-th codepoint of a glyph table.
+kaj rt_sym_table_jog(out: &bodlano nijlekha,
+    table: &lekha, pattern: songkhya) -> bul {
+  dhoro p: songkhya = rt_lekha_ptr(table);
+  dhoro len: songkhya = table.doirgho();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon i < len {
+    dhoro dec: songkhya = rt_utf8_decode(p, len, i);
+    jodi dec < 0 { ferot mittha; }
+    dhoro blen: songkhya = (dec % 4) + 1;
+    jodi k == pattern {
+      dhoro z: songkhya = rt_jog_ptr(out, p + i, blen);
+      ferot sotto;
+    }
+    i = i + blen;
+    k = k + 1;
+  }
+  ferot mittha;
+}
+// Braille glyph by dot pattern 0..255
+// (symbols::braille BRAILLE), appended to out.
+kaj rat_symbol_braille(pattern: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi pattern < 0 { ferot mittha; }
+  jodi pattern > 255 { ferot mittha; }
+  dhoro chunk: songkhya = pattern / 64;
+  dhoro within: songkhya = pattern % 64;
+  jodi chunk == 0 {
+    dhoro ok0: bul = rt_sym_table_jog(out,
+      "⠀⠁⠈⠉⠂⠃⠊⠋⠐⠑⠘⠙⠒⠓⠚⠛⠄⠅⠌⠍⠆⠇⠎⠏⠔⠕⠜⠝⠖⠗⠞⠟⠠⠡⠨⠩⠢⠣⠪⠫⠰⠱⠸⠹⠲⠳⠺⠻⠤⠥⠬⠭⠦⠧⠮⠯⠴⠵⠼⠽⠶⠷⠾⠿", within);
+    ferot ok0;
+  }
+  jodi chunk == 1 {
+    dhoro ok1: bul = rt_sym_table_jog(out,
+      "⡀⡁⡈⡉⡂⡃⡊⡋⡐⡑⡘⡙⡒⡓⡚⡛⡄⡅⡌⡍⡆⡇⡎⡏⡔⡕⡜⡝⡖⡗⡞⡟⡠⡡⡨⡩⡢⡣⡪⡫⡰⡱⡸⡹⡲⡳⡺⡻⡤⡥⡬⡭⡦⡧⡮⡯⡴⡵⡼⡽⡶⡷⡾⡿", within);
+    ferot ok1;
+  }
+  jodi chunk == 2 {
+    dhoro ok2: bul = rt_sym_table_jog(out,
+      "⢀⢁⢈⢉⢂⢃⢊⢋⢐⢑⢘⢙⢒⢓⢚⢛⢄⢅⢌⢍⢆⢇⢎⢏⢔⢕⢜⢝⢖⢗⢞⢟⢠⢡⢨⢩⢢⢣⢪⢫⢰⢱⢸⢹⢲⢳⢺⢻⢤⢥⢬⢭⢦⢧⢮⢯⢴⢵⢼⢽⢶⢷⢾⢿", within);
+    ferot ok2;
+  }
+  dhoro ok3: bul = rt_sym_table_jog(out,
+    "⣀⣁⣈⣉⣂⣃⣊⣋⣐⣑⣘⣙⣒⣓⣚⣛⣄⣅⣌⣍⣆⣇⣎⣏⣔⣕⣜⣝⣖⣗⣞⣟⣠⣡⣨⣩⣢⣣⣪⣫⣰⣱⣸⣹⣲⣳⣺⣻⣤⣥⣬⣭⣦⣧⣮⣯⣴⣵⣼⣽⣶⣷⣾⣿", within);
+  ferot ok3;
+}
+// Half-block glyph by kind (RAT_SYM_HALF_*), appended
+// to out; glyphs match upstream symbols::half_block
+// UPPER / LOWER / FULL.
+kaj rat_symbol_half_block(kind: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi kind == RAT_SYM_HALF_UPPER {
+    dhoro a0: songkhya = rt_jog(out, "▀");
+    ferot sotto;
+  }
+  jodi kind == RAT_SYM_HALF_LOWER {
+    dhoro a1: songkhya = rt_jog(out, "▄");
+    ferot sotto;
+  }
+  jodi kind == RAT_SYM_HALF_FULL {
+    dhoro a2: songkhya = rt_jog(out, "█");
+    ferot sotto;
+  }
+  ferot mittha;
+}
+// Quadrant glyph by pattern 0..15
+// (symbols::pixel QUADRANTS), appended to out.
+kaj rat_symbol_quadrant(pattern: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi pattern < 0 { ferot mittha; }
+  jodi pattern > 15 { ferot mittha; }
+  dhoro ok: bul = rt_sym_table_jog(out,
+    " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█", pattern);
+  ferot ok;
+}
+// Sextant glyph by pattern 0..63
+// (symbols::pixel SEXTANTS), appended to out.
+kaj rat_symbol_sextant(pattern: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi pattern < 0 { ferot mittha; }
+  jodi pattern > 63 { ferot mittha; }
+  dhoro ok: bul = rt_sym_table_jog(out,
+    " 🬀🬁🬂🬃🬄🬅🬆🬇🬈🬉🬊🬋🬌🬍🬎🬏🬐🬑🬒🬓▌🬔🬕🬖🬗🬘🬙🬚🬛🬜🬝🬞🬟🬠🬡🬢🬣🬤🬥🬦🬧▐🬨🬩🬪🬫🬬🬭🬮🬯🬰🬱🬲🬳🬴🬵🬶🬷🬸🬹🬺🬻█", pattern);
+  ferot ok;
+}
+// Octant glyph by pattern 0..255
+// (symbols::pixel OCTANTS), appended to out.
+kaj rat_symbol_octant(pattern: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi pattern < 0 { ferot mittha; }
+  jodi pattern > 255 { ferot mittha; }
+  dhoro chunk: songkhya = pattern / 64;
+  dhoro within: songkhya = pattern % 64;
+  jodi chunk == 0 {
+    dhoro ok0: bul = rt_sym_table_jog(out,
+      " 𜺨𜺫🮂𜴀▘𜴁𜴂𜴃𜴄▝𜴅𜴆𜴇𜴈▀𜴉𜴊𜴋𜴌🯦𜴍𜴎𜴏𜴐𜴑𜴒𜴓𜴔𜴕𜴖𜴗𜴘𜴙𜴚𜴛𜴜𜴝𜴞𜴟🯧𜴠𜴡𜴢𜴣𜴤𜴥𜴦𜴧𜴨𜴩𜴪𜴫𜴬𜴭𜴮𜴯𜴰𜴱𜴲𜴳𜴴𜴵🮅", within);
+    ferot ok0;
+  }
+  jodi chunk == 1 {
+    dhoro ok1: bul = rt_sym_table_jog(out,
+      "𜺣𜴶𜴷𜴸𜴹𜴺𜴻𜴼𜴽𜴾𜴿𜵀𜵁𜵂𜵃𜵄▖𜵅𜵆𜵇𜵈▌𜵉𜵊𜵋𜵌▞𜵍𜵎𜵏𜵐▛𜵑𜵒𜵓𜵔𜵕𜵖𜵗𜵘𜵙𜵚𜵛𜵜𜵝𜵞𜵟𜵠𜵡𜵢𜵣𜵤𜵥𜵦𜵧𜵨𜵩𜵪𜵫𜵬𜵭𜵮𜵯𜵰", within);
+    ferot ok1;
+  }
+  jodi chunk == 2 {
+    dhoro ok2: bul = rt_sym_table_jog(out,
+      "𜺠𜵱𜵲𜵳𜵴𜵵𜵶𜵷𜵸𜵹𜵺𜵻𜵼𜵽𜵾𜵿𜶀𜶁𜶂𜶃𜶄𜶅𜶆𜶇𜶈𜶉𜶊𜶋𜶌𜶍𜶎𜶏▗𜶐𜶑𜶒𜶓▚𜶔𜶕𜶖𜶗▐𜶘𜶙𜶚𜶛▜𜶜𜶝𜶞𜶟𜶠𜶡𜶢𜶣𜶤𜶥𜶦𜶧𜶨𜶩𜶪𜶫", within);
+    ferot ok2;
+  }
+  dhoro ok3: bul = rt_sym_table_jog(out,
+    "▂𜶬𜶭𜶮𜶯𜶰𜶱𜶲𜶳𜶴𜶵𜶶𜶷𜶸𜶹𜶺𜶻𜶼𜶽𜶾𜶿𜷀𜷁𜷂𜷃𜷄𜷅𜷆𜷇𜷈𜷉𜷊𜷋𜷌𜷍𜷎𜷏𜷐𜷑𜷒𜷓𜷔𜷕𜷖𜷗𜷘𜷙𜷚▄𜷛𜷜𜷝𜷞▙𜷟𜷠𜷡𜷢▟𜷣▆𜷤𜷥█", within);
+  ferot ok3;
+}
+// ---- symbol merging (symbols::merge) ----
+// Upstream MergeStrategy::merge over the 125 box
+// drawing symbols of its define_symbols table. A
+// BorderSymbol is packed into one songkhya: four
+// LineStyle codes in base 16, right + up * 16 +
+// left * 256 + down * 4096. Style codes follow the
+// upstream LineStyle declaration order: 0 Nothing,
+// 1 Plain, 2 Rounded, 3 Double, 4 Thick, 5 DoubleDash,
+// 6 DoubleDashThick, 7 TripleDash, 8 TripleDashThick,
+// 9 QuadrupleDash, 10 QuadrupleDashThick. The table
+// below holds one 4-character row per symbol in
+// upstream table order (right, up, left, down; 'a' is
+// style 10), split after symbol 63 like the glyph
+// tables. Upstream table order is codepoint order
+// U+2500..U+257F with only the three diagonals
+// U+2571..U+2573 absent, so a symbol's row index is
+// its codepoint minus U+2500 (minus 3 more past the
+// diagonals) and the glyph for a row is that
+// codepoint back again; no glyph table is needed.
+kaj rt_sym_merge_digit(b: songkhya) -> songkhya {
+  jodi b == 97 { ferot 10; }
+  ferot b - 48;
+}
+// packed quad of the table row at byte offset off
+kaj rt_sym_merge_quad_chunk(table: &lekha,
+    off: songkhya) -> songkhya {
+  dhoro p: songkhya = rt_lekha_ptr(table);
+  dhoro br: songkhya = rt_b(p, off);
+  dhoro r: songkhya = rt_sym_merge_digit(br);
+  dhoro bu: songkhya = rt_b(p, off + 1);
+  dhoro u: songkhya = rt_sym_merge_digit(bu);
+  dhoro bl: songkhya = rt_b(p, off + 2);
+  dhoro l: songkhya = rt_sym_merge_digit(bl);
+  dhoro bd: songkhya = rt_b(p, off + 3);
+  dhoro d: songkhya = rt_sym_merge_digit(bd);
+  ferot r + u * 16 + l * 256 + d * 4096;
+}
+// packed quad of table row idx 0..124, -1 out of range
+kaj rt_sym_merge_quad_at(idx: songkhya) -> songkhya {
+  jodi idx < 0 { ferot 0 - 1; }
+  jodi idx > 124 { ferot 0 - 1; }
+  dhoro off: songkhya = (idx % 64) * 4;
+  jodi idx < 64 {
+    dhoro q0: songkhya = rt_sym_merge_quad_chunk(
+      "101040400101040470708080070708089090a0a009090a0a1001400110044004001100410014004411004100140044000110014004100440110141011401110414044401410444040111014104110114041404410144044410111041401140411014104440144044111011404110414014101440441044401111114141114141", off);
+    ferot q0;
+  }
+  dhoro q1: songkhya = rt_sym_merge_quad_chunk(
+    "1411111414141441441111444114444141441444441444445050606005050606303003033001100330030031001300333100130033000130031003303101130333030131031303333031101330333130131033303131131333332002002202202200001001001000000100400400400000044010010410400401", off);
+  ferot q1;
+}
+// table row of ptr/len text, -1 when it is not exactly
+// one of the 125 merge symbols (empty, multi-character
+// and non-box-drawing text all miss, as upstream
+// BorderSymbol::from_str)
+kaj rt_sym_merge_index(p: songkhya,
+    len: songkhya) -> songkhya {
+  jodi len != 3 { ferot 0 - 1; }
+  dhoro dec: songkhya = rt_utf8_decode(p, len, 0);
+  jodi dec < 0 { ferot 0 - 1; }
+  dhoro cp: songkhya = dec / 4;
+  jodi cp < 9472 { ferot 0 - 1; }
+  jodi cp > 9599 { ferot 0 - 1; }
+  jodi cp >= 9585 {
+    jodi cp <= 9587 { ferot 0 - 1; }
+  }
+  dhoro bodlano idx: songkhya = cp - 9472;
+  jodi cp >= 9588 { idx = idx - 3; }
+  ferot idx;
+}
+// packed quad of ptr/len text, -1 when not a merge
+// symbol
+kaj rt_sym_merge_quad_of(p: songkhya,
+    len: songkhya) -> songkhya {
+  dhoro idx: songkhya = rt_sym_merge_index(p, len);
+  jodi idx < 0 { ferot 0 - 1; }
+  dhoro q: songkhya = rt_sym_merge_quad_at(idx);
+  ferot q;
+}
+// one direction of a packed quad: 0 right, 1 up,
+// 2 left, 3 down
+kaj rt_sym_merge_dir(packed: songkhya,
+    dir: songkhya) -> songkhya {
+  dhoro bodlano mult: songkhya = 1;
+  jodi dir == 1 { mult = 16; }
+  jodi dir == 2 { mult = 256; }
+  jodi dir == 3 { mult = 4096; }
+  ferot (packed / mult) % 16;
+}
+kaj rt_sym_merge_pack(r: songkhya, u: songkhya,
+    l: songkhya, d: songkhya) -> songkhya {
+  ferot r + u * 16 + l * 256 + d * 4096;
+}
+// upstream BorderSymbol::contains
+kaj rt_sym_merge_contains(packed: songkhya,
+    style: songkhya) -> bul {
+  dhoro bodlano dir: songkhya = 0;
+  jotokkhon dir < 4 {
+    dhoro s: songkhya = rt_sym_merge_dir(packed, dir);
+    jodi s == style { ferot sotto; }
+    dir = dir + 1;
+  }
+  ferot mittha;
+}
+// upstream BorderSymbol::replace
+kaj rt_sym_merge_replace(packed: songkhya,
+    from: songkhya, to: songkhya) -> songkhya {
+  dhoro bodlano r: songkhya = rt_sym_merge_dir(packed, 0);
+  dhoro bodlano u: songkhya = rt_sym_merge_dir(packed, 1);
+  dhoro bodlano l: songkhya = rt_sym_merge_dir(packed, 2);
+  dhoro bodlano d: songkhya = rt_sym_merge_dir(packed, 3);
+  jodi r == from { r = to; }
+  jodi u == from { u = to; }
+  jodi l == from { l = to; }
+  jodi d == from { d = to; }
+  dhoro out_packed: songkhya = rt_sym_merge_pack(r, u, l, d);
+  ferot out_packed;
+}
+// upstream BorderSymbol::is_straight
+kaj rt_sym_merge_is_straight(packed: songkhya) -> bul {
+  dhoro r: songkhya = rt_sym_merge_dir(packed, 0);
+  dhoro u: songkhya = rt_sym_merge_dir(packed, 1);
+  dhoro l: songkhya = rt_sym_merge_dir(packed, 2);
+  dhoro d: songkhya = rt_sym_merge_dir(packed, 3);
+  jodi u != d { ferot mittha; }
+  jodi l != r { ferot mittha; }
+  jodi u == 0 { ferot sotto; }
+  jodi l == 0 { ferot sotto; }
+  ferot mittha;
+}
+// upstream BorderSymbol::is_corner
+kaj rt_sym_merge_is_corner(packed: songkhya) -> bul {
+  dhoro r: songkhya = rt_sym_merge_dir(packed, 0);
+  dhoro u: songkhya = rt_sym_merge_dir(packed, 1);
+  dhoro l: songkhya = rt_sym_merge_dir(packed, 2);
+  dhoro d: songkhya = rt_sym_merge_dir(packed, 3);
+  jodi d == 0 {
+    jodi l == 0 {
+      jodi u == r { ferot sotto; }
+    }
+  }
+  jodi u == 0 {
+    jodi l == 0 {
+      jodi r == d { ferot sotto; }
+    }
+  }
+  jodi u == 0 {
+    jodi r == 0 {
+      jodi d == l { ferot sotto; }
+    }
+  }
+  jodi r == 0 {
+    jodi d == 0 {
+      jodi u == l { ferot sotto; }
+    }
+  }
+  ferot mittha;
+}
+// table row of a packed quad, -1 when no such symbol
+// exists (upstream TryFrom<BorderSymbol> for &str)
+kaj rt_sym_merge_find(packed: songkhya) -> songkhya {
+  dhoro bodlano idx: songkhya = 0;
+  jotokkhon idx < 125 {
+    dhoro q: songkhya = rt_sym_merge_quad_at(idx);
+    jodi q == packed { ferot idx; }
+    idx = idx + 1;
+  }
+  ferot 0 - 1;
+}
+// upstream BorderSymbol::fuzzy: other is the symbol
+// merged in last and decides Double-vs-Thick and
+// Double-vs-Plain when the exact quad has no glyph
+kaj rt_sym_merge_fuzzy(packed: songkhya,
+    other: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = packed;
+  dhoro straight: bul = rt_sym_merge_is_straight(p);
+  jodi straight == mittha {
+    p = rt_sym_merge_replace(p, 5, 1);
+    p = rt_sym_merge_replace(p, 7, 1);
+    p = rt_sym_merge_replace(p, 9, 1);
+    p = rt_sym_merge_replace(p, 6, 4);
+    p = rt_sym_merge_replace(p, 8, 4);
+    p = rt_sym_merge_replace(p, 10, 4);
+  }
+  dhoro corner: bul = rt_sym_merge_is_corner(p);
+  jodi corner == mittha {
+    p = rt_sym_merge_replace(p, 2, 1);
+  }
+  dhoro has_double: bul = rt_sym_merge_contains(p, 3);
+  dhoro has_thick: bul = rt_sym_merge_contains(p, 4);
+  jodi has_double {
+    jodi has_thick {
+      dhoro other_double: bul =
+        rt_sym_merge_contains(other, 3);
+      jodi other_double {
+        p = rt_sym_merge_replace(p, 4, 3);
+      } nahole {
+        p = rt_sym_merge_replace(p, 3, 4);
+      }
+    }
+  }
+  dhoro idx: songkhya = rt_sym_merge_find(p);
+  jodi idx < 0 {
+    dhoro other_double2: bul =
+      rt_sym_merge_contains(other, 3);
+    jodi other_double2 {
+      p = rt_sym_merge_replace(p, 1, 3);
+    } nahole {
+      p = rt_sym_merge_replace(p, 3, 1);
+    }
+  }
+  ferot p;
+}
+// upstream BorderSymbol::merge without the strategy
+// dispatch: per direction the next style wins unless
+// it is Nothing (LineStyle::merge)
+kaj rt_sym_merge_exact(prev_packed: songkhya,
+    next_packed: songkhya) -> songkhya {
+  dhoro bodlano r: songkhya =
+    rt_sym_merge_dir(prev_packed, 0);
+  dhoro bodlano u: songkhya =
+    rt_sym_merge_dir(prev_packed, 1);
+  dhoro bodlano l: songkhya =
+    rt_sym_merge_dir(prev_packed, 2);
+  dhoro bodlano d: songkhya =
+    rt_sym_merge_dir(prev_packed, 3);
+  dhoro nr: songkhya = rt_sym_merge_dir(next_packed, 0);
+  dhoro nu: songkhya = rt_sym_merge_dir(next_packed, 1);
+  dhoro nl: songkhya = rt_sym_merge_dir(next_packed, 2);
+  dhoro nd: songkhya = rt_sym_merge_dir(next_packed, 3);
+  jodi nr != 0 { r = nr; }
+  jodi nu != 0 { u = nu; }
+  jodi nl != 0 { l = nl; }
+  jodi nd != 0 { d = nd; }
+  dhoro packed: songkhya = rt_sym_merge_pack(r, u, l, d);
+  ferot packed;
+}
+// append one codepoint to out as UTF-8, returns its
+// byte length
+kaj rt_sym_jog_cp(out: &bodlano nijlekha,
+    cp: songkhya) -> songkhya {
+  jodi cp < 128 {
+    dhoro a0: bul = bait_jog(out, cp);
+    ferot 1;
+  }
+  jodi cp < 2048 {
+    dhoro b1: bul = bait_jog(out, 192 + cp / 64);
+    dhoro b2: bul = bait_jog(out, 128 + cp % 64);
+    ferot 2;
+  }
+  jodi cp < 65536 {
+    dhoro c1: bul = bait_jog(out, 224 + cp / 4096);
+    dhoro c2: bul = bait_jog(out, 128 + (cp / 64) % 64);
+    dhoro c3: bul = bait_jog(out, 128 + cp % 64);
+    ferot 3;
+  }
+  dhoro d1: bul = bait_jog(out, 240 + cp / 262144);
+  dhoro d2: bul = bait_jog(out, 128 + (cp / 4096) % 64);
+  dhoro d3: bul = bait_jog(out, 128 + (cp / 64) % 64);
+  dhoro d4: bul = bait_jog(out, 128 + cp % 64);
+  ferot 4;
+}
+// MergeStrategy::merge on ptr/len text, appended to
+// out. Replace appends next verbatim. Under Exact and
+// Fuzzy a next that is not a merge symbol wins
+// verbatim, a prev that is not one wins over a merge
+// symbol next, and an unrepresentable composite falls
+// back to next, all exactly as upstream. An
+// out-of-range strategy appends nothing, mittha.
+kaj rt_sym_merge_ptr(strategy: songkhya,
+    prev_p: songkhya, prev_l: songkhya,
+    next_p: songkhya, next_l: songkhya,
+    out: &bodlano nijlekha) -> bul {
+  jodi strategy < 0 { ferot mittha; }
+  jodi strategy > 2 { ferot mittha; }
+  jodi strategy == RAT_MERGE_REPLACE {
+    dhoro z0: songkhya = rt_jog_ptr(out, next_p, next_l);
+    ferot sotto;
+  }
+  dhoro next_quad: songkhya =
+    rt_sym_merge_quad_of(next_p, next_l);
+  jodi next_quad < 0 {
+    dhoro z1: songkhya = rt_jog_ptr(out, next_p, next_l);
+    ferot sotto;
+  }
+  dhoro prev_quad: songkhya =
+    rt_sym_merge_quad_of(prev_p, prev_l);
+  jodi prev_quad < 0 {
+    dhoro z2: songkhya = rt_jog_ptr(out, prev_p, prev_l);
+    ferot sotto;
+  }
+  dhoro bodlano merged: songkhya =
+    rt_sym_merge_exact(prev_quad, next_quad);
+  jodi strategy == RAT_MERGE_FUZZY {
+    merged = rt_sym_merge_fuzzy(merged, next_quad);
+  }
+  dhoro idx: songkhya = rt_sym_merge_find(merged);
+  jodi idx < 0 {
+    dhoro z3: songkhya = rt_jog_ptr(out, next_p, next_l);
+    ferot sotto;
+  }
+  dhoro bodlano cp: songkhya = 9472 + idx;
+  jodi idx >= 113 { cp = cp + 3; }
+  dhoro z4: songkhya = rt_sym_jog_cp(out, cp);
+  ferot sotto;
+}
+// Merge two symbols under a RAT_MERGE_* strategy
+// (symbols::merge MergeStrategy::merge), appended to
+// out; out-of-range strategy appends nothing.
+kaj rat_symbol_merge(strategy: songkhya, prev: &lekha,
+    next: &lekha, out: &bodlano nijlekha) -> bul {
+  dhoro prev_p: songkhya = rt_lekha_ptr(prev);
+  dhoro prev_l: songkhya = prev.doirgho();
+  dhoro next_p: songkhya = rt_lekha_ptr(next);
+  dhoro next_l: songkhya = next.doirgho();
+  dhoro ok: bul = rt_sym_merge_ptr(strategy,
+    prev_p, prev_l, next_p, next_l, out);
+  ferot ok;
+}
+// Merge symbol into a cell's symbol under a
+// RAT_MERGE_* strategy (upstream Cell::merge_symbol;
+// argument order is cell, strategy, symbol here).
+// Returns 1 on success; 0 (cell unchanged) on a forged
+// handle or an out-of-range strategy. A fresh cell
+// carries " " here, not upstream's absent symbol, so
+// under Exact/Fuzzy it keeps " " against a merge
+// symbol where upstream would take the symbol; set the
+// symbol first, as Cell::new does upstream.
+kaj rat_cell_merge_symbol(cell: &bodlano Cell,
+    strategy: songkhya, symbol: &lekha) -> songkhya {
+  jodi cell.st == 0 { ferot 0; }
+  jodi strategy < 0 { ferot 0; }
+  jodi strategy > 2 { ferot 0; }
+  dhoro prev_p: songkhya = rt_w(cell.st, 0);
+  dhoro prev_l: songkhya = rt_w(cell.st, 1);
+  dhoro next_p: songkhya = rt_lekha_ptr(symbol);
+  dhoro next_l: songkhya = symbol.doirgho();
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro ok: bul = rt_sym_merge_ptr(strategy,
+    prev_p, prev_l, next_p, next_l, &bodlano tmp);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro view_p: songkhya = rt_lekha_ptr(view);
+  dhoro view_l: songkhya = view.doirgho();
+  dhoro z: songkhya =
+    rt_set_text(cell.st, 0, 1, view_p, view_l);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot 1;
+}
+
 // ================= aliases (1:1:1) =================
 // Every public free function above gets one Banglish
 // alias and one Bangla alias, the pirbaba-syn pattern
@@ -955,7 +1503,20 @@ kaj rat_buffer_parthokko_sankhya(prev: &Buffer, next: &Buffer) -> songkhya { fer
 kaj rat_buffer_parthokko_n_tomo_x(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_x(prev, next, n); }
 kaj rat_buffer_parthokko_n_tomo_y(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_y(prev, next, n); }
 kaj rat_buffer_parthokko_n_tomo_sel(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell { ferot rat_buffer_diff_nth_cell(prev, next, n); }
+kaj rat_buffer_parthokko(prev: &Buffer, next: &Buffer) -> BufferDiff { ferot rat_buffer_diff(prev, next); }
+kaj rat_buffer_parthokko_poroborti(diff: &bodlano BufferDiff) -> songkhya { ferot rat_buffer_diff_next(diff); }
+kaj rat_buffer_parthokko_x(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_x(diff); }
+kaj rat_buffer_parthokko_y(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_y(diff); }
+kaj rat_buffer_parthokko_sel(diff: &BufferDiff) -> Cell { ferot rat_buffer_diff_cell(diff); }
+kaj rat_buffer_parthokko_baki(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_remaining(diff); }
 kaj rat_chinho_chhaya(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_shade(level, out); }
+kaj rat_chinho_braille(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_braille(pattern, out); }
+kaj rat_chinho_ordhek_block(kind: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_half_block(kind, out); }
+kaj rat_chinho_choturvag(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_quadrant(pattern, out); }
+kaj rat_chinho_shoshthangsho(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_sextant(pattern, out); }
+kaj rat_chinho_oshtangsho(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_octant(pattern, out); }
+kaj rat_chinho_mishao(strategy: songkhya, prev: &lekha, next: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_symbol_merge(strategy, prev, next, out); }
+kaj rat_sel_chinho_mishao(cell: &bodlano Cell, strategy: songkhya, symbol: &lekha) -> songkhya { ferot rat_cell_merge_symbol(cell, strategy, symbol); }
 kaj rat_rong_parse_koro(s: &lekha) -> songkhya { ferot rat_color_parse(s); }
 kaj rat_rong_parse_thik_ache(s: &lekha) -> bul { ferot rat_color_parse_ok(s); }
 kaj rat_dhaka_man(value: &lekha, mask: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_masked_value(value, mask, out); }
@@ -1052,6 +1613,139 @@ kaj rat_span_halka_sayan(span: &Span) -> Span { ferot rat_span_light_cyan(span);
 kaj rat_span_pichhone_halka_sayan(span: &Span) -> Span { ferot rat_span_on_light_cyan(span); }
 kaj rat_span_shada(span: &Span) -> Span { ferot rat_span_white(span); }
 kaj rat_span_pichhone_shada(span: &Span) -> Span { ferot rat_span_on_white(span); }
+// Step 16 Stylize not_* + Style/Line/Text color aliases.
+kaj rat_style_mota_na(style: &Style) -> Style { ferot rat_style_not_bold(style); }
+kaj rat_style_mridu_na(style: &Style) -> Style { ferot rat_style_not_dim(style); }
+kaj rat_style_banka_na(style: &Style) -> Style { ferot rat_style_not_italic(style); }
+kaj rat_style_niche_dag_na(style: &Style) -> Style { ferot rat_style_not_underlined(style); }
+kaj rat_style_dhire_jholok_na(style: &Style) -> Style { ferot rat_style_not_slow_blink(style); }
+kaj rat_style_druto_jholok_na(style: &Style) -> Style { ferot rat_style_not_rapid_blink(style); }
+kaj rat_style_ulta_na(style: &Style) -> Style { ferot rat_style_not_reversed(style); }
+kaj rat_style_lukano_na(style: &Style) -> Style { ferot rat_style_not_hidden(style); }
+kaj rat_style_kata_dag_na(style: &Style) -> Style { ferot rat_style_not_crossed_out(style); }
+kaj rat_span_mota_na(span: &Span) -> Span { ferot rat_span_not_bold(span); }
+kaj rat_span_mridu_na(span: &Span) -> Span { ferot rat_span_not_dim(span); }
+kaj rat_span_banka_na(span: &Span) -> Span { ferot rat_span_not_italic(span); }
+kaj rat_span_niche_dag_na(span: &Span) -> Span { ferot rat_span_not_underlined(span); }
+kaj rat_span_dhire_jholok_na(span: &Span) -> Span { ferot rat_span_not_slow_blink(span); }
+kaj rat_span_druto_jholok_na(span: &Span) -> Span { ferot rat_span_not_rapid_blink(span); }
+kaj rat_span_ulta_na(span: &Span) -> Span { ferot rat_span_not_reversed(span); }
+kaj rat_span_lukano_na(span: &Span) -> Span { ferot rat_span_not_hidden(span); }
+kaj rat_span_kata_dag_na(span: &Span) -> Span { ferot rat_span_not_crossed_out(span); }
+kaj rat_line_mota_na(line: &Line) -> Line { ferot rat_line_not_bold(line); }
+kaj rat_line_mridu_na(line: &Line) -> Line { ferot rat_line_not_dim(line); }
+kaj rat_line_banka_na(line: &Line) -> Line { ferot rat_line_not_italic(line); }
+kaj rat_line_niche_dag_na(line: &Line) -> Line { ferot rat_line_not_underlined(line); }
+kaj rat_line_dhire_jholok_na(line: &Line) -> Line { ferot rat_line_not_slow_blink(line); }
+kaj rat_line_druto_jholok_na(line: &Line) -> Line { ferot rat_line_not_rapid_blink(line); }
+kaj rat_line_ulta_na(line: &Line) -> Line { ferot rat_line_not_reversed(line); }
+kaj rat_line_lukano_na(line: &Line) -> Line { ferot rat_line_not_hidden(line); }
+kaj rat_line_kata_dag_na(line: &Line) -> Line { ferot rat_line_not_crossed_out(line); }
+kaj rat_text_mota_na(text: &Text) -> Text { ferot rat_text_not_bold(text); }
+kaj rat_text_mridu_na(text: &Text) -> Text { ferot rat_text_not_dim(text); }
+kaj rat_text_banka_na(text: &Text) -> Text { ferot rat_text_not_italic(text); }
+kaj rat_text_niche_dag_na(text: &Text) -> Text { ferot rat_text_not_underlined(text); }
+kaj rat_text_dhire_jholok_na(text: &Text) -> Text { ferot rat_text_not_slow_blink(text); }
+kaj rat_text_druto_jholok_na(text: &Text) -> Text { ferot rat_text_not_rapid_blink(text); }
+kaj rat_text_ulta_na(text: &Text) -> Text { ferot rat_text_not_reversed(text); }
+kaj rat_text_lukano_na(text: &Text) -> Text { ferot rat_text_not_hidden(text); }
+kaj rat_text_kata_dag_na(text: &Text) -> Text { ferot rat_text_not_crossed_out(text); }
+kaj rat_style_kala(style: &Style) -> Style { ferot rat_style_black(style); }
+kaj rat_style_pichhone_kala(style: &Style) -> Style { ferot rat_style_on_black(style); }
+kaj rat_style_lal(style: &Style) -> Style { ferot rat_style_red(style); }
+kaj rat_style_pichhone_lal(style: &Style) -> Style { ferot rat_style_on_red(style); }
+kaj rat_style_sobuj(style: &Style) -> Style { ferot rat_style_green(style); }
+kaj rat_style_pichhone_sobuj(style: &Style) -> Style { ferot rat_style_on_green(style); }
+kaj rat_style_holud(style: &Style) -> Style { ferot rat_style_yellow(style); }
+kaj rat_style_pichhone_holud(style: &Style) -> Style { ferot rat_style_on_yellow(style); }
+kaj rat_style_nil(style: &Style) -> Style { ferot rat_style_blue(style); }
+kaj rat_style_pichhone_nil(style: &Style) -> Style { ferot rat_style_on_blue(style); }
+kaj rat_style_mejenta(style: &Style) -> Style { ferot rat_style_magenta(style); }
+kaj rat_style_pichhone_mejenta(style: &Style) -> Style { ferot rat_style_on_magenta(style); }
+kaj rat_style_sayan(style: &Style) -> Style { ferot rat_style_cyan(style); }
+kaj rat_style_pichhone_sayan(style: &Style) -> Style { ferot rat_style_on_cyan(style); }
+kaj rat_style_dhusor(style: &Style) -> Style { ferot rat_style_gray(style); }
+kaj rat_style_pichhone_dhusor(style: &Style) -> Style { ferot rat_style_on_gray(style); }
+kaj rat_style_garo_dhusor(style: &Style) -> Style { ferot rat_style_dark_gray(style); }
+kaj rat_style_pichhone_garo_dhusor(style: &Style) -> Style { ferot rat_style_on_dark_gray(style); }
+kaj rat_style_halka_lal(style: &Style) -> Style { ferot rat_style_light_red(style); }
+kaj rat_style_pichhone_halka_lal(style: &Style) -> Style { ferot rat_style_on_light_red(style); }
+kaj rat_style_halka_sobuj(style: &Style) -> Style { ferot rat_style_light_green(style); }
+kaj rat_style_pichhone_halka_sobuj(style: &Style) -> Style { ferot rat_style_on_light_green(style); }
+kaj rat_style_halka_holud(style: &Style) -> Style { ferot rat_style_light_yellow(style); }
+kaj rat_style_pichhone_halka_holud(style: &Style) -> Style { ferot rat_style_on_light_yellow(style); }
+kaj rat_style_halka_nil(style: &Style) -> Style { ferot rat_style_light_blue(style); }
+kaj rat_style_pichhone_halka_nil(style: &Style) -> Style { ferot rat_style_on_light_blue(style); }
+kaj rat_style_halka_mejenta(style: &Style) -> Style { ferot rat_style_light_magenta(style); }
+kaj rat_style_pichhone_halka_mejenta(style: &Style) -> Style { ferot rat_style_on_light_magenta(style); }
+kaj rat_style_halka_sayan(style: &Style) -> Style { ferot rat_style_light_cyan(style); }
+kaj rat_style_pichhone_halka_sayan(style: &Style) -> Style { ferot rat_style_on_light_cyan(style); }
+kaj rat_style_shada(style: &Style) -> Style { ferot rat_style_white(style); }
+kaj rat_style_pichhone_shada(style: &Style) -> Style { ferot rat_style_on_white(style); }
+kaj rat_line_kala(line: &Line) -> Line { ferot rat_line_black(line); }
+kaj rat_line_pichhone_kala(line: &Line) -> Line { ferot rat_line_on_black(line); }
+kaj rat_line_lal(line: &Line) -> Line { ferot rat_line_red(line); }
+kaj rat_line_pichhone_lal(line: &Line) -> Line { ferot rat_line_on_red(line); }
+kaj rat_line_sobuj(line: &Line) -> Line { ferot rat_line_green(line); }
+kaj rat_line_pichhone_sobuj(line: &Line) -> Line { ferot rat_line_on_green(line); }
+kaj rat_line_holud(line: &Line) -> Line { ferot rat_line_yellow(line); }
+kaj rat_line_pichhone_holud(line: &Line) -> Line { ferot rat_line_on_yellow(line); }
+kaj rat_line_nil(line: &Line) -> Line { ferot rat_line_blue(line); }
+kaj rat_line_pichhone_nil(line: &Line) -> Line { ferot rat_line_on_blue(line); }
+kaj rat_line_mejenta(line: &Line) -> Line { ferot rat_line_magenta(line); }
+kaj rat_line_pichhone_mejenta(line: &Line) -> Line { ferot rat_line_on_magenta(line); }
+kaj rat_line_sayan(line: &Line) -> Line { ferot rat_line_cyan(line); }
+kaj rat_line_pichhone_sayan(line: &Line) -> Line { ferot rat_line_on_cyan(line); }
+kaj rat_line_dhusor(line: &Line) -> Line { ferot rat_line_gray(line); }
+kaj rat_line_pichhone_dhusor(line: &Line) -> Line { ferot rat_line_on_gray(line); }
+kaj rat_line_garo_dhusor(line: &Line) -> Line { ferot rat_line_dark_gray(line); }
+kaj rat_line_pichhone_garo_dhusor(line: &Line) -> Line { ferot rat_line_on_dark_gray(line); }
+kaj rat_line_halka_lal(line: &Line) -> Line { ferot rat_line_light_red(line); }
+kaj rat_line_pichhone_halka_lal(line: &Line) -> Line { ferot rat_line_on_light_red(line); }
+kaj rat_line_halka_sobuj(line: &Line) -> Line { ferot rat_line_light_green(line); }
+kaj rat_line_pichhone_halka_sobuj(line: &Line) -> Line { ferot rat_line_on_light_green(line); }
+kaj rat_line_halka_holud(line: &Line) -> Line { ferot rat_line_light_yellow(line); }
+kaj rat_line_pichhone_halka_holud(line: &Line) -> Line { ferot rat_line_on_light_yellow(line); }
+kaj rat_line_halka_nil(line: &Line) -> Line { ferot rat_line_light_blue(line); }
+kaj rat_line_pichhone_halka_nil(line: &Line) -> Line { ferot rat_line_on_light_blue(line); }
+kaj rat_line_halka_mejenta(line: &Line) -> Line { ferot rat_line_light_magenta(line); }
+kaj rat_line_pichhone_halka_mejenta(line: &Line) -> Line { ferot rat_line_on_light_magenta(line); }
+kaj rat_line_halka_sayan(line: &Line) -> Line { ferot rat_line_light_cyan(line); }
+kaj rat_line_pichhone_halka_sayan(line: &Line) -> Line { ferot rat_line_on_light_cyan(line); }
+kaj rat_line_shada(line: &Line) -> Line { ferot rat_line_white(line); }
+kaj rat_line_pichhone_shada(line: &Line) -> Line { ferot rat_line_on_white(line); }
+kaj rat_text_kala(text: &Text) -> Text { ferot rat_text_black(text); }
+kaj rat_text_pichhone_kala(text: &Text) -> Text { ferot rat_text_on_black(text); }
+kaj rat_text_lal(text: &Text) -> Text { ferot rat_text_red(text); }
+kaj rat_text_pichhone_lal(text: &Text) -> Text { ferot rat_text_on_red(text); }
+kaj rat_text_sobuj(text: &Text) -> Text { ferot rat_text_green(text); }
+kaj rat_text_pichhone_sobuj(text: &Text) -> Text { ferot rat_text_on_green(text); }
+kaj rat_text_holud(text: &Text) -> Text { ferot rat_text_yellow(text); }
+kaj rat_text_pichhone_holud(text: &Text) -> Text { ferot rat_text_on_yellow(text); }
+kaj rat_text_nil(text: &Text) -> Text { ferot rat_text_blue(text); }
+kaj rat_text_pichhone_nil(text: &Text) -> Text { ferot rat_text_on_blue(text); }
+kaj rat_text_mejenta(text: &Text) -> Text { ferot rat_text_magenta(text); }
+kaj rat_text_pichhone_mejenta(text: &Text) -> Text { ferot rat_text_on_magenta(text); }
+kaj rat_text_sayan(text: &Text) -> Text { ferot rat_text_cyan(text); }
+kaj rat_text_pichhone_sayan(text: &Text) -> Text { ferot rat_text_on_cyan(text); }
+kaj rat_text_dhusor(text: &Text) -> Text { ferot rat_text_gray(text); }
+kaj rat_text_pichhone_dhusor(text: &Text) -> Text { ferot rat_text_on_gray(text); }
+kaj rat_text_garo_dhusor(text: &Text) -> Text { ferot rat_text_dark_gray(text); }
+kaj rat_text_pichhone_garo_dhusor(text: &Text) -> Text { ferot rat_text_on_dark_gray(text); }
+kaj rat_text_halka_lal(text: &Text) -> Text { ferot rat_text_light_red(text); }
+kaj rat_text_pichhone_halka_lal(text: &Text) -> Text { ferot rat_text_on_light_red(text); }
+kaj rat_text_halka_sobuj(text: &Text) -> Text { ferot rat_text_light_green(text); }
+kaj rat_text_pichhone_halka_sobuj(text: &Text) -> Text { ferot rat_text_on_light_green(text); }
+kaj rat_text_halka_holud(text: &Text) -> Text { ferot rat_text_light_yellow(text); }
+kaj rat_text_pichhone_halka_holud(text: &Text) -> Text { ferot rat_text_on_light_yellow(text); }
+kaj rat_text_halka_nil(text: &Text) -> Text { ferot rat_text_light_blue(text); }
+kaj rat_text_pichhone_halka_nil(text: &Text) -> Text { ferot rat_text_on_light_blue(text); }
+kaj rat_text_halka_mejenta(text: &Text) -> Text { ferot rat_text_light_magenta(text); }
+kaj rat_text_pichhone_halka_mejenta(text: &Text) -> Text { ferot rat_text_on_light_magenta(text); }
+kaj rat_text_halka_sayan(text: &Text) -> Text { ferot rat_text_light_cyan(text); }
+kaj rat_text_pichhone_halka_sayan(text: &Text) -> Text { ferot rat_text_on_light_cyan(text); }
+kaj rat_text_shada(text: &Text) -> Text { ferot rat_text_white(text); }
+kaj rat_text_pichhone_shada(text: &Text) -> Text { ferot rat_text_on_white(text); }
 
 কাজ রাট_রঙ_নামকরা(kind: songkhya) -> songkhya { ferot rat_color_named(kind); }
 কাজ রাট_রঙ_আরজিবি(r: songkhya, g: songkhya, b: songkhya) -> songkhya { ferot rat_color_rgb(r, g, b); }
@@ -1093,7 +1787,20 @@ kaj rat_span_pichhone_shada(span: &Span) -> Span { ferot rat_span_on_white(span)
 কাজ রাট_বাফার_পার্থক্য_ন_তম_এক্স(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_x(prev, next, n); }
 কাজ রাট_বাফার_পার্থক্য_ন_তম_ওয়াই(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_y(prev, next, n); }
 কাজ রাট_বাফার_পার্থক্য_ন_তম_সেল(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell { ferot rat_buffer_diff_nth_cell(prev, next, n); }
+কাজ রাট_বাফার_পার্থক্য(prev: &Buffer, next: &Buffer) -> BufferDiff { ferot rat_buffer_diff(prev, next); }
+কাজ রাট_বাফার_পার্থক্য_পরবর্তী(diff: &bodlano BufferDiff) -> songkhya { ferot rat_buffer_diff_next(diff); }
+কাজ রাট_বাফার_পার্থক্য_এক্স(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_x(diff); }
+কাজ রাট_বাফার_পার্থক্য_ওয়াই(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_y(diff); }
+কাজ রাট_বাফার_পার্থক্য_সেল(diff: &BufferDiff) -> Cell { ferot rat_buffer_diff_cell(diff); }
+কাজ রাট_বাফার_পার্থক্য_বাকি(diff: &BufferDiff) -> songkhya { ferot rat_buffer_diff_remaining(diff); }
 কাজ রাট_চিহ্ন_ছায়া(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_shade(level, out); }
+কাজ রাট_চিহ্ন_ব্রেইল(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_braille(pattern, out); }
+কাজ রাট_চিহ্ন_অর্ধ_ব্লক(kind: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_half_block(kind, out); }
+কাজ রাট_চিহ্ন_চতুর্ভাগ(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_quadrant(pattern, out); }
+কাজ রাট_চিহ্ন_ষষ্ঠাংশ(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_sextant(pattern, out); }
+কাজ রাট_চিহ্ন_অষ্টাংশ(pattern: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_octant(pattern, out); }
+কাজ রাট_চিহ্ন_মেশাও(strategy: songkhya, prev: &lekha, next: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_symbol_merge(strategy, prev, next, out); }
+কাজ রাট_সেল_চিহ্ন_মেশাও(cell: &bodlano Cell, strategy: songkhya, symbol: &lekha) -> songkhya { ferot rat_cell_merge_symbol(cell, strategy, symbol); }
 কাজ রাট_রঙ_পার্স_করো(s: &lekha) -> songkhya { ferot rat_color_parse(s); }
 কাজ রাট_রঙ_পার্স_ঠিক_আছে(s: &lekha) -> bul { ferot rat_color_parse_ok(s); }
 কাজ রাট_ঢাকা_মান(value: &lekha, mask: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_masked_value(value, mask, out); }
@@ -1190,6 +1897,139 @@ kaj rat_span_pichhone_shada(span: &Span) -> Span { ferot rat_span_on_white(span)
 কাজ রাট_স্প্যান_পিছনে_হালকা_সায়ান(span: &Span) -> Span { ferot rat_span_on_light_cyan(span); }
 কাজ রাট_স্প্যান_সাদা(span: &Span) -> Span { ferot rat_span_white(span); }
 কাজ রাট_স্প্যান_পিছনে_সাদা(span: &Span) -> Span { ferot rat_span_on_white(span); }
+// Step 16 Stylize not_* + Style/Line/Text color aliases (Bangla).
+কাজ রাট_স্টাইল_মোটা_না(style: &Style) -> Style { ferot rat_style_not_bold(style); }
+কাজ রাট_স্টাইল_মৃদু_না(style: &Style) -> Style { ferot rat_style_not_dim(style); }
+কাজ রাট_স্টাইল_বাঁকা_না(style: &Style) -> Style { ferot rat_style_not_italic(style); }
+কাজ রাট_স্টাইল_নিচে_দাগ_না(style: &Style) -> Style { ferot rat_style_not_underlined(style); }
+কাজ রাট_স্টাইল_ধীরে_ঝলক_না(style: &Style) -> Style { ferot rat_style_not_slow_blink(style); }
+কাজ রাট_স্টাইল_দ্রুত_ঝলক_না(style: &Style) -> Style { ferot rat_style_not_rapid_blink(style); }
+কাজ রাট_স্টাইল_উল্টা_না(style: &Style) -> Style { ferot rat_style_not_reversed(style); }
+কাজ রাট_স্টাইল_লুকানো_না(style: &Style) -> Style { ferot rat_style_not_hidden(style); }
+কাজ রাট_স্টাইল_কাটা_দাগ_না(style: &Style) -> Style { ferot rat_style_not_crossed_out(style); }
+কাজ রাট_স্প্যান_মোটা_না(span: &Span) -> Span { ferot rat_span_not_bold(span); }
+কাজ রাট_স্প্যান_মৃদু_না(span: &Span) -> Span { ferot rat_span_not_dim(span); }
+কাজ রাট_স্প্যান_বাঁকা_না(span: &Span) -> Span { ferot rat_span_not_italic(span); }
+কাজ রাট_স্প্যান_নিচে_দাগ_না(span: &Span) -> Span { ferot rat_span_not_underlined(span); }
+কাজ রাট_স্প্যান_ধীরে_ঝলক_না(span: &Span) -> Span { ferot rat_span_not_slow_blink(span); }
+কাজ রাট_স্প্যান_দ্রুত_ঝলক_না(span: &Span) -> Span { ferot rat_span_not_rapid_blink(span); }
+কাজ রাট_স্প্যান_উল্টা_না(span: &Span) -> Span { ferot rat_span_not_reversed(span); }
+কাজ রাট_স্প্যান_লুকানো_না(span: &Span) -> Span { ferot rat_span_not_hidden(span); }
+কাজ রাট_স্প্যান_কাটা_দাগ_না(span: &Span) -> Span { ferot rat_span_not_crossed_out(span); }
+কাজ রাট_লাইন_মোটা_না(line: &Line) -> Line { ferot rat_line_not_bold(line); }
+কাজ রাট_লাইন_মৃদু_না(line: &Line) -> Line { ferot rat_line_not_dim(line); }
+কাজ রাট_লাইন_বাঁকা_না(line: &Line) -> Line { ferot rat_line_not_italic(line); }
+কাজ রাট_লাইন_নিচে_দাগ_না(line: &Line) -> Line { ferot rat_line_not_underlined(line); }
+কাজ রাট_লাইন_ধীরে_ঝলক_না(line: &Line) -> Line { ferot rat_line_not_slow_blink(line); }
+কাজ রাট_লাইন_দ্রুত_ঝলক_না(line: &Line) -> Line { ferot rat_line_not_rapid_blink(line); }
+কাজ রাট_লাইন_উল্টা_না(line: &Line) -> Line { ferot rat_line_not_reversed(line); }
+কাজ রাট_লাইন_লুকানো_না(line: &Line) -> Line { ferot rat_line_not_hidden(line); }
+কাজ রাট_লাইন_কাটা_দাগ_না(line: &Line) -> Line { ferot rat_line_not_crossed_out(line); }
+কাজ রাট_টেক্সট_মোটা_না(text: &Text) -> Text { ferot rat_text_not_bold(text); }
+কাজ রাট_টেক্সট_মৃদু_না(text: &Text) -> Text { ferot rat_text_not_dim(text); }
+কাজ রাট_টেক্সট_বাঁকা_না(text: &Text) -> Text { ferot rat_text_not_italic(text); }
+কাজ রাট_টেক্সট_নিচে_দাগ_না(text: &Text) -> Text { ferot rat_text_not_underlined(text); }
+কাজ রাট_টেক্সট_ধীরে_ঝলক_না(text: &Text) -> Text { ferot rat_text_not_slow_blink(text); }
+কাজ রাট_টেক্সট_দ্রুত_ঝলক_না(text: &Text) -> Text { ferot rat_text_not_rapid_blink(text); }
+কাজ রাট_টেক্সট_উল্টা_না(text: &Text) -> Text { ferot rat_text_not_reversed(text); }
+কাজ রাট_টেক্সট_লুকানো_না(text: &Text) -> Text { ferot rat_text_not_hidden(text); }
+কাজ রাট_টেক্সট_কাটা_দাগ_না(text: &Text) -> Text { ferot rat_text_not_crossed_out(text); }
+কাজ রাট_স্টাইল_কালা(style: &Style) -> Style { ferot rat_style_black(style); }
+কাজ রাট_স্টাইল_পিছনে_কালা(style: &Style) -> Style { ferot rat_style_on_black(style); }
+কাজ রাট_স্টাইল_লাল(style: &Style) -> Style { ferot rat_style_red(style); }
+কাজ রাট_স্টাইল_পিছনে_লাল(style: &Style) -> Style { ferot rat_style_on_red(style); }
+কাজ রাট_স্টাইল_সবুজ(style: &Style) -> Style { ferot rat_style_green(style); }
+কাজ রাট_স্টাইল_পিছনে_সবুজ(style: &Style) -> Style { ferot rat_style_on_green(style); }
+কাজ রাট_স্টাইল_হলুদ(style: &Style) -> Style { ferot rat_style_yellow(style); }
+কাজ রাট_স্টাইল_পিছনে_হলুদ(style: &Style) -> Style { ferot rat_style_on_yellow(style); }
+কাজ রাট_স্টাইল_নীল(style: &Style) -> Style { ferot rat_style_blue(style); }
+কাজ রাট_স্টাইল_পিছনে_নীল(style: &Style) -> Style { ferot rat_style_on_blue(style); }
+কাজ রাট_স্টাইল_ম্যাজেন্টা(style: &Style) -> Style { ferot rat_style_magenta(style); }
+কাজ রাট_স্টাইল_পিছনে_ম্যাজেন্টা(style: &Style) -> Style { ferot rat_style_on_magenta(style); }
+কাজ রাট_স্টাইল_সায়ান(style: &Style) -> Style { ferot rat_style_cyan(style); }
+কাজ রাট_স্টাইল_পিছনে_সায়ান(style: &Style) -> Style { ferot rat_style_on_cyan(style); }
+কাজ রাট_স্টাইল_ধূসর(style: &Style) -> Style { ferot rat_style_gray(style); }
+কাজ রাট_স্টাইল_পিছনে_ধূসর(style: &Style) -> Style { ferot rat_style_on_gray(style); }
+কাজ রাট_স্টাইল_গাঢ়_ধূসর(style: &Style) -> Style { ferot rat_style_dark_gray(style); }
+কাজ রাট_স্টাইল_পিছনে_গাঢ়_ধূসর(style: &Style) -> Style { ferot rat_style_on_dark_gray(style); }
+কাজ রাট_স্টাইল_হালকা_লাল(style: &Style) -> Style { ferot rat_style_light_red(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_লাল(style: &Style) -> Style { ferot rat_style_on_light_red(style); }
+কাজ রাট_স্টাইল_হালকা_সবুজ(style: &Style) -> Style { ferot rat_style_light_green(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_সবুজ(style: &Style) -> Style { ferot rat_style_on_light_green(style); }
+কাজ রাট_স্টাইল_হালকা_হলুদ(style: &Style) -> Style { ferot rat_style_light_yellow(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_হলুদ(style: &Style) -> Style { ferot rat_style_on_light_yellow(style); }
+কাজ রাট_স্টাইল_হালকা_নীল(style: &Style) -> Style { ferot rat_style_light_blue(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_নীল(style: &Style) -> Style { ferot rat_style_on_light_blue(style); }
+কাজ রাট_স্টাইল_হালকা_ম্যাজেন্টা(style: &Style) -> Style { ferot rat_style_light_magenta(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_ম্যাজেন্টা(style: &Style) -> Style { ferot rat_style_on_light_magenta(style); }
+কাজ রাট_স্টাইল_হালকা_সায়ান(style: &Style) -> Style { ferot rat_style_light_cyan(style); }
+কাজ রাট_স্টাইল_পিছনে_হালকা_সায়ান(style: &Style) -> Style { ferot rat_style_on_light_cyan(style); }
+কাজ রাট_স্টাইল_সাদা(style: &Style) -> Style { ferot rat_style_white(style); }
+কাজ রাট_স্টাইল_পিছনে_সাদা(style: &Style) -> Style { ferot rat_style_on_white(style); }
+কাজ রাট_লাইন_কালা(line: &Line) -> Line { ferot rat_line_black(line); }
+কাজ রাট_লাইন_পিছনে_কালা(line: &Line) -> Line { ferot rat_line_on_black(line); }
+কাজ রাট_লাইন_লাল(line: &Line) -> Line { ferot rat_line_red(line); }
+কাজ রাট_লাইন_পিছনে_লাল(line: &Line) -> Line { ferot rat_line_on_red(line); }
+কাজ রাট_লাইন_সবুজ(line: &Line) -> Line { ferot rat_line_green(line); }
+কাজ রাট_লাইন_পিছনে_সবুজ(line: &Line) -> Line { ferot rat_line_on_green(line); }
+কাজ রাট_লাইন_হলুদ(line: &Line) -> Line { ferot rat_line_yellow(line); }
+কাজ রাট_লাইন_পিছনে_হলুদ(line: &Line) -> Line { ferot rat_line_on_yellow(line); }
+কাজ রাট_লাইন_নীল(line: &Line) -> Line { ferot rat_line_blue(line); }
+কাজ রাট_লাইন_পিছনে_নীল(line: &Line) -> Line { ferot rat_line_on_blue(line); }
+কাজ রাট_লাইন_ম্যাজেন্টা(line: &Line) -> Line { ferot rat_line_magenta(line); }
+কাজ রাট_লাইন_পিছনে_ম্যাজেন্টা(line: &Line) -> Line { ferot rat_line_on_magenta(line); }
+কাজ রাট_লাইন_সায়ান(line: &Line) -> Line { ferot rat_line_cyan(line); }
+কাজ রাট_লাইন_পিছনে_সায়ান(line: &Line) -> Line { ferot rat_line_on_cyan(line); }
+কাজ রাট_লাইন_ধূসর(line: &Line) -> Line { ferot rat_line_gray(line); }
+কাজ রাট_লাইন_পিছনে_ধূসর(line: &Line) -> Line { ferot rat_line_on_gray(line); }
+কাজ রাট_লাইন_গাঢ়_ধূসর(line: &Line) -> Line { ferot rat_line_dark_gray(line); }
+কাজ রাট_লাইন_পিছনে_গাঢ়_ধূসর(line: &Line) -> Line { ferot rat_line_on_dark_gray(line); }
+কাজ রাট_লাইন_হালকা_লাল(line: &Line) -> Line { ferot rat_line_light_red(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_লাল(line: &Line) -> Line { ferot rat_line_on_light_red(line); }
+কাজ রাট_লাইন_হালকা_সবুজ(line: &Line) -> Line { ferot rat_line_light_green(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_সবুজ(line: &Line) -> Line { ferot rat_line_on_light_green(line); }
+কাজ রাট_লাইন_হালকা_হলুদ(line: &Line) -> Line { ferot rat_line_light_yellow(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_হলুদ(line: &Line) -> Line { ferot rat_line_on_light_yellow(line); }
+কাজ রাট_লাইন_হালকা_নীল(line: &Line) -> Line { ferot rat_line_light_blue(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_নীল(line: &Line) -> Line { ferot rat_line_on_light_blue(line); }
+কাজ রাট_লাইন_হালকা_ম্যাজেন্টা(line: &Line) -> Line { ferot rat_line_light_magenta(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_ম্যাজেন্টা(line: &Line) -> Line { ferot rat_line_on_light_magenta(line); }
+কাজ রাট_লাইন_হালকা_সায়ান(line: &Line) -> Line { ferot rat_line_light_cyan(line); }
+কাজ রাট_লাইন_পিছনে_হালকা_সায়ান(line: &Line) -> Line { ferot rat_line_on_light_cyan(line); }
+কাজ রাট_লাইন_সাদা(line: &Line) -> Line { ferot rat_line_white(line); }
+কাজ রাট_লাইন_পিছনে_সাদা(line: &Line) -> Line { ferot rat_line_on_white(line); }
+কাজ রাট_টেক্সট_কালা(text: &Text) -> Text { ferot rat_text_black(text); }
+কাজ রাট_টেক্সট_পিছনে_কালা(text: &Text) -> Text { ferot rat_text_on_black(text); }
+কাজ রাট_টেক্সট_লাল(text: &Text) -> Text { ferot rat_text_red(text); }
+কাজ রাট_টেক্সট_পিছনে_লাল(text: &Text) -> Text { ferot rat_text_on_red(text); }
+কাজ রাট_টেক্সট_সবুজ(text: &Text) -> Text { ferot rat_text_green(text); }
+কাজ রাট_টেক্সট_পিছনে_সবুজ(text: &Text) -> Text { ferot rat_text_on_green(text); }
+কাজ রাট_টেক্সট_হলুদ(text: &Text) -> Text { ferot rat_text_yellow(text); }
+কাজ রাট_টেক্সট_পিছনে_হলুদ(text: &Text) -> Text { ferot rat_text_on_yellow(text); }
+কাজ রাট_টেক্সট_নীল(text: &Text) -> Text { ferot rat_text_blue(text); }
+কাজ রাট_টেক্সট_পিছনে_নীল(text: &Text) -> Text { ferot rat_text_on_blue(text); }
+কাজ রাট_টেক্সট_ম্যাজেন্টা(text: &Text) -> Text { ferot rat_text_magenta(text); }
+কাজ রাট_টেক্সট_পিছনে_ম্যাজেন্টা(text: &Text) -> Text { ferot rat_text_on_magenta(text); }
+কাজ রাট_টেক্সট_সায়ান(text: &Text) -> Text { ferot rat_text_cyan(text); }
+কাজ রাট_টেক্সট_পিছনে_সায়ান(text: &Text) -> Text { ferot rat_text_on_cyan(text); }
+কাজ রাট_টেক্সট_ধূসর(text: &Text) -> Text { ferot rat_text_gray(text); }
+কাজ রাট_টেক্সট_পিছনে_ধূসর(text: &Text) -> Text { ferot rat_text_on_gray(text); }
+কাজ রাট_টেক্সট_গাঢ়_ধূসর(text: &Text) -> Text { ferot rat_text_dark_gray(text); }
+কাজ রাট_টেক্সট_পিছনে_গাঢ়_ধূসর(text: &Text) -> Text { ferot rat_text_on_dark_gray(text); }
+কাজ রাট_টেক্সট_হালকা_লাল(text: &Text) -> Text { ferot rat_text_light_red(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_লাল(text: &Text) -> Text { ferot rat_text_on_light_red(text); }
+কাজ রাট_টেক্সট_হালকা_সবুজ(text: &Text) -> Text { ferot rat_text_light_green(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_সবুজ(text: &Text) -> Text { ferot rat_text_on_light_green(text); }
+কাজ রাট_টেক্সট_হালকা_হলুদ(text: &Text) -> Text { ferot rat_text_light_yellow(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_হলুদ(text: &Text) -> Text { ferot rat_text_on_light_yellow(text); }
+কাজ রাট_টেক্সট_হালকা_নীল(text: &Text) -> Text { ferot rat_text_light_blue(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_নীল(text: &Text) -> Text { ferot rat_text_on_light_blue(text); }
+কাজ রাট_টেক্সট_হালকা_ম্যাজেন্টা(text: &Text) -> Text { ferot rat_text_light_magenta(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_ম্যাজেন্টা(text: &Text) -> Text { ferot rat_text_on_light_magenta(text); }
+কাজ রাট_টেক্সট_হালকা_সায়ান(text: &Text) -> Text { ferot rat_text_light_cyan(text); }
+কাজ রাট_টেক্সট_পিছনে_হালকা_সায়ান(text: &Text) -> Text { ferot rat_text_on_light_cyan(text); }
+কাজ রাট_টেক্সট_সাদা(text: &Text) -> Text { ferot rat_text_white(text); }
+কাজ রাট_টেক্সট_পিছনে_সাদা(text: &Text) -> Text { ferot rat_text_on_white(text); }
 // pirbaba-ratatui widgets slice: Block, Paragraph, Clear,
 // Terminal (test backend), Frame and the ANSI diff emitter.
 // Concatenated after the core slice into src/lib.prr; uses

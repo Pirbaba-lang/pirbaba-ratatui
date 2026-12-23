@@ -111,7 +111,7 @@ functions with Banglish and Bangla aliases.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 89 buffer scenes + 39 byte scenes rendered
+  harness: 91 buffer scenes + 39 byte scenes rendered
   by this package and by real ratatui 0.30.2,
   compared byte for byte, plus 1820 layout Flex
   matrix records (rects and spacers).
@@ -130,7 +130,7 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
-real-ratatui oracle, diffs the 89 buffer scenes + 39
+real-ratatui oracle, diffs the 91 buffer scenes + 39
 byte scenes (both NO_COLOR modes) + 1820 layout Flex
 matrix records, and runs the interactive demo on a
 pty (incl. resize, in crossterm, termion, termina
@@ -138,12 +138,12 @@ and termwiz modes).
 
 ## Status
 
-0.15.0, Step 15 termwiz backend (ratatui-termwiz
-0.1.2 / termwiz 0.23.3 stateful surface mirror,
-queue + flush repaint/delta draw, colour levels,
-clear, cursor mirror, size, scroll regions,
-alternate-screen/mouse/bracketed-paste/raw
-wrappers, termwiz input parser), on released
+0.16.0, Step 16 partials hardening (symbols
+braille/half_block/pixel/merge accessors, Stylize
+not_* forms + Style/Line/Text color shorthands,
+BufferDiff iterator, buffer clone and ansi diff
+preserving CellDiffOption/skip, Paragraph Text
+style), on released
 Pirbaba 0.13.1. The library body lives in src/ratatui/*.prr
 (core, layout, style, buffer, widgets, block,
 terminal, list, table, tabs, scrollbar, gauge,
@@ -161,10 +161,10 @@ Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
 between oracle runs, so an occasional rerun can show
 1819/1820 on that record alone. No matrix class is
 excluded.
-Free-function aliases: 584 English / 584
-Banglish / 584 Bangla (69 Step 15 termwiz
-free fns, counted from src/ratatui/termwiz.prr at
-integration; type names English-only, CL1; method
+Free-function aliases: 730 English / 730
+Banglish / 730 Bangla (146 Step 16 free fns:
+132 Stylize, 7 symbols, 6 BufferDiff, 1 clone;
+type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
 25 partial / 0 missing (docs/PARITY.md). Compiler
 problems RT1-RT14 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with

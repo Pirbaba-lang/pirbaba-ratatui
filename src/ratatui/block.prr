@@ -588,9 +588,18 @@ kaj rtw_lines_rec(hdr: songkhya, i: songkhya) -> songkhya {
 // ASCII and wide CJK are exact). Control codepoints are
 // filtered,
 // as upstream styled_graphemes filters them. Effective
-// style is line style patched by span style; the paragraph
-// style is applied to the cells before rendering, as
-// upstream does with set_style on the text area.
+// style is the Text style patched by the line style,
+// then by the span style (upstream Paragraph passes
+// self.text.style as the styled_graphemes base, and
+// Line/Span styled_graphemes patch their own style over
+// it); the paragraph style is applied to the cells
+// before rendering, as upstream does with set_style on
+// the whole area and again on the inner text area, so
+// it shows wherever the grapheme style leaves a field
+// unset and on every cell the text does not touch. The
+// Text style itself is NOT set over the whole area in
+// a Paragraph (that is upstream Text::render, a
+// different widget): it reaches only grapheme cells.
 // Alignment: a centered/right line alignment wins over the
 // paragraph alignment; a left/unset line alignment defers
 // to the paragraph (the contract has no unset sentinel for
@@ -609,13 +618,15 @@ kaj rtw_line_graphemes(text_st: songkhya, line_i: songkhya, para_align: songkhya
   jodi line_align == RAT_ALIGN_CENTER { align = RAT_ALIGN_CENTER; }
   jodi line_align == RAT_ALIGN_RIGHT { align = RAT_ALIGN_RIGHT; }
   dhoro b: songkhya = rtw_wset(out, 1, align);
+  dhoro text_style: Style = rat_text_style(&text);
   dhoro line_style: Style = line.style();
+  dhoro base_style: Style = text_style.patch(&line_style);
   dhoro span_n: songkhya = line.span_count();
   dhoro bodlano si: songkhya = 0;
   jotokkhon si < span_n {
     dhoro span: Span = line.span_at(si);
     dhoro span_style: Style = span.style();
-    dhoro eff: Style = line_style.patch(&span_style);
+    dhoro eff: Style = base_style.patch(&span_style);
     dhoro bodlano tmp: nijlekha = nijlekha_notun();
     dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
     dhoro ok: bul = span.content(&bodlano tmp);
@@ -1033,11 +1044,14 @@ kaj rat_clear_render(buf: &bodlano Buffer, area: &Rect) -> songkhya {
 
 // ---- ANSI diff ----
 
-// cell snapshot scratch (6 words): 0 symbol_p 1 symbol_l
-// 2 fg 3 bg 4 modifier 5 underline_color. Outside the
-// buffer area a cell reads as an unstyled space.
+// cell snapshot scratch (8 words, the cell record
+// layout): 0 symbol_p 1 symbol_l 2 fg 3 bg 4 modifier
+// 5 underline_color 6 diff_option packed (kind +
+// width * 4, as in buffer.prr) 7 skip flag. Outside
+// the buffer area a cell reads as an unstyled space
+// with diff_option None and skip false.
 kaj rtw_cell_info(buf: &Buffer, x: songkhya, y: songkhya) -> songkhya {
-  dhoro out: songkhya = rtw_buf(6);
+  dhoro out: songkhya = rtw_buf(8);
   dhoro area: Rect = buf.area();
   dhoro bodlano inside: songkhya = 1;
   jodi x < area.x() { inside = 0; }
@@ -1065,6 +1079,10 @@ kaj rtw_cell_info(buf: &Buffer, x: songkhya, y: songkhya) -> songkhya {
   dhoro d2: songkhya = rtw_wset(out, 3, buf.cell_bg(x, y));
   dhoro e2: songkhya = rtw_wset(out, 4, buf.cell_modifier(x, y));
   dhoro f2: songkhya = rtw_wset(out, 5, buf.cell_underline_color(x, y));
+  dhoro diff_kind: songkhya = buf.cell_diff_option_kind(x, y);
+  dhoro diff_width: songkhya = buf.cell_diff_option_width(x, y);
+  dhoro g2: songkhya = rtw_wset(out, 6, diff_kind + diff_width * 4);
+  dhoro h2: songkhya = rtw_wset(out, 7, buf.cell_skip(x, y));
   ferot out;
 }
 kaj rtw_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
@@ -1134,29 +1152,71 @@ kaj rtw_sgr_color(out: &bodlano nijlekha, color: songkhya, is_bg: songkhya) -> s
   ferot rtw_jog_num(out, code);
 }
 
-// emit ESC[{y+1};{x+1}H + SGR + symbol for every cell of
-// cur that differs from prev (symbol, fg, bg or modifier).
-// Empty-symbol skip cells of wide glyphs are not emitted
-// and not counted. Returns the emitted cell count.
+// emit ESC[{y+1};{x+1}H + SGR + symbol for every cell
+// of cur that differs from prev (symbol, fg, bg,
+// modifier, underline colour, diff_option or skip; the
+// last two compare raw, as rt_diff_scan compares them).
+// CellDiffOption on the cur cell is honoured with the
+// rt_diff_scan emit rules, in its order: an
+// AlwaysUpdate cell always emits (even with an empty
+// symbol, where the empty-symbol gate would otherwise
+// win); an empty-symbol cell otherwise never emits
+// (wide-glyph skip cells); an is_skip cell (diff_option
+// Skip, or the skip flag with diff_option None) never
+// emits; a ForcedWidth(w) cell covers the next w - 1
+// cells in scan order (trailing, across row ends),
+// which never emit, and the cover is set whether or
+// not the forced cell itself emitted. With default
+// options everywhere (words 6/7 zero on both sides)
+// the emitted bytes are exactly the pre-Step-16 rule.
+// Divergences from rt_diff_scan, kept for that byte
+// stability and for cursor coordinates: the scan walks
+// cur's area with prev read as an unstyled space
+// outside its own area (rt_diff_scan zips the flat
+// vectors and takes prev's coordinates), unset colours
+// compare raw against Reset (rt_diff_scan equates
+// them), and there is no wide-glyph invalidation
+// shadow forcing the cells after a changed wide glyph.
+// Returns the emitted cell count.
 kaj rat_ansi_diff(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
   dhoro area: Rect = cur.area();
   dhoro bodlano count: songkhya = 0;
+  dhoro bodlano trailing: songkhya = 0;
   dhoro bodlano y: songkhya = area.y();
   jotokkhon y < area.bottom() {
     dhoro bodlano x: songkhya = area.x();
     jotokkhon x < area.right() {
-      dhoro ci: songkhya = rtw_cell_info(cur, x, y);
-      dhoro pi: songkhya = rtw_cell_info(prev, x, y);
-      dhoro bodlano differ: songkhya = 0;
-      jodi rtw_ptr_eq(rtw_w(ci, 0), rtw_w(ci, 1), rtw_w(pi, 0), rtw_w(pi, 1)) == mittha {
-        differ = 1;
-      }
-      jodi rtw_w(ci, 2) != rtw_w(pi, 2) { differ = 1; }
-      jodi rtw_w(ci, 3) != rtw_w(pi, 3) { differ = 1; }
-      jodi rtw_w(ci, 4) != rtw_w(pi, 4) { differ = 1; }
-      jodi rtw_w(ci, 5) != rtw_w(pi, 5) { differ = 1; }
-      jodi differ == 1 {
-        jodi rtw_w(ci, 1) > 0 {
+      jodi trailing > 0 {
+        // covered by an earlier ForcedWidth cell: never
+        // emitted, whatever it now holds
+        trailing = trailing - 1;
+      } nahole {
+        dhoro ci: songkhya = rtw_cell_info(cur, x, y);
+        dhoro pi: songkhya = rtw_cell_info(prev, x, y);
+        dhoro bodlano differ: songkhya = 0;
+        jodi rtw_ptr_eq(rtw_w(ci, 0), rtw_w(ci, 1), rtw_w(pi, 0), rtw_w(pi, 1)) == mittha {
+          differ = 1;
+        }
+        jodi rtw_w(ci, 2) != rtw_w(pi, 2) { differ = 1; }
+        jodi rtw_w(ci, 3) != rtw_w(pi, 3) { differ = 1; }
+        jodi rtw_w(ci, 4) != rtw_w(pi, 4) { differ = 1; }
+        jodi rtw_w(ci, 5) != rtw_w(pi, 5) { differ = 1; }
+        jodi rtw_w(ci, 6) != rtw_w(pi, 6) { differ = 1; }
+        jodi rtw_w(ci, 7) != rtw_w(pi, 7) { differ = 1; }
+        dhoro diff_kind: songkhya = rtw_w(ci, 6) % 4;
+        dhoro bodlano emit: songkhya = differ;
+        jodi diff_kind == RAT_CELL_DIFF_ALWAYS_UPDATE { emit = 1; }
+        jodi rtw_w(ci, 1) == 0 {
+          jodi diff_kind != RAT_CELL_DIFF_ALWAYS_UPDATE { emit = 0; }
+        }
+        jodi diff_kind == RAT_CELL_DIFF_SKIP { emit = 0; }
+        jodi diff_kind == RAT_CELL_DIFF_NONE {
+          jodi rtw_w(ci, 7) != 0 { emit = 0; }
+        }
+        jodi diff_kind == RAT_CELL_DIFF_FORCED_WIDTH {
+          trailing = rtw_w(ci, 6) / 4 - 1;
+        }
+        jodi emit == 1 {
           dhoro e1: bul = bait_jog(out, 27);
           dhoro a: songkhya = rtw_jog(out, "[");
           dhoro b: songkhya = rtw_jog_num(out, y + 1);
@@ -1190,30 +1250,39 @@ kaj rat_ansi_diff(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkh
   ferot count;
 }
 
-// deep copy of a buffer through the contract API; skip
-// cells (empty symbol) are recreated by set_string of the
-// wide glyph before them.
-kaj rtw_buffer_clone(src: &Buffer) -> Buffer {
+// upstream Buffer clone: a deep copy with the area
+// preserved exactly (origin included) and every cell
+// record copied whole (all 8 words: symbol, fg, bg,
+// modifier, underline colour, diff_option, skip), so
+// wide-glyph skip cells and CellDiffOption state
+// survive the copy instead of being recreated through
+// set_string. Symbol text is duplicated per cell
+// (rt_cell_copy_rec), so mutating either buffer never
+// aliases the other.
+kaj rat_buffer_clone(src: &Buffer) -> Buffer {
   dhoro area: Rect = src.area();
-  dhoro bodlano dst: Buffer = rat_buffer_new(&area);
+  dhoro dst: Buffer = rat_buffer_new(&area);
   dhoro bodlano y: songkhya = area.y();
   jotokkhon y < area.bottom() {
     dhoro bodlano x: songkhya = area.x();
     jotokkhon x < area.right() {
-      dhoro info: songkhya = rtw_cell_info(src, x, y);
-      jodi rtw_w(info, 1) > 0 {
-        dhoro style: Style = rtw_style_from4(rtw_w(info, 2), rtw_w(info, 3), rtw_w(info, 4), rtw_w(info, 5));
-        dhoro bodlano tmp: nijlekha = nijlekha_notun();
-        dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
-        dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(info, 0), rtw_w(info, 1));
-        dhoro view: &lekha = nijlekha_lekha(&tmp);
-        dhoro nxt: songkhya = dst.set_string(x, y, view, &style);
-        dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro src_rec: songkhya = rt_cell_at(src.st, x, y);
+      dhoro dst_rec: songkhya = rt_cell_at(dst.st, x, y);
+      jodi src_rec != 0 {
+        jodi dst_rec != 0 {
+          dhoro z: songkhya = rt_cell_copy_rec(dst_rec, src_rec);
+        }
       }
       x = x + 1;
     }
     y = y + 1;
   }
   ferot dst;
+}
+// internal name kept for the existing widget/backend
+// callers; delegates to the public clone above.
+kaj rtw_buffer_clone(src: &Buffer) -> Buffer {
+  dhoro clone: Buffer = rat_buffer_clone(src);
+  ferot clone;
 }
 

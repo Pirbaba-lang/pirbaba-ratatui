@@ -364,11 +364,11 @@ kaj rt_text_with_style_buf(text_buf: songkhya, style_buf: songkhya) -> songkhya 
   dhoro z: songkhya = rt_wset(buf, 3, rt_style_copy(style_buf));
   ferot buf;
 }
-// Text style accessors (upstream Text.style field; the
-// word was reserved in the Text layout). Note the
-// Paragraph renderer does not yet apply the text style
-// to the whole area the way upstream Text::render
-// does; the style is stored and readable here.
+// Text style accessors (upstream Text.style field).
+// The Paragraph renderer patches this style under the
+// line/span grapheme styles (upstream styled_graphemes
+// base); it does not set it over the whole area, which
+// is upstream Text::render, a different widget.
 kaj rat_text_style(text: &Text) -> Style {
   ferot Style { st: rt_style_copy(rt_w(text.st, 3)) };
 }
@@ -475,18 +475,20 @@ kaj rat_masked_text(value: &lekha, mask: &lekha) -> Text {
 
 // ---- Stylize shorthand helpers (upstream style::Stylize) ----
 // rat_<type>_fg/bg/reset/add_modifier/remove_modifier
-// plus the nine modifier shorthands for Style, Span,
-// Line and Text, and the sixteen named-color fg/bg
-// shorthands for Span (rat_span_red, rat_span_on_blue,
-// ...). Each returns a modified copy; the argument is
-// unchanged, as upstream. For Line/Text the shorthand
-// sets the line/text style (upstream Styled set_style),
-// it does not restyle the spans inside. Not covered:
-// not_<modifier> forms (use remove_modifier), color
-// shorthands for Line/Text/Style (use fg/bg), the
-// underline-variant modifiers (not modelled yet), and
-// Stylize for widgets / &str (rat_span_* on a span made
-// with rat_span_new is the &str equivalent).
+// plus the nine modifier shorthands and their nine
+// not_<modifier> counterparts for Style, Span, Line
+// and Text, and the sixteen named-color fg/bg
+// shorthands for all four types (rat_span_red,
+// rat_style_on_blue, ...). Each returns a modified
+// copy; the argument is unchanged, as upstream. For
+// Line/Text the shorthand sets the line/text style
+// (upstream Styled set_style), it does not restyle
+// the spans inside. Not covered: the underline-variant
+// modifiers (not modelled yet) and Stylize for
+// widgets / &str (rat_span_* on a span made with
+// rat_span_new is the &str equivalent). Upstream has
+// no underline-color or reset/indexed/rgb color
+// shorthands either; fg/bg cover those.
 kaj rat_style_fg(style: &Style, color: songkhya) -> Style {
   ferot Style { st: rt_style_with_fg(style.st, color) };
 }
@@ -528,6 +530,33 @@ kaj rat_style_hidden(style: &Style) -> Style {
 }
 kaj rat_style_crossed_out(style: &Style) -> Style {
   ferot Style { st: rt_style_with_add(style.st, RAT_MOD_CROSSED_OUT) };
+}
+kaj rat_style_not_bold(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_BOLD) };
+}
+kaj rat_style_not_dim(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_DIM) };
+}
+kaj rat_style_not_italic(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_ITALIC) };
+}
+kaj rat_style_not_underlined(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_UNDERLINED) };
+}
+kaj rat_style_not_slow_blink(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_SLOW_BLINK) };
+}
+kaj rat_style_not_rapid_blink(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_RAPID_BLINK) };
+}
+kaj rat_style_not_reversed(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_REVERSED) };
+}
+kaj rat_style_not_hidden(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_HIDDEN) };
+}
+kaj rat_style_not_crossed_out(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, RAT_MOD_CROSSED_OUT) };
 }
 kaj rat_span_fg(span: &Span, color: songkhya) -> Span {
   ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_fg(rt_w(span.st, 2), color)) };
@@ -571,6 +600,42 @@ kaj rat_span_hidden(span: &Span) -> Span {
 kaj rat_span_crossed_out(span: &Span) -> Span {
   ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_CROSSED_OUT)) };
 }
+kaj rat_span_not_bold(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_BOLD)) };
+}
+kaj rat_span_not_dim(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_DIM)) };
+}
+kaj rat_span_not_italic(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_ITALIC)) };
+}
+kaj rat_span_not_underlined(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_span_not_slow_blink(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_span_not_rapid_blink(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_span_not_reversed(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_REVERSED)) };
+}
+kaj rat_span_not_hidden(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_HIDDEN)) };
+}
+kaj rat_span_not_crossed_out(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_remove(rt_w(span.st, 2), RAT_MOD_CROSSED_OUT)) };
+}
 kaj rat_line_fg(line: &Line, color: songkhya) -> Line {
   ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_fg(rt_w(line.st, 4), color)) };
 }
@@ -613,6 +678,42 @@ kaj rat_line_hidden(line: &Line) -> Line {
 kaj rat_line_crossed_out(line: &Line) -> Line {
   ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_CROSSED_OUT)) };
 }
+kaj rat_line_not_bold(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_BOLD)) };
+}
+kaj rat_line_not_dim(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_DIM)) };
+}
+kaj rat_line_not_italic(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_ITALIC)) };
+}
+kaj rat_line_not_underlined(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_line_not_slow_blink(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_line_not_rapid_blink(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_line_not_reversed(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_REVERSED)) };
+}
+kaj rat_line_not_hidden(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_HIDDEN)) };
+}
+kaj rat_line_not_crossed_out(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_remove(rt_w(line.st, 4), RAT_MOD_CROSSED_OUT)) };
+}
 kaj rat_text_fg(text: &Text, color: songkhya) -> Text {
   ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_fg(rt_w(text.st, 3), color)) };
 }
@@ -654,6 +755,42 @@ kaj rat_text_hidden(text: &Text) -> Text {
 }
 kaj rat_text_crossed_out(text: &Text) -> Text {
   ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_CROSSED_OUT)) };
+}
+kaj rat_text_not_bold(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_BOLD)) };
+}
+kaj rat_text_not_dim(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_DIM)) };
+}
+kaj rat_text_not_italic(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_ITALIC)) };
+}
+kaj rat_text_not_underlined(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_text_not_slow_blink(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_text_not_rapid_blink(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_text_not_reversed(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_REVERSED)) };
+}
+kaj rat_text_not_hidden(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_HIDDEN)) };
+}
+kaj rat_text_not_crossed_out(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_remove(rt_w(text.st, 3), RAT_MOD_CROSSED_OUT)) };
 }
 kaj rat_span_black(span: &Span) -> Span {
   ferot Span { st: rt_span_with_style_buf(span.st,
@@ -784,3 +921,359 @@ kaj rat_span_on_white(span: &Span) -> Span {
     rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_WHITE)) };
 }
 
+// Named-color fg/bg shorthands for Style, Line and
+// Text, mirroring the Span set above (upstream
+// Stylize color! macro: sixteen colors, fg bare and
+// bg on_-prefixed; no reset/indexed/rgb shorthand).
+kaj rat_style_black(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_BLACK) };
+}
+kaj rat_style_on_black(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_BLACK) };
+}
+kaj rat_style_red(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_RED) };
+}
+kaj rat_style_on_red(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_RED) };
+}
+kaj rat_style_green(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_GREEN) };
+}
+kaj rat_style_on_green(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_GREEN) };
+}
+kaj rat_style_yellow(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_YELLOW) };
+}
+kaj rat_style_on_yellow(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_YELLOW) };
+}
+kaj rat_style_blue(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_BLUE) };
+}
+kaj rat_style_on_blue(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_BLUE) };
+}
+kaj rat_style_magenta(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_MAGENTA) };
+}
+kaj rat_style_on_magenta(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_MAGENTA) };
+}
+kaj rat_style_cyan(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_CYAN) };
+}
+kaj rat_style_on_cyan(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_CYAN) };
+}
+kaj rat_style_gray(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_GRAY) };
+}
+kaj rat_style_on_gray(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_GRAY) };
+}
+kaj rat_style_dark_gray(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_DARKGRAY) };
+}
+kaj rat_style_on_dark_gray(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_DARKGRAY) };
+}
+kaj rat_style_light_red(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTRED) };
+}
+kaj rat_style_on_light_red(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTRED) };
+}
+kaj rat_style_light_green(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTGREEN) };
+}
+kaj rat_style_on_light_green(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTGREEN) };
+}
+kaj rat_style_light_yellow(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTYELLOW) };
+}
+kaj rat_style_on_light_yellow(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTYELLOW) };
+}
+kaj rat_style_light_blue(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTBLUE) };
+}
+kaj rat_style_on_light_blue(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTBLUE) };
+}
+kaj rat_style_light_magenta(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTMAGENTA) };
+}
+kaj rat_style_on_light_magenta(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTMAGENTA) };
+}
+kaj rat_style_light_cyan(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_LIGHTCYAN) };
+}
+kaj rat_style_on_light_cyan(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_LIGHTCYAN) };
+}
+kaj rat_style_white(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, RAT_COLOR_WHITE) };
+}
+kaj rat_style_on_white(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, RAT_COLOR_WHITE) };
+}
+kaj rat_line_black(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_BLACK)) };
+}
+kaj rat_line_on_black(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_BLACK)) };
+}
+kaj rat_line_red(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_RED)) };
+}
+kaj rat_line_on_red(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_RED)) };
+}
+kaj rat_line_green(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_GREEN)) };
+}
+kaj rat_line_on_green(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_GREEN)) };
+}
+kaj rat_line_yellow(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_YELLOW)) };
+}
+kaj rat_line_on_yellow(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_YELLOW)) };
+}
+kaj rat_line_blue(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_BLUE)) };
+}
+kaj rat_line_on_blue(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_BLUE)) };
+}
+kaj rat_line_magenta(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_line_on_magenta(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_line_cyan(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_CYAN)) };
+}
+kaj rat_line_on_cyan(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_CYAN)) };
+}
+kaj rat_line_gray(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_GRAY)) };
+}
+kaj rat_line_on_gray(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_GRAY)) };
+}
+kaj rat_line_dark_gray(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_line_on_dark_gray(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_line_light_red(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_line_on_light_red(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_line_light_green(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_line_on_light_green(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_line_light_yellow(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_line_on_light_yellow(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_line_light_blue(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_line_on_light_blue(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_line_light_magenta(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_line_on_light_magenta(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_line_light_cyan(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_line_on_light_cyan(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_line_white(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_fg(rt_w(line.st, 4), RAT_COLOR_WHITE)) };
+}
+kaj rat_line_on_white(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st,
+    rt_style_with_bg(rt_w(line.st, 4), RAT_COLOR_WHITE)) };
+}
+kaj rat_text_black(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_BLACK)) };
+}
+kaj rat_text_on_black(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_BLACK)) };
+}
+kaj rat_text_red(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_RED)) };
+}
+kaj rat_text_on_red(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_RED)) };
+}
+kaj rat_text_green(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_GREEN)) };
+}
+kaj rat_text_on_green(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_GREEN)) };
+}
+kaj rat_text_yellow(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_YELLOW)) };
+}
+kaj rat_text_on_yellow(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_YELLOW)) };
+}
+kaj rat_text_blue(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_BLUE)) };
+}
+kaj rat_text_on_blue(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_BLUE)) };
+}
+kaj rat_text_magenta(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_text_on_magenta(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_text_cyan(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_CYAN)) };
+}
+kaj rat_text_on_cyan(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_CYAN)) };
+}
+kaj rat_text_gray(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_GRAY)) };
+}
+kaj rat_text_on_gray(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_GRAY)) };
+}
+kaj rat_text_dark_gray(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_text_on_dark_gray(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_text_light_red(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_text_on_light_red(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_text_light_green(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_text_on_light_green(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_text_light_yellow(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_text_on_light_yellow(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_text_light_blue(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_text_on_light_blue(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_text_light_magenta(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_text_on_light_magenta(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_text_light_cyan(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_text_on_light_cyan(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_text_white(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_fg(rt_w(text.st, 3), RAT_COLOR_WHITE)) };
+}
+kaj rat_text_on_white(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st,
+    rt_style_with_bg(rt_w(text.st, 3), RAT_COLOR_WHITE)) };
+}
