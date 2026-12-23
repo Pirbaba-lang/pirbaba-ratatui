@@ -147,9 +147,14 @@ is verified).
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
-found no new Pirbaba problems. RT1's hoisted-impl
-workaround was followed for the ten new widget types
-and held; RT2's width subset and RT3's missing
+found no new Pirbaba problems. RT1 bit once more in
+our own integration (CI 51218943591): the new Frame
+render helpers called List/Table/Tabs/Scrollbar
+methods whose bastobayon blocks sit after Frame.
+Fixed by calling the rat_* free functions instead
+(free-fn forward references are order-independent);
+the ten new widget impls themselves follow the
+hoisted-impl workaround and held. RT2's width subset and RT3's missing
 raw-mode/key std remain as recorded above. Inherited
 CL1 (no type aliases) forced the table cell type to be
 named TableCell instead of upstream Cell.

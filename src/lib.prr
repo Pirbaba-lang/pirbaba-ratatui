@@ -1801,29 +1801,32 @@ bastobayon Frame {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
     ferot buf.set_string(x, y, text, style);
   }
+  // Step 2 widget renders go through the rat_* free fns:
+  // their bastobayon blocks sit after Frame (RT1), and
+  // free-fn forward references are order-independent.
   kaj render_list(&ami, list: &List, area: &Rect) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot list.render(&bodlano buf, area);
+    ferot rat_list_render(list, &bodlano buf, area);
   }
   kaj render_list_stateful(&ami, list: &List, area: &Rect, state: &ListState) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot list.render_stateful(&bodlano buf, area, state);
+    ferot rat_list_render_stateful(list, &bodlano buf, area, state);
   }
   kaj render_table(&ami, table: &Table, area: &Rect) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot table.render(&bodlano buf, area);
+    ferot rat_table_render(table, &bodlano buf, area);
   }
   kaj render_table_stateful(&ami, table: &Table, area: &Rect, state: &TableState) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot table.render_stateful(&bodlano buf, area, state);
+    ferot rat_table_render_stateful(table, &bodlano buf, area, state);
   }
   kaj render_tabs(&ami, tabs: &Tabs, area: &Rect) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot tabs.render(&bodlano buf, area);
+    ferot rat_tabs_render(tabs, &bodlano buf, area);
   }
   kaj render_scrollbar(&ami, bar: &Scrollbar, area: &Rect, state: &ScrollbarState) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
-    ferot bar.render(&bodlano buf, area, state);
+    ferot rat_scrollbar_render(bar, &bodlano buf, area, state);
   }
 }
 
