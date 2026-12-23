@@ -13425,9 +13425,12 @@ kaj rte_sys_poll(rst: songkhya, timeout_ms: songkhya) -> songkhya {
   dhoro z: songkhya = rtw_wset(rst, 7, rev);
   ferot 1;
 }
-// one read(2) into the parser. Returns bytes read;
-// 0 or negative sets the eof flag (EOF and read error
-// are not distinguished: no errno surface here).
+// one read(2) into the parser. Returns bytes read.
+// Only a 0 return (real EOF) sets the eof flag; a
+// negative return is a read error (EINTR and friends,
+// no errno surface here) and must not latch EOF, or
+// the reader goes deaf for the rest of the process
+// (pty harness k phase, CI 51259018797).
 kaj rte_reader_read_once(rst: songkhya) -> songkhya {
   dhoro n: songkhya = rte_read_fd(rtw_w(rst, 5), 4096);
   jodi n > 0 {
@@ -13435,7 +13438,9 @@ kaj rte_reader_read_once(rst: songkhya) -> songkhya {
       rtw_w(rst, 5), n);
     ferot n;
   }
-  dhoro z: songkhya = rtw_wset(rst, 2, 1);
+  jodi n == 0 {
+    dhoro z: songkhya = rtw_wset(rst, 2, 1);
+  }
   ferot n;
 }
 // queue a flushed lone Esc for read(); 1 when queued
@@ -13481,7 +13486,7 @@ kaj rte_reader_poll_st(rst: songkhya,
       dhoro n0: songkhya = rte_reader_read_once(rst);
     }
     jodi r0 < 0 {
-      dhoro z0: songkhya = rtw_wset(rst, 2, 1);
+      // poll error (EINTR): not EOF, do not latch
     }
     ferot rte_reader_ready(rst);
   }
@@ -13493,7 +13498,7 @@ kaj rte_reader_poll_st(rst: songkhya,
         ferot rte_reader_queue_flush(rst);
       }
       jodi r1 < 0 {
-        dhoro z1: songkhya = rtw_wset(rst, 2, 1);
+        // poll error (EINTR): not EOF, do not latch
         ferot rte_reader_ready(rst);
       }
       dhoro n1: songkhya = rte_reader_read_once(rst);
@@ -13514,10 +13519,11 @@ kaj rte_reader_poll_st(rst: songkhya,
       ferot rte_reader_queue_flush(rst);
     }
     jodi r2 < 0 {
-      dhoro z2: songkhya = rtw_wset(rst, 2, 1);
-      ferot rte_reader_ready(rst);
+      // poll error (EINTR): retry, never latch EOF
+      dhoro z2: songkhya = 0;
+    } nahole {
+      dhoro n2: songkhya = rte_reader_read_once(rst);
     }
-    dhoro n2: songkhya = rte_reader_read_once(rst);
     jodi rte_reader_ready(rst) != 0 { ferot 1; }
     jodi rtw_w(rst, 2) != 0 { done = 1; }
   }
