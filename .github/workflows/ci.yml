@@ -86,7 +86,7 @@ jobs:
       # (=0.30.2) in tools/oracle/Cargo.toml instead.
       - name: Build ratatui oracle (real ratatui 0.30.2)
         run: cargo build --release --manifest-path tools/oracle/Cargo.toml
-      - name: Differential scene compare (25 scenes)
+      - name: Differential scene compare (39 scenes)
         env:
           PIRBABA_SCENES: tools/scenes/ratatui-scenes
           ORACLE: tools/oracle/target/release/ratatui-oracle

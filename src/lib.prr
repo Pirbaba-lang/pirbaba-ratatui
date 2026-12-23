@@ -7133,13 +7133,16 @@ kaj rsp_put_pixel(buf: &bodlano Buffer, x: songkhya, y: songkhya,
 // (upstream self.style.patch(item.style)); a bar with
 // no style patches the default style, a no-op
 kaj rsp_bar_style(st: songkhya, rec: songkhya) -> Style {
+  // rt_style_patch_buf directly: returning base.patch(&own)
+  // trips the drop checker (borrow stored in a droppable
+  // return value), CI 51227026428
   dhoro base: Style = rtw_style_at(st, 11);
   jodi rtw_w(rec, 2) == 1 {
     dhoro own: Style = rtw_style_at(rec, 3);
-    ferot base.patch(&own);
+    ferot Style { st: rt_style_patch_buf(base.st, own.st) };
   }
   dhoro blank: Style = rat_style_new();
-  ferot base.patch(&blank);
+  ferot Style { st: rt_style_patch_buf(base.st, blank.st) };
 }
 
 // upstream render_absent_column: every row of the
@@ -7737,7 +7740,9 @@ kaj rbc_patched(chart_st: songkhya, chart_off: songkhya,
     own_st: songkhya, own_off: songkhya) -> Style {
   dhoro base: Style = rtw_style_at(chart_st, chart_off);
   dhoro own: Style = rtw_style_at(own_st, own_off);
-  ferot base.patch(&own);
+  // rt_style_patch_buf directly, drop checker (see
+  // rsp_bar_style)
+  ferot Style { st: rt_style_patch_buf(base.st, own.st) };
 }
 // the text a bar shows for its value: text_value if
 // set (even empty), else the formatted value. Appended
