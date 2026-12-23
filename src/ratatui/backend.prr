@@ -80,6 +80,9 @@ bastobayon CrosstermBackend {
 // as passed (SysV-harmless). Void cfmakeraw returns
 // songkhya and is ignored. Extern names are the real
 // glibc symbols and cannot be rtb_-prefixed. ----
+// c_int alias lives here (first FFI module in splice
+// order); events.prr and calendar.prr use it too.
+prokashyo prokar c_int = songkhya32;
 bahir "C" {
   kaj tcgetattr(fd: c_int, termios: songkhya) -> c_int;
   kaj tcsetattr(fd: c_int, action: c_int, termios: songkhya) -> c_int;

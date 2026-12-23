@@ -224,8 +224,7 @@ bastobayon EventReader {
 
 // ---- FFI (RT3 workaround: no std raw-mode / key API,
 // so the reader talks to libc directly, the pirbaba-
-// libc pattern). Coordinator dedupes against slice A.
-prokashyo prokar c_int = songkhya32;
+// libc pattern). c_int alias is in backend.prr.
 bahir "C" {
   kaj read(fd: c_int, buf: songkhya, n: songkhya) -> songkhya;
   kaj poll(fds: songkhya, nfds: songkhya, timeout: c_int) -> c_int;
