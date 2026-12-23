@@ -719,7 +719,9 @@ kaj rt_in_range(cp: songkhya, lo: songkhya, hi: songkhya) -> bul {
 // ================= color =================
 // One songkhya encodes a color: named kinds 0..16 are
 // themselves; RGB is 1048576 + r*65536 + g*256 + b;
-// indexed is 2097152 + index. Components clamp to
+// indexed is 17825792 + index
+// (above the RGB maximum 1048576 + 16777215, so kind
+// decoding is unambiguous for every RGB value). Components clamp to
 // 0..255. -1 means unset (Style/Cell fg/bg only).
 kaj rat_color_named(kind: songkhya) -> songkhya {
   ferot kind;
@@ -731,11 +733,11 @@ kaj rat_color_rgb(r: songkhya, g: songkhya, b: songkhya) -> songkhya {
   ferot 1048576 + rr * 65536 + gg * 256 + bb;
 }
 kaj rat_color_indexed(i: songkhya) -> songkhya {
-  ferot 2097152 + rt_min(rt_clamp0(i), 255);
+  ferot 17825792 + rt_min(rt_clamp0(i), 255);
 }
 kaj rat_color_kind(c: songkhya) -> songkhya {
   jodi c < 0 { ferot 0 - 1; }
-  jodi c >= 2097152 { ferot RAT_COLOR_INDEXED; }
+  jodi c >= 17825792 { ferot RAT_COLOR_INDEXED; }
   jodi c >= 1048576 { ferot RAT_COLOR_RGB; }
   ferot c;
 }
@@ -753,7 +755,7 @@ kaj rat_color_b(c: songkhya) -> songkhya {
 }
 kaj rat_color_index(c: songkhya) -> songkhya {
   jodi rat_color_kind(c) != RAT_COLOR_INDEXED { ferot 0; }
-  ferot c - 2097152;
+  ferot c - 17825792;
 }
 
 // ---- color parsing (upstream Color::from_str) ----
@@ -761,7 +763,7 @@ kaj rat_color_index(c: songkhya) -> songkhya {
 // the string is not a color upstream accepts. -2 is
 // distinct from -1 (unset fg/bg) and from every valid
 // encoding (named 0..16, RGB >= 1048576, indexed
-// >= 2097152); rat_color_kind(-2) is -1, like unset.
+// >= 17825792); rat_color_kind(-2) is -1, like unset.
 // rat_color_parse_ok is the boolean form.
 //
 // Accepted, exactly as upstream 0.30.2:
