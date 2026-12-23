@@ -25,10 +25,24 @@ for ratatui-macros 0.7.2 (the macros crate ratatui
   missing -> partial (22 have / 22 partial /
   1 missing).
 - Differential: 12 macro scenes vs real
-  ratatui-macros (oracle macros feature), buffer
-  scenes 77 -> 89; cases +243 macros section.
-  CI verdict recorded in the docs commit after the
-  code run.
+  ratatui-macros (oracle macros feature; row! needs
+  a direct ratatui-widgets dep), buffer scenes
+  77 -> 89; cases +243 macros section.
+
+Proven in CI run 51287472157 on Pirbaba 0.13.1:
+pirbaba-ratatui job green (cases 2751/2751 by
+construction, PASS + exit 0 asserted, run_tests
+28/28); differential scenes exact 89/89, byte
+11/11, both repeated under NO_COLOR=1 exact,
+serde 103/103 exact with both roundtrips 103/103,
+pty PASS; layout matrix 1819/1820 — the one
+mismatch is the known degenerate f0-fam34 record
+whose vertex flips between oracle runs (documented
+in README/PARITY, not chased), so the differential
+job is red on that record alone. Fix rounds:
+51283419590 (&($x) borrow syntax in macro bodies),
+51284550081 (oracle row! E0433). Largest module
+canvas.prr 128,489 bytes; macros.prr 48,999 bytes.
 
 ## 0.11.0
 
