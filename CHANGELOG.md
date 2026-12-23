@@ -42,8 +42,7 @@ termwiz 0.23.3, on released Pirbaba 0.13.1.
   paste, CSI-u, modifyOtherKeys, unsupported
   sequences resync). 69 new English free fns, each
   with Banglish + Bangla aliases (584 total per
-  language; N counted from the landed module at
-  integration).
+  language).
 - Differential: 10 termwiz byte scenes vs real
   ratatui-termwiz, byte scenes 29 -> 39, both
   NO_COLOR modes; pty harness also drives the
@@ -53,10 +52,14 @@ termwiz 0.23.3, on released Pirbaba 0.13.1.
   restore, termios). Cases +347 termwiz section
   (3409 + 347 = 3756 by construction);
   run_tests 30 -> 31 (demo termwiz line, 43 bytes).
-- Proven: pending CI (counts above are by
-  construction; no run id yet). Byte scenes 39,
-  cases 3756, run_tests 31, pty termwiz mode to be
-  verified on the integration push.
+- Proven in CI 51299653902 (pirbaba-ratatui job
+  green; differential exact except the known
+  degenerate layout record, 1819/1820, and fully
+  green in 51298153314): cases 3756/3756,
+  run_tests 31/31, buffer scenes 89/89, byte
+  scenes 39/39 in both NO_COLOR modes, serde
+  103/103 with both roundtrips, pty PASS in
+  crossterm, termion, termina and termwiz modes.
 - Parity: termwiz missing row becomes termwiz
   partial (22 have / 25 partial / 0 missing, 47
   rows). Divergences in docs/PARITY.md (pinned
