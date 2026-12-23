@@ -15504,6 +15504,14 @@ kaj rte_reader_queue_resize(rst: songkhya) -> songkhya {
 // poll error (errno in word 8). pollfd: fd i32 @0,
 // events i16 @4, revents i16 @6, 8 bytes each.
 kaj rte_sys_poll(rst: songkhya, timeout_ms: songkhya) -> songkhya {
+  // a winch byte may already sit in the pipe (signal
+  // landed between polls, or poll returned EINTR
+  // before noticing the pipe): drain first
+  jodi rte_winch_drain(rst) == 1 {
+    dhoro q0: songkhya = rte_reader_queue_resize(rst);
+    dhoro z0: songkhya = rtw_wset(rst, 7, 0);
+    ferot 1;
+  }
   dhoro pfd: songkhya = rtw_w(rst, 6);
   dhoro bodlano t: songkhya = timeout_ms;
   jodi t < 0 - 1 { t = 0 - 1; }
