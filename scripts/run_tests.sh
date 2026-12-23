@@ -17,7 +17,7 @@ pass=0; fail=0
 build_pkg() { # dir
   (cd "$1" && rm -rf vendor pirbaba.lock && "$PIRBABA" fetch >/dev/null && "$PIRBABA" build >/dev/null)
 }
-for pkg in examples/demo examples/consumer tests/cases tools/scenes; do
+for pkg in examples/demo examples/consumer examples/interactive tests/cases tools/scenes; do
   if build_pkg "$pkg"; then pass=$((pass+1)); echo "ok build $pkg"
   else fail=$((fail+1)); echo "FAIL build $pkg"; fi
 done
@@ -51,9 +51,11 @@ check "demo traffic"    0 "Traffic" - examples/demo/demo
 check "demo sales"      0 "Sales" - examples/demo/demo
 check "demo world"      0 "World" - examples/demo/demo
 check "demo trend"      0 "Trend" - examples/demo/demo
-check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1" - examples/consumer/consumer
+check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2" - examples/consumer/consumer
 check "scenes header"   0 "SCENE plain-title 20x5" - tools/scenes/ratatui-scenes
 check "scenes last"     0 "SCENE chart-bar 36x15" - tools/scenes/ratatui-scenes
+check "scenes bytes first" 0 "BYTESCENE bytes-plain" - tools/scenes/ratatui-scenes
+check "scenes bytes last"  0 "BYTESCENE bytes-clear-cursor" - tools/scenes/ratatui-scenes
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

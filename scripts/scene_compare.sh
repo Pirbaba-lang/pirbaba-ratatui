@@ -12,6 +12,11 @@
 # 1 on divergence (diff shown), 2 on usage/setup error.
 
 set -u
+# Crossterm honours NO_COLOR (colour commands degrade
+# to ESC[m); unset it so byte scenes mean the same
+# everywhere. The Pirbaba backend does not honour
+# NO_COLOR yet (documented in docs/PARITY.md).
+unset NO_COLOR
 
 PIRBABA_SCENES=${PIRBABA_SCENES:-tools/scenes/ratatui-scenes}
 ORACLE=${ORACLE:-tools/oracle/target/release/ratatui-oracle}
@@ -51,21 +56,29 @@ pirbaba_total=$(grep -c '^SCENE ' "$SCENE_OUT/pirbaba.txt" || true)
 if [ "$total" != "$pirbaba_total" ]; then
     echo "scene_compare: scene count differs: pirbaba=$pirbaba_total oracle=$total" >&2
 fi
+byte_total=$(grep -c '^BYTESCENE ' "$SCENE_OUT/oracle.txt" || true)
+pirbaba_byte_total=$(grep -c '^BYTESCENE ' "$SCENE_OUT/pirbaba.txt" || true)
+if [ "$byte_total" != "$pirbaba_byte_total" ]; then
+    echo "scene_compare: byte scene count differs: pirbaba=$pirbaba_byte_total oracle=$byte_total" >&2
+fi
 
-# Count scenes whose whole block (header, rows, END)
-# matches the oracle block of the same name.
-exact=$(awk '
-  FNR == NR { if ($0 ~ /^SCENE /) name = $2; oracle[name] = oracle[name] $0 "\n"; next }
-  { if ($0 ~ /^SCENE /) name = $2; pirbaba[name] = pirbaba[name] $0 "\n" }
-  END { n = 0; for (name in oracle) if (oracle[name] == pirbaba[name]) n++; print n }
+# Count blocks whose whole text (header, body, END)
+# matches the oracle block of the same name, buffer
+# scenes and byte scenes counted separately.
+counts=$(awk '
+  FNR == NR { if ($0 ~ /^(SCENE|BYTESCENE) /) { name = $2; kind[name] = $1 } oracle[name] = oracle[name] $0 "\n"; next }
+  { if ($0 ~ /^(SCENE|BYTESCENE) /) name = $2; pirbaba[name] = pirbaba[name] $0 "\n" }
+  END { s = 0; b = 0; for (name in oracle) if (oracle[name] == pirbaba[name]) { if (kind[name] == "BYTESCENE") b++; else s++ } print s, b }
 ' "$SCENE_OUT/oracle.txt" "$SCENE_OUT/pirbaba.txt")
+exact=${counts% *}
+byte_exact=${counts#* }
 
 if cmp -s "$SCENE_OUT/pirbaba.txt" "$SCENE_OUT/oracle.txt"; then
-    echo "scenes exact $exact/$total"
+    echo "scenes exact $exact/$total bytes exact $byte_exact/$byte_total"
     exit 0
 fi
 
-echo "scenes exact $exact/$total"
+echo "scenes exact $exact/$total bytes exact $byte_exact/$byte_total"
 echo "---- diff (oracle vs pirbaba) ----"
 diff -u "$SCENE_OUT/oracle.txt" "$SCENE_OUT/pirbaba.txt" || true
 exit 1

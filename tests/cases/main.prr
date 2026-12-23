@@ -5122,6 +5122,10 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = chart_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_backend();
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_events();
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -5129,4 +5133,815 @@ kaj mul() -> songkhya {
   dhoro q5: songkhya = chhapao_line("");
   jodi pass == total { ferot 0; }
   ferot 1;
+}
+// Backend cases (Step 5 slice A). Coordinator: call
+// cases_backend() from mul like the other sections; it
+// returns pass * 1000 + total. No tty is touched: raw
+// mode is asserted through the pure flag math and the
+// not-enabled state only, and nothing writes to stdout
+// (draw output is captured with rat_backend_draw_to).
+//
+// Expected escape sequences are built byte by byte:
+// lekha literals have no ESC escape in the existing
+// cases (they assert "[1;1H" substrings plus has_byte
+// 27), so exact-output cases compare nijlekha to
+// nijlekha with backend_eq_buf below.
+
+kaj backend_exp_esc(exp: &bodlano nijlekha, tail: &lekha) -> songkhya {
+  dhoro e: bul = bait_jog(exp, 27);
+  dhoro ok: bul = lekha_jog(exp, tail);
+  ferot 1;
+}
+kaj backend_exp_text(exp: &bodlano nijlekha, text: &lekha) -> songkhya {
+  dhoro ok: bul = lekha_jog(exp, text);
+  ferot 1;
+}
+// the reset tail (fg, bg, underline, attribute) every crossterm draw ends with
+kaj backend_exp_reset(exp: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = backend_exp_esc(exp, "[39m");
+  dhoro b: songkhya = backend_exp_esc(exp, "[49m");
+  dhoro c: songkhya = backend_exp_esc(exp, "[59m");
+  dhoro d: songkhya = backend_exp_esc(exp, "[0m");
+  ferot 1;
+}
+kaj backend_eq_buf(name: &lekha, got: &nijlekha, want: &nijlekha) -> songkhya {
+  dhoro bodlano same: songkhya = 1;
+  jodi nijlekha_doirgho(got) != nijlekha_doirgho(want) { same = 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(want) {
+    jodi i < nijlekha_doirgho(got) {
+      jodi nijlekha_bait_e(got, i) != nijlekha_bait_e(want, i) { same = 0; }
+    }
+    i = i + 1;
+  }
+  jodi same == 1 { ferot 1; }
+  dhoro a: songkhya = chhapao("FAIL ");
+  dhoro b: songkhya = chhapao(name);
+  dhoro c: songkhya = chhapao(" got-len=");
+  dhoro d: songkhya = print_num(nijlekha_doirgho(got));
+  dhoro e: songkhya = chhapao(" want-len=");
+  dhoro f: songkhya = print_num(nijlekha_doirgho(want));
+  dhoro g: songkhya = chhapao_line("");
+  ferot 0;
+}
+
+kaj cases_backend() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano exp: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano exp);
+
+  // Command sequences: exact bytes + byte count.
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n1: songkhya = backend_exp_esc(&bodlano exp, "[?1049h");
+  t = t + 1; p = p + eq_num("enter alt screen bytes", rat_enter_alternate_screen(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("enter alt screen seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n2: songkhya = backend_exp_esc(&bodlano exp, "[?1049l");
+  t = t + 1; p = p + eq_num("leave alt screen bytes", rat_leave_alternate_screen(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("leave alt screen seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n3: songkhya = backend_exp_esc(&bodlano exp, "[?25l");
+  t = t + 1; p = p + eq_num("hide cursor bytes", rat_hide_cursor(&bodlano out), 6);
+  t = t + 1; p = p + backend_eq_buf("hide cursor seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n4: songkhya = backend_exp_esc(&bodlano exp, "[?25h");
+  t = t + 1; p = p + eq_num("show cursor bytes", rat_show_cursor(&bodlano out), 6);
+  t = t + 1; p = p + backend_eq_buf("show cursor seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n5: songkhya = backend_exp_esc(&bodlano exp, "[?1000h");
+  dhoro n6: songkhya = backend_exp_esc(&bodlano exp, "[?1002h");
+  dhoro n7: songkhya = backend_exp_esc(&bodlano exp, "[?1003h");
+  dhoro n8: songkhya = backend_exp_esc(&bodlano exp, "[?1006h");
+  t = t + 1; p = p + eq_num("enable mouse bytes", rat_enable_mouse_capture(&bodlano out), 32);
+  t = t + 1; p = p + backend_eq_buf("enable mouse seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n9: songkhya = backend_exp_esc(&bodlano exp, "[?1006l");
+  dhoro n10: songkhya = backend_exp_esc(&bodlano exp, "[?1003l");
+  dhoro n11: songkhya = backend_exp_esc(&bodlano exp, "[?1002l");
+  dhoro n12: songkhya = backend_exp_esc(&bodlano exp, "[?1000l");
+  t = t + 1; p = p + eq_num("disable mouse bytes", rat_disable_mouse_capture(&bodlano out), 32);
+  t = t + 1; p = p + backend_eq_buf("disable mouse seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n13: songkhya = backend_exp_esc(&bodlano exp, "[?2004h");
+  t = t + 1; p = p + eq_num("enable paste bytes", rat_enable_bracketed_paste(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("enable paste seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n14: songkhya = backend_exp_esc(&bodlano exp, "[?2004l");
+  t = t + 1; p = p + eq_num("disable paste bytes", rat_disable_bracketed_paste(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("disable paste seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n15: songkhya = backend_exp_esc(&bodlano exp, "[?1004h");
+  t = t + 1; p = p + eq_num("enable focus bytes", rat_enable_focus_tracking(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("enable focus seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n16: songkhya = backend_exp_esc(&bodlano exp, "[?1004l");
+  t = t + 1; p = p + eq_num("disable focus bytes", rat_disable_focus_tracking(&bodlano out), 8);
+  t = t + 1; p = p + backend_eq_buf("disable focus seq", &out, &exp);
+
+  // Clear + cursor position.
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n17: songkhya = backend_exp_esc(&bodlano exp, "[2J");
+  t = t + 1; p = p + eq_num("clear bytes", rat_backend_clear_to(&bodlano out), 4);
+  t = t + 1; p = p + backend_eq_buf("clear seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n18: songkhya = backend_exp_esc(&bodlano exp, "[2K");
+  t = t + 1; p = p + eq_num("clear line bytes", rat_backend_clear_line_to(&bodlano out), 4);
+  t = t + 1; p = p + backend_eq_buf("clear line seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n19: songkhya = backend_exp_esc(&bodlano exp, "[5;4H");
+  t = t + 1; p = p + eq_num("cursor pos bytes", rat_backend_set_cursor_position_to(3, 4, &bodlano out), 6);
+  t = t + 1; p = p + backend_eq_buf("cursor pos seq", &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro n20: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  t = t + 1; p = p + eq_num("cursor origin bytes", rat_backend_set_cursor_position_to(0, 0, &bodlano out), 6);
+  t = t + 1; p = p + backend_eq_buf("cursor origin seq", &out, &exp);
+
+  // Raw-mode flag math (cfmakeraw, no tty).
+  t = t + 1; p = p + eq_num("raw iflag", rat_raw_mode_flags(2047, 0, 0, 0, 0), 548);
+  t = t + 1; p = p + eq_num("raw iflag zero", rat_raw_mode_flags(0, 0, 0, 0, 0), 0);
+  t = t + 1; p = p + eq_num("raw oflag", rat_raw_mode_flags(0, 3, 0, 0, 1), 2);
+  t = t + 1; p = p + eq_num("raw cflag cs8", rat_raw_mode_flags(0, 0, 0, 0, 2), 48);
+  t = t + 1; p = p + eq_num("raw cflag clear", rat_raw_mode_flags(0, 0, 511, 0, 2), 255);
+  t = t + 1; p = p + eq_num("raw lflag", rat_raw_mode_flags(0, 0, 0, 65535, 3), 32692);
+  t = t + 1; p = p + eq_num("raw lflag zero", rat_raw_mode_flags(0, 0, 0, 0, 3), 0);
+  t = t + 1; p = p + eq_num("raw flags bad which", rat_raw_mode_flags(1, 1, 1, 1, 4), 0 - 1);
+  // Not enabled in the test process; disable is a no-op.
+  t = t + 1; p = p + eq_num("raw not enabled", rat_raw_mode_is_enabled(), 0);
+  t = t + 1; p = p + eq_num("raw disable noop", rat_raw_mode_disable(), 0);
+
+  // Backend size sanity (ioctl or the 80x24 fallback).
+  dhoro bodlano backend: CrosstermBackend = rat_backend_new();
+  dhoro bodlano bsize: Size = rat_backend_size(&backend);
+  dhoro bodlano size_ok: songkhya = 0;
+  jodi bsize.width() > 0 {
+    jodi bsize.height() > 0 { size_ok = 1; }
+  }
+  t = t + 1; p = p + eq_num("backend size positive", size_ok, 1);
+  dhoro bodlano msize: Size = backend.size();
+  t = t + 1; p = p + eq_num("backend method size width", msize.width(), bsize.width());
+  t = t + 1; p = p + eq_num("backend method size height", msize.height(), bsize.height());
+
+  // Draw: plain text, one MoveTo, no colour (Reset
+  // default), contiguous second cell, reset tail (fg, bg, underline, attribute).
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano prev: Buffer = rat_buffer_empty(4, 2);
+  dhoro bodlano cur: Buffer = rat_buffer_empty(4, 2);
+  z = cur.set_string(0, 0, "hi", &plain);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e1: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e2: songkhya = backend_exp_text(&bodlano exp, "hi");
+  dhoro e3: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw plain count", rat_backend_draw_to(&backend, &prev, &cur, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw plain seq", &out, &exp);
+  // Identical buffers: no cells, reset tail (fg, bg, underline, attribute) only.
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e4: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw identical count", rat_backend_draw_to(&backend, &cur, &cur, &bodlano out), 0);
+  t = t + 1; p = p + backend_eq_buf("draw identical seq", &out, &exp);
+
+  // Draw: fg change between cells (crossterm ANSI
+  // palette form; ratatui Red = DarkRed = 1, Green =
+  // DarkGreen = 2).
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano cur2: Buffer = rat_buffer_empty(4, 1);
+  z = cur2.set_string(0, 0, "a", &red);
+  z = cur2.set_string(1, 0, "b", &green);
+  dhoro bodlano prev2: Buffer = rat_buffer_empty(4, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e5: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e6: songkhya = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  dhoro e7: songkhya = backend_exp_text(&bodlano exp, "a");
+  dhoro e8: songkhya = backend_exp_esc(&bodlano exp, "[38;5;2m");
+  dhoro e9: songkhya = backend_exp_text(&bodlano exp, "b");
+  dhoro e10: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw fg count", rat_backend_draw_to(&backend, &prev2, &cur2, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw fg seq", &out, &exp);
+
+  // Draw: fg and bg change together, one SetColors
+  // sequence (Blue = DarkBlue = 4).
+  dhoro bodlano red_blue: Style = rat_style_new();
+  z = red_blue.fg(rat_color_named(RAT_COLOR_RED));
+  z = red_blue.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano cur3: Buffer = rat_buffer_empty(4, 1);
+  z = cur3.set_string(0, 0, "x", &red_blue);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e11: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e12: songkhya = backend_exp_esc(&bodlano exp, "[38;5;1;48;5;4m");
+  dhoro e13: songkhya = backend_exp_text(&bodlano exp, "x");
+  dhoro e14: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw fg bg count", rat_backend_draw_to(&backend, &prev2, &cur3, &bodlano out), 1);
+  t = t + 1; p = p + backend_eq_buf("draw fg bg seq", &out, &exp);
+
+  // Draw: modifier on then off (Bold 1, then
+  // NormalIntensity 22).
+  dhoro bodlano bold: Style = rat_style_new();
+  z = bold.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano cur4: Buffer = rat_buffer_empty(4, 1);
+  z = cur4.set_string(0, 0, "a", &bold);
+  z = cur4.set_string(1, 0, "b", &plain);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e15: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e16: songkhya = backend_exp_esc(&bodlano exp, "[1m");
+  dhoro e17: songkhya = backend_exp_text(&bodlano exp, "a");
+  dhoro e18: songkhya = backend_exp_esc(&bodlano exp, "[22m");
+  dhoro e19: songkhya = backend_exp_text(&bodlano exp, "b");
+  dhoro e20: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw bold count", rat_backend_draw_to(&backend, &prev2, &cur4, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw bold seq", &out, &exp);
+
+  // Draw: bold to dim (NormalIntensity clears both,
+  // then Dim re-added: 22 then 2).
+  dhoro bodlano dim: Style = rat_style_new();
+  z = dim.add_modifier(RAT_MOD_DIM);
+  dhoro bodlano cur5: Buffer = rat_buffer_empty(4, 1);
+  z = cur5.set_string(0, 0, "a", &bold);
+  z = cur5.set_string(1, 0, "b", &dim);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e21: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e22: songkhya = backend_exp_esc(&bodlano exp, "[1m");
+  dhoro e23: songkhya = backend_exp_text(&bodlano exp, "a");
+  dhoro e24: songkhya = backend_exp_esc(&bodlano exp, "[22m");
+  dhoro e25: songkhya = backend_exp_esc(&bodlano exp, "[2m");
+  dhoro e26: songkhya = backend_exp_text(&bodlano exp, "b");
+  dhoro e27: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw bold dim count", rat_backend_draw_to(&backend, &prev2, &cur5, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw bold dim seq", &out, &exp);
+
+  // Draw: gap forces a MoveTo to the changed cell.
+  dhoro bodlano cur6: Buffer = rat_buffer_empty(4, 2);
+  z = cur6.set_string(2, 1, "a", &plain);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e28: songkhya = backend_exp_esc(&bodlano exp, "[2;3H");
+  dhoro e29: songkhya = backend_exp_text(&bodlano exp, "a");
+  dhoro e30: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw gap count", rat_backend_draw_to(&backend, &prev, &cur6, &bodlano out), 1);
+  t = t + 1; p = p + backend_eq_buf("draw gap seq", &out, &exp);
+
+  // Draw: wide glyph, next cell contiguous after its
+  // two columns (no MoveTo), skip cell not counted.
+  dhoro bodlano cur7: Buffer = rat_buffer_empty(4, 1);
+  z = cur7.set_string(0, 0, "한a", &plain);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e31: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e32: songkhya = backend_exp_text(&bodlano exp, "한a");
+  dhoro e33: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw wide count", rat_backend_draw_to(&backend, &prev2, &cur7, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw wide seq", &out, &exp);
+
+  // Draw: wide glyph then a gap (MoveTo past the gap).
+  dhoro bodlano cur8: Buffer = rat_buffer_empty(5, 1);
+  z = cur8.set_string(0, 0, "한", &plain);
+  z = cur8.set_string(3, 0, "b", &plain);
+  dhoro bodlano prev8: Buffer = rat_buffer_empty(5, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  dhoro e34: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
+  dhoro e35: songkhya = backend_exp_text(&bodlano exp, "한");
+  dhoro e36: songkhya = backend_exp_esc(&bodlano exp, "[1;4H");
+  dhoro e37: songkhya = backend_exp_text(&bodlano exp, "b");
+  dhoro e38: songkhya = backend_exp_reset(&bodlano exp);
+  t = t + 1; p = p + eq_num("draw wide gap count", rat_backend_draw_to(&backend, &prev8, &cur8, &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("draw wide gap seq", &out, &exp);
+
+  // Terminal glue: sized from the backend, autoresize
+  // reports 0 or 1 (no stdout draw in cases).
+  dhoro bodlano term: Terminal = rat_terminal_new_crossterm();
+  dhoro bodlano term_ok: songkhya = 0;
+  jodi term.area().width() > 0 {
+    jodi term.area().height() > 0 { term_ok = 1; }
+  }
+  t = t + 1; p = p + eq_num("terminal crossterm area", term_ok, 1);
+  dhoro resized: songkhya = rat_terminal_autoresize(&bodlano term);
+  dhoro bodlano resized_ok: songkhya = 0;
+  jodi resized == 0 { resized_ok = 1; }
+  jodi resized == 1 { resized_ok = 1; }
+  t = t + 1; p = p + eq_num("terminal autoresize rc", resized_ok, 1);
+
+  ferot p * 1000 + t;
+}
+// Step 5 slice B cases: events. Coordinator: insert
+// into tests/cases/main.prr with the other sections
+// and call from mul() like the rest (pass * 1000 +
+// total). No ESC / control-byte string literal exists
+// in this codebase (only \n \t \r style escapes), so
+// byte strings are built with bait_jog into a nijlekha
+// and fed through the nijlekha_lekha view. The stdin
+// reader is constructed but never polled here: CI
+// stdin is not a terminal and poll/read would consume
+// whatever the harness provides; reader behaviour is
+// covered by the parser cases plus manual terminal
+// checks.
+
+kaj evc_feed_esc(p: &bodlano EventParser, s: &lekha) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, 27);
+  dhoro c: bul = lekha_jog(&bodlano tmp, s);
+  ferot rat_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+kaj evc_feed_byte(p: &bodlano EventParser,
+    byte: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, byte);
+  ferot rat_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+// one event from a plain byte string
+kaj evc_str(s: &lekha) -> Event {
+  dhoro bodlano p: EventParser = rat_event_parser_new();
+  dhoro n: songkhya = p.feed(s);
+  ferot p.next();
+}
+// one event from ESC + s (CSI / SS3 / Alt forms)
+kaj evc_esc(s: &lekha) -> Event {
+  dhoro bodlano p: EventParser = rat_event_parser_new();
+  dhoro n: songkhya = evc_feed_esc(&bodlano p, s);
+  ferot p.next();
+}
+kaj evc_byte(byte: songkhya) -> Event {
+  dhoro bodlano p: EventParser = rat_event_parser_new();
+  dhoro n: songkhya = evc_feed_byte(&bodlano p, byte);
+  ferot p.next();
+}
+// 4 assertions: kind KEY, code, ch, mods
+kaj evc_key(name: &lekha, ev: &Event, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_KEY);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.ch(), ch);
+  p = p + eq_num(name, ev.mods(), mods);
+  ferot p;
+}
+kaj evc_str_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = evc_str(s);
+  ferot evc_key(name, &ev, code, ch, mods);
+}
+kaj evc_esc_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = evc_esc(s);
+  ferot evc_key(name, &ev, code, ch, mods);
+}
+kaj evc_byte_key(name: &lekha, byte: songkhya, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = evc_byte(byte);
+  ferot evc_key(name, &ev, code, ch, mods);
+}
+// 6 assertions: kind MOUSE, code, button, x, y, mods
+kaj evc_esc_mouse(name: &lekha, s: &lekha, code: songkhya,
+    button: songkhya, x: songkhya, y: songkhya,
+    mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = evc_esc(s);
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_MOUSE);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.button(), button);
+  p = p + eq_num(name, ev.x(), x);
+  p = p + eq_num(name, ev.y(), y);
+  p = p + eq_num(name, ev.mods(), mods);
+  ferot p;
+}
+
+kaj cases_events() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro o0: songkhya = nijlekha_shuru(&bodlano out);
+  // construction only; no stdin IO in cases (above)
+  dhoro bodlano reader: EventReader = rat_event_reader_new();
+
+  // ---- plain bytes ----
+  t = t + 4; p = p + evc_str_key("ev char a", "a",
+    RAT_KEY_CHAR, 97, 0);
+  t = t + 4; p = p + evc_str_key("ev char A shift", "A",
+    RAT_KEY_CHAR, 65, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + evc_str_key("ev char space", " ",
+    RAT_KEY_CHAR, 32, 0);
+  t = t + 4; p = p + evc_str_key("ev char digit", "7",
+    RAT_KEY_CHAR, 55, 0);
+  // Bangla ka U+0995, three UTF-8 bytes
+  t = t + 4; p = p + evc_str_key("ev char bangla", "ক",
+    RAT_KEY_CHAR, 2453, 0);
+  // emoji U+1F600, four UTF-8 bytes
+  t = t + 4; p = p + evc_str_key("ev char emoji", "😀",
+    RAT_KEY_CHAR, 128512, 0);
+  t = t + 4; p = p + evc_byte_key("ev enter cr", 13,
+    RAT_KEY_ENTER, 0, 0);
+  t = t + 4; p = p + evc_byte_key("ev enter lf", 10,
+    RAT_KEY_ENTER, 0, 0);
+  t = t + 4; p = p + evc_byte_key("ev tab", 9,
+    RAT_KEY_TAB, 0, 0);
+  t = t + 4; p = p + evc_byte_key("ev backspace del", 127,
+    RAT_KEY_BACKSPACE, 0, 0);
+  t = t + 4; p = p + evc_byte_key("ev backspace bs", 8,
+    RAT_KEY_BACKSPACE, 0, 0);
+  t = t + 4; p = p + evc_byte_key("ev ctrl c", 3,
+    RAT_KEY_CHAR, 99, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_byte_key("ev ctrl a", 1,
+    RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_byte_key("ev ctrl z", 26,
+    RAT_KEY_CHAR, 122, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_byte_key("ev ctrl space", 0,
+    RAT_KEY_CHAR, 32, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_byte_key("ev ctrl underscore", 31,
+    RAT_KEY_CHAR, 95, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev alt x", "x",
+    RAT_KEY_CHAR, 120, RAT_KEYMOD_ALT);
+  t = t + 4; p = p + evc_esc_key("ev alt shift X", "X",
+    RAT_KEY_CHAR, 88, RAT_KEYMOD_ALT + RAT_KEYMOD_SHIFT);
+
+  // ---- CSI letter finals ----
+  t = t + 4; p = p + evc_esc_key("ev up", "[A",
+    RAT_KEY_UP, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev down", "[B",
+    RAT_KEY_DOWN, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev right", "[C",
+    RAT_KEY_RIGHT, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev left", "[D",
+    RAT_KEY_LEFT, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev ctrl up", "[1;5A",
+    RAT_KEY_UP, 0, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev shift right", "[1;2C",
+    RAT_KEY_RIGHT, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + evc_esc_key("ev alt left", "[1;3D",
+    RAT_KEY_LEFT, 0, RAT_KEYMOD_ALT);
+  t = t + 4; p = p + evc_esc_key("ev super down", "[1;9B",
+    RAT_KEY_DOWN, 0, RAT_KEYMOD_SUPER);
+  t = t + 4; p = p + evc_esc_key("ev home H", "[H",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev end F", "[F",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev backtab", "[Z",
+    RAT_KEY_BACKTAB, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + evc_esc_key("ev ctrl F1", "[1;5P",
+    RAT_KEY_F, 1, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev ctrl F3", "[1;5R",
+    RAT_KEY_F, 3, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev F4 S", "[1;1S",
+    RAT_KEY_F, 4, 0);
+
+  // ---- CSI tilde keys ----
+  t = t + 4; p = p + evc_esc_key("ev home 1~", "[1~",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev home 7~", "[7~",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev end 4~", "[4~",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev end 8~", "[8~",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev insert", "[2~",
+    RAT_KEY_INSERT, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev delete", "[3~",
+    RAT_KEY_DELETE, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev ctrl delete", "[3;5~",
+    RAT_KEY_DELETE, 0, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev page up", "[5~",
+    RAT_KEY_PAGE_UP, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev page down", "[6~",
+    RAT_KEY_PAGE_DOWN, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev F1 11~", "[11~",
+    RAT_KEY_F, 1, 0);
+  t = t + 4; p = p + evc_esc_key("ev F5 15~", "[15~",
+    RAT_KEY_F, 5, 0);
+  t = t + 4; p = p + evc_esc_key("ev F12 24~", "[24~",
+    RAT_KEY_F, 12, 0);
+  t = t + 4; p = p + evc_esc_key("ev modifyOtherKeys ctrl a",
+    "[27;5;97~", RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+
+  // ---- SS3 ----
+  t = t + 4; p = p + evc_esc_key("ev ss3 F1", "OP",
+    RAT_KEY_F, 1, 0);
+  t = t + 4; p = p + evc_esc_key("ev ss3 F4", "OS",
+    RAT_KEY_F, 4, 0);
+  t = t + 4; p = p + evc_esc_key("ev ss3 up", "OA",
+    RAT_KEY_UP, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev ss3 home", "OH",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev ss3 end", "OF",
+    RAT_KEY_END, 0, 0);
+
+  // ---- kitty CSI u ----
+  t = t + 4; p = p + evc_esc_key("ev kitty ctrl a", "[97;5u",
+    RAT_KEY_CHAR, 97, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + evc_esc_key("ev kitty esc", "[27u",
+    RAT_KEY_ESC, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev kitty kp0", "[57399u",
+    RAT_KEY_CHAR, 48, 0);
+  t = t + 4; p = p + evc_esc_key("ev kitty kp enter", "[57414u",
+    RAT_KEY_ENTER, 0, 0);
+  t = t + 4; p = p + evc_esc_key("ev kitty F13", "[57376u",
+    RAT_KEY_F, 13, 0);
+  t = t + 4; p = p + evc_esc_key("ev kitty left shift null",
+    "[57441u", RAT_KEY_NULL, 57441, 0);
+  dhoro bodlano kitty_rel: Event = evc_esc("[97;5:3u");
+  t = t + 1; p = p + eq_num("ev kitty release kind",
+    kitty_rel.key_kind(), RAT_KEY_RELEASE);
+  t = t + 1; p = p + eq_num("ev kitty release ch",
+    kitty_rel.ch(), 97);
+  dhoro bodlano kitty_rep: Event = evc_esc("[97;5:2u");
+  t = t + 1; p = p + eq_num("ev kitty repeat kind",
+    kitty_rep.key_kind(), RAT_KEY_REPEAT);
+  dhoro bodlano kitty_press: Event = evc_esc("[97;5:1u");
+  t = t + 1; p = p + eq_num("ev kitty press kind",
+    kitty_press.key_kind(), RAT_KEY_PRESS);
+  dhoro bodlano del_rel: Event = evc_esc("[3;5:3~");
+  t = t + 1; p = p + eq_num("ev delete release kind",
+    del_rel.key_kind(), RAT_KEY_RELEASE);
+
+  // ---- SGR mouse ----
+  t = t + 6; p = p + evc_esc_mouse("ev mouse down left",
+    "[<0;10;5M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 9, 4, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse up left",
+    "[<0;10;5m", RAT_MOUSE_UP, RAT_MOUSE_LEFT, 9, 4, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse down right",
+    "[<2;1;1M", RAT_MOUSE_DOWN, RAT_MOUSE_RIGHT, 0, 0, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse down middle",
+    "[<1;3;2M", RAT_MOUSE_DOWN, RAT_MOUSE_MIDDLE, 2, 1, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse drag left",
+    "[<32;3;4M", RAT_MOUSE_DRAG, RAT_MOUSE_LEFT, 2, 3, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse moved",
+    "[<35;3;4M", RAT_MOUSE_MOVED, RAT_MOUSE_NONE, 2, 3, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse scroll up",
+    "[<64;1;1M", RAT_MOUSE_SCROLL_UP, RAT_MOUSE_NONE, 0, 0, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse scroll down",
+    "[<65;1;1M", RAT_MOUSE_SCROLL_DOWN, RAT_MOUSE_NONE, 0, 0, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse scroll left",
+    "[<66;1;1M", RAT_MOUSE_SCROLL_LEFT, RAT_MOUSE_NONE, 0, 0, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse scroll right",
+    "[<67;1;1M", RAT_MOUSE_SCROLL_RIGHT, RAT_MOUSE_NONE, 0, 0, 0);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse ctrl down",
+    "[<16;2;2M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 1, 1,
+    RAT_KEYMOD_CONTROL);
+  t = t + 6; p = p + evc_esc_mouse("ev mouse shift alt drag",
+    "[<44;2;2M", RAT_MOUSE_DRAG, RAT_MOUSE_LEFT, 1, 1,
+    RAT_KEYMOD_SHIFT + RAT_KEYMOD_ALT);
+
+  // ---- focus and cursor position report ----
+  dhoro bodlano focus_in: Event = evc_esc("[I");
+  t = t + 1; p = p + eq_num("ev focus gained",
+    focus_in.kind(), RAT_EVENT_FOCUS_GAINED);
+  dhoro bodlano focus_out: Event = evc_esc("[O");
+  t = t + 1; p = p + eq_num("ev focus lost",
+    focus_out.kind(), RAT_EVENT_FOCUS_LOST);
+  dhoro bodlano cpr: Event = evc_esc("[24;80R");
+  t = t + 1; p = p + eq_num("ev cpr kind none",
+    cpr.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev cpr x", cpr.x(), 79);
+  t = t + 1; p = p + eq_num("ev cpr y", cpr.y(), 23);
+  t = t + 1; p = p + eq_num("ev cpr width", cpr.width(), 80);
+  t = t + 1; p = p + eq_num("ev cpr height", cpr.height(), 24);
+  t = t + 1; p = p + eq_num("ev text of non-paste",
+    rat_event_text(&cpr, &bodlano out), 0);
+
+  // ---- queueing, feed return, pending ----
+  dhoro bodlano qp: EventParser = rat_event_parser_new();
+  t = t + 1; p = p + eq_num("ev feed returns buffered",
+    qp.feed("abc"), 3);
+  t = t + 1; p = p + eq_num("ev feed accumulates",
+    qp.feed("de"), 5);
+  t = t + 1; p = p + eq_num("ev pending before next",
+    qp.pending(), 5);
+  dhoro bodlano q1: Event = qp.next();
+  t = t + 1; p = p + eq_num("ev queue first", q1.ch(), 97);
+  dhoro bodlano q2: Event = qp.next();
+  t = t + 1; p = p + eq_num("ev queue second", q2.ch(), 98);
+  t = t + 1; p = p + eq_num("ev pending after two",
+    rat_event_parser_pending(&qp), 3);
+  dhoro bodlano q3: Event = rat_event_parser_next(&bodlano qp);
+  dhoro bodlano q4: Event = qp.next();
+  dhoro bodlano q5: Event = qp.next();
+  dhoro bodlano q6: Event = qp.next();
+  t = t + 1; p = p + eq_num("ev queue drained none",
+    q6.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev pending drained", qp.pending(), 0);
+
+  // ---- sequences split across feeds ----
+  dhoro bodlano sp: EventParser = rat_event_parser_new();
+  dhoro sn1: songkhya = evc_feed_esc(&bodlano sp, "[1;");
+  dhoro bodlano s_none: Event = sp.next();
+  t = t + 1; p = p + eq_num("ev split csi none",
+    s_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev split csi pending",
+    sp.pending(), 4);
+  dhoro sn2: songkhya = sp.feed("5A");
+  dhoro bodlano s_up: Event = sp.next();
+  t = t + 4; p = p + evc_key("ev split csi ctrl up", &s_up,
+    RAT_KEY_UP, 0, RAT_KEYMOD_CONTROL);
+  dhoro bodlano sp2: EventParser = rat_event_parser_new();
+  dhoro sn3: songkhya = evc_feed_esc(&bodlano sp2, "O");
+  dhoro bodlano s2_none: Event = sp2.next();
+  t = t + 1; p = p + eq_num("ev split ss3 none",
+    s2_none.kind(), RAT_EVENT_NONE);
+  dhoro sn4: songkhya = sp2.feed("P");
+  dhoro bodlano s2_f1: Event = sp2.next();
+  t = t + 4; p = p + evc_key("ev split ss3 F1", &s2_f1,
+    RAT_KEY_F, 1, 0);
+  // Bangla ka bytes E0 A6 95 split after two bytes
+  dhoro bodlano sp3: EventParser = rat_event_parser_new();
+  dhoro sn5: songkhya = evc_feed_byte(&bodlano sp3, 224);
+  dhoro sn6: songkhya = evc_feed_byte(&bodlano sp3, 166);
+  dhoro bodlano s3_none: Event = sp3.next();
+  t = t + 1; p = p + eq_num("ev split utf8 none",
+    s3_none.kind(), RAT_EVENT_NONE);
+  dhoro sn7: songkhya = evc_feed_byte(&bodlano sp3, 149);
+  dhoro bodlano s3_ka: Event = sp3.next();
+  t = t + 4; p = p + evc_key("ev split utf8 bangla", &s3_ka,
+    RAT_KEY_CHAR, 2453, 0);
+  // mouse split inside the parameters
+  dhoro bodlano sp4: EventParser = rat_event_parser_new();
+  dhoro sn8: songkhya = evc_feed_esc(&bodlano sp4, "[<0;1");
+  dhoro bodlano s4_none: Event = sp4.next();
+  t = t + 1; p = p + eq_num("ev split mouse none",
+    s4_none.kind(), RAT_EVENT_NONE);
+  dhoro sn9: songkhya = sp4.feed("0;5M");
+  dhoro bodlano s4_ev: Event = sp4.next();
+  t = t + 1; p = p + eq_num("ev split mouse x", s4_ev.x(), 9);
+  t = t + 1; p = p + eq_num("ev split mouse code",
+    s4_ev.code(), RAT_MOUSE_DOWN);
+
+  // ---- Alt+Enter, ESC ESC, X10 mouse ----
+  dhoro bodlano ap: EventParser = rat_event_parser_new();
+  dhoro an1: songkhya = evc_feed_byte(&bodlano ap, 27);
+  dhoro an2: songkhya = evc_feed_byte(&bodlano ap, 13);
+  dhoro bodlano alt_enter: Event = ap.next();
+  t = t + 4; p = p + evc_key("ev alt enter", &alt_enter,
+    RAT_KEY_ENTER, 0, RAT_KEYMOD_ALT);
+  dhoro bodlano ep: EventParser = rat_event_parser_new();
+  dhoro en1: songkhya = evc_feed_byte(&bodlano ep, 27);
+  dhoro en2: songkhya = evc_feed_byte(&bodlano ep, 27);
+  dhoro bodlano esc_first: Event = ep.next();
+  t = t + 4; p = p + evc_key("ev esc esc first", &esc_first,
+    RAT_KEY_ESC, 0, 0);
+  t = t + 1; p = p + eq_num("ev esc esc second held",
+    ep.pending(), 1);
+  // X10: ESC [ M, button 0+32, x 10+32, y 5+32
+  dhoro bodlano xp: EventParser = rat_event_parser_new();
+  dhoro xn0: songkhya = evc_feed_esc(&bodlano xp, "[M");
+  dhoro xn1: songkhya = evc_feed_byte(&bodlano xp, 32);
+  dhoro xn2: songkhya = evc_feed_byte(&bodlano xp, 42);
+  dhoro bodlano x_none: Event = xp.next();
+  t = t + 1; p = p + eq_num("ev x10 incomplete none",
+    x_none.kind(), RAT_EVENT_NONE);
+  dhoro xn3: songkhya = evc_feed_byte(&bodlano xp, 37);
+  dhoro bodlano x_ev: Event = xp.next();
+  t = t + 1; p = p + eq_num("ev x10 kind",
+    x_ev.kind(), RAT_EVENT_MOUSE);
+  t = t + 1; p = p + eq_num("ev x10 code",
+    x_ev.code(), RAT_MOUSE_DOWN);
+  t = t + 1; p = p + eq_num("ev x10 x", x_ev.x(), 9);
+  t = t + 1; p = p + eq_num("ev x10 y", x_ev.y(), 4);
+
+  // ---- unknown sequences are consumed, input flows on ----
+  dhoro bodlano up2: EventParser = rat_event_parser_new();
+  dhoro un1: songkhya = evc_feed_esc(&bodlano up2, "[?25l");
+  dhoro un2: songkhya = up2.feed("a");
+  dhoro bodlano u_a: Event = up2.next();
+  t = t + 4; p = p + evc_key("ev unknown csi then char", &u_a,
+    RAT_KEY_CHAR, 97, 0);
+  dhoro bodlano up3: EventParser = rat_event_parser_new();
+  dhoro un3: songkhya = evc_feed_esc(&bodlano up3, "[?62c");
+  dhoro bodlano u_none: Event = up3.next();
+  t = t + 1; p = p + eq_num("ev device attrs none",
+    u_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev device attrs consumed",
+    up3.pending(), 0);
+
+  // ---- bracketed paste ----
+  dhoro bodlano pp: EventParser = rat_event_parser_new();
+  dhoro pn1: songkhya = evc_feed_esc(&bodlano pp, "[200~hello");
+  dhoro bodlano p_none: Event = pp.next();
+  t = t + 1; p = p + eq_num("ev paste open none",
+    p_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev paste pending text",
+    pp.pending(), 5);
+  dhoro pn2: songkhya = evc_feed_esc(&bodlano pp, "[201~");
+  dhoro bodlano paste_ev: Event = pp.next();
+  t = t + 1; p = p + eq_num("ev paste kind",
+    paste_ev.kind(), RAT_EVENT_PASTE);
+  dhoro pz: songkhya = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("ev paste text len",
+    rat_event_text(&paste_ev, &bodlano out), 5);
+  t = t + 1; p = p + eq_text("ev paste text", &out, "hello");
+  t = t + 1; p = p + eq_num("ev paste pending drained",
+    pp.pending(), 0);
+  // paste with newline inside, terminator split
+  dhoro bodlano pp2: EventParser = rat_event_parser_new();
+  dhoro pn3: songkhya = evc_feed_esc(&bodlano pp2, "[200~a\nb");
+  dhoro pn4: songkhya = evc_feed_esc(&bodlano pp2, "[20");
+  dhoro bodlano p2_none: Event = pp2.next();
+  t = t + 1; p = p + eq_num("ev paste split term none",
+    p2_none.kind(), RAT_EVENT_NONE);
+  dhoro pn5: songkhya = pp2.feed("1~");
+  dhoro bodlano paste2_ev: Event = pp2.next();
+  t = t + 1; p = p + eq_num("ev paste split kind",
+    paste2_ev.kind(), RAT_EVENT_PASTE);
+  dhoro pz2: songkhya = nijlekha_khali(&bodlano out);
+  dhoro pt2: songkhya = rat_event_text(&paste2_ev, &bodlano out);
+  t = t + 1; p = p + eq_text("ev paste split text", &out, "a\nb");
+  // empty paste, then a normal key right after
+  dhoro bodlano pp3: EventParser = rat_event_parser_new();
+  dhoro pn6: songkhya = evc_feed_esc(&bodlano pp3, "[200~");
+  dhoro pn7: songkhya = evc_feed_esc(&bodlano pp3, "[201~x");
+  dhoro bodlano paste3_ev: Event = pp3.next();
+  t = t + 1; p = p + eq_num("ev paste empty kind",
+    paste3_ev.kind(), RAT_EVENT_PASTE);
+  dhoro pz3: songkhya = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("ev paste empty text",
+    rat_event_text(&paste3_ev, &bodlano out), 0);
+  dhoro bodlano after_paste: Event = pp3.next();
+  t = t + 4; p = p + evc_key("ev key after paste", &after_paste,
+    RAT_KEY_CHAR, 120, 0);
+
+  // whole paste buffered before the first next()
+  dhoro bodlano pp4: EventParser = rat_event_parser_new();
+  dhoro pn8: songkhya = evc_feed_esc(&bodlano pp4, "[200~hi");
+  dhoro pn9: songkhya = evc_feed_esc(&bodlano pp4, "[201~");
+  dhoro bodlano paste4_ev: Event = pp4.next();
+  t = t + 1; p = p + eq_num("ev paste one-shot kind",
+    paste4_ev.kind(), RAT_EVENT_PASTE);
+  dhoro pz4: songkhya = nijlekha_khali(&bodlano out);
+  dhoro pt4: songkhya = rat_event_text(&paste4_ev, &bodlano out);
+  t = t + 1; p = p + eq_text("ev paste one-shot text", &out, "hi");
+
+  // ---- invalid UTF-8 reads as U+FFFD ----
+  t = t + 4; p = p + evc_byte_key("ev invalid ff", 255,
+    RAT_KEY_CHAR, 65533, 0);
+  dhoro bodlano ip: EventParser = rat_event_parser_new();
+  dhoro in1: songkhya = evc_feed_byte(&bodlano ip, 195);
+  dhoro in2: songkhya = evc_feed_byte(&bodlano ip, 40);
+  dhoro bodlano inv1: Event = ip.next();
+  t = t + 4; p = p + evc_key("ev invalid continuation", &inv1,
+    RAT_KEY_CHAR, 65533, 0);
+  dhoro bodlano inv2: Event = ip.next();
+  t = t + 4; p = p + evc_key("ev invalid then paren", &inv2,
+    RAT_KEY_CHAR, 40, 0);
+  dhoro bodlano ip2: EventParser = rat_event_parser_new();
+  dhoro in3: songkhya = evc_feed_byte(&bodlano ip2, 192);
+  dhoro in4: songkhya = evc_feed_byte(&bodlano ip2, 128);
+  dhoro bodlano inv3: Event = ip2.next();
+  dhoro bodlano inv4: Event = ip2.next();
+  t = t + 1; p = p + eq_num("ev overlong first", inv3.ch(), 65533);
+  t = t + 1; p = p + eq_num("ev overlong second", inv4.ch(), 65533);
+
+  // ---- lone ESC hold and flush ----
+  dhoro bodlano fp: EventParser = rat_event_parser_new();
+  dhoro fn1: songkhya = evc_feed_byte(&bodlano fp, 27);
+  dhoro bodlano f_none: Event = fp.next();
+  t = t + 1; p = p + eq_num("ev lone esc held none",
+    f_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev lone esc pending", fp.pending(), 1);
+  dhoro bodlano f_esc: Event = rat_event_parser_flush_esc(&bodlano fp);
+  t = t + 4; p = p + evc_key("ev flush esc", &f_esc,
+    RAT_KEY_ESC, 0, 0);
+  t = t + 1; p = p + eq_num("ev flush esc drained", fp.pending(), 0);
+  dhoro bodlano f_again: Event =
+    rat_event_parser_flush_esc(&bodlano fp);
+  t = t + 1; p = p + eq_num("ev flush empty none",
+    f_again.kind(), RAT_EVENT_NONE);
+  dhoro bodlano fp2: EventParser = rat_event_parser_new();
+  dhoro fn2: songkhya = fp2.feed("a");
+  dhoro bodlano f_not: Event = rat_event_parser_flush_esc(&bodlano fp2);
+  t = t + 1; p = p + eq_num("ev flush non-esc none",
+    f_not.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("ev flush non-esc kept",
+    fp2.pending(), 1);
+  // held ESC grows into a sequence on the next feed
+  dhoro bodlano fp3: EventParser = rat_event_parser_new();
+  dhoro fn3: songkhya = evc_feed_byte(&bodlano fp3, 27);
+  dhoro fn4: songkhya = fp3.feed("[A");
+  dhoro bodlano f_up: Event = fp3.next();
+  t = t + 4; p = p + evc_key("ev held esc grows to csi", &f_up,
+    RAT_KEY_UP, 0, 0);
+
+  ferot p * 1000 + t;
 }

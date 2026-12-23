@@ -71,11 +71,18 @@ functions with Banglish and Bangla aliases.
   printed as a snapshot.
 - `examples/consumer` — small downstream consumer
   proof; prints one deterministic line.
+- `examples/interactive` — raw mode + alternate
+  screen + event loop list demo (j/k/arrows, q quit);
+  run it in a real terminal.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 51 fixed scenes rendered by this package
-  and by real ratatui 0.30.2, compared byte for byte.
+  harness: 51 buffer scenes + 6 byte scenes rendered
+  by this package and by real ratatui 0.30.2,
+  compared byte for byte.
+- `tools/pty-harness` — runs the interactive demo
+  on a real pty in CI and asserts keys, clean exit
+  and termios restore.
 
 ```sh
 PIRBABA=/path/to/pirbaba PIRBABA_HOME=/path/to/pirbaba-lang \
@@ -86,9 +93,10 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 ```
 
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
-one job builds demo/consumer/cases/scenes and runs the
-counted cases, the other builds the real-ratatui oracle
-and diffs the 51 scenes.
+one job builds demo/consumer/interactive/cases/scenes
+and runs the counted cases, the other builds the
+real-ratatui oracle, diffs the 51 buffer scenes + 6
+byte scenes, and runs the interactive demo on a pty.
 
 ## Status
 

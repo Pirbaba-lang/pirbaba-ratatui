@@ -1,5 +1,47 @@
 # Changelog
 
+## 0.5.0
+
+Step 5: interactive backend (crossterm-equivalent),
+on released Pirbaba 0.13.1. RT3 is worked around,
+not fixed: the registry has no libc package to
+depend on, so termios/ioctl/poll bindings ship in
+src/lib.prr following pirbaba-libc's proven shapes.
+
+- Raw mode enter/restore (saved termios, cfmakeraw),
+  alternate screen, hide/show cursor, mouse capture,
+  bracketed paste, focus tracking — exact crossterm
+  command sequences.
+- CrosstermBackend: cell-diff draw byte-matched
+  against real ratatui-crossterm in 6 new byte
+  scenes, clear/clear-line, ioctl window size,
+  cursor position set, Terminal autoresize + draw.
+  Resize re-checks size on poll timeout (no
+  SIGWINCH surface).
+- Events: stateful parser (keys incl. Bangla/unicode
+  codepoints, modifiers, F keys, kitty press/repeat/
+  release, SGR + X10 mouse, bracketed paste, focus,
+  partial sequences split across feeds, lone-ESC
+  flush) and stdin poll/read reader over poll(2).
+- examples/interactive: navigable list demo, proven
+  end to end on a real pty in CI (tools/pty-harness:
+  keys move selection, q exits cleanly, termios
+  restored). The ANSI backend finally runs on a
+  real (pty) terminal.
+- Cases grow 861 -> 1323 (61 backend + 401 events);
+  differential buffer scenes stay 51, byte scenes
+  6. Free-function aliases 78 -> 112 per language.
+- Two new Pirbaba problems. RT7: mutable globals
+  unsupported in prebuilt packages (raw-mode saved
+  state). RT8: extern symbol names pollute the
+  global namespace (collides with pirbaba-libc).
+  RT1-RT6 remain open with workarounds.
+
+Not yet: calendar, macros, Fill/Logo/Mascot, Flex
+layout, serde, termion/termwiz/termina backends,
+viewport, cursor get, SIGWINCH resize, NO_COLOR.
+See docs/PARITY.md.
+
 ## 0.4.0
 
 Step 4: Chart and Canvas, on released Pirbaba 0.13.1.

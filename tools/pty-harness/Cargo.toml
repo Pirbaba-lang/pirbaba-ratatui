@@ -1,0 +1,15 @@
+[package]
+name = "pty-harness"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+description = "PTY end-to-end harness for the pirbaba-ratatui interactive example: spawns it on a pseudo-terminal, sends keys, asserts frames and terminal restore"
+
+[[bin]]
+name = "pty-harness"
+path = "src/main.rs"
+
+# No dependencies on purpose: the pty, termios, poll and
+# process calls are declared as extern "C" against libc,
+# which every Rust binary already links on Linux.
+[dependencies]

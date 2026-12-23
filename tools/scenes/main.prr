@@ -1141,5 +1141,196 @@ kaj mul() -> songkhya {
   dhoro r49: songkhya = scene_chart_legend();
   dhoro r50: songkhya = scene_chart_two_datasets();
   dhoro r51: songkhya = scene_chart_bar();
+  dhoro r52: songkhya = bytes_plain();
+  dhoro r53: songkhya = bytes_fg();
+  dhoro r54: songkhya = bytes_mods();
+  dhoro r55: songkhya = bytes_gap();
+  dhoro r56: songkhya = bytes_wide();
+  dhoro r57: songkhya = bytes_clear_cursor();
   ferot 0;
+}
+// Byte scenes for tools/scenes/main.prr (Pirbaba side
+// of the CrosstermBackend byte differential).
+// Coordinator: insert these fns before mul() and append
+// the six calls at the END of mul(), after
+// scene_chart_bar(), in this order, matching the oracle:
+//   dhoro r52: songkhya = bytes_plain();
+//   dhoro r53: songkhya = bytes_fg();
+//   dhoro r54: songkhya = bytes_mods();
+//   dhoro r55: songkhya = bytes_gap();
+//   dhoro r56: songkhya = bytes_wide();
+//   dhoro r57: songkhya = bytes_clear_cursor();
+// Byte scenes come after all 51 buffer scenes so the
+// existing SCENE order is untouched.
+//
+// Format per scene (identical to the oracle fragment):
+//   BYTESCENE <name>
+//   <escaped bytes, one line>
+//   END
+// Escape rules: ESC -> \e, backslash -> \\, LF -> \n,
+// CR -> \r, TAB -> \t, printable 0x20..0x7e raw, bytes
+// >= 0x80 raw (UTF-8 passes through), any other byte ->
+// \xNN lowercase hex.
+//
+// Assumed slice A contract (adjust the marked lines if
+// the landed names/types differ):
+//   rat_backend_new() -> CrosstermBackend
+//   rat_backend_draw_to(b: &CrosstermBackend,
+//     prev: &Buffer, cur: &Buffer,
+//     out: &bodlano nijlekha) -> songkhya (cells sent)
+//   rat_backend_clear_to(out: &bodlano nijlekha)
+//   rat_backend_set_cursor_position_to(x, y,
+//     out: &bodlano nijlekha)
+//   rat_hide_cursor(out: &bodlano nijlekha)
+//   rat_show_cursor(out: &bodlano nijlekha)
+// A fresh backend per scene, matching the oracle's
+// fresh CrosstermBackend per scene (upstream CellWriter
+// state starts at fg/bg Reset, no modifiers, cursor
+// unknown, for every draw).
+//
+// Default-cell color mapping, the one place the two
+// buffer models differ: our cells store fg/bg -1
+// (unset) where upstream stores Color::Reset. Slice A
+// draw_to MUST treat -1 exactly as Reset, because that
+// is what the oracle emits for default cells:
+//   - a default cell after a colored cell sends
+//     ESC[39m (fg) and/or ESC[49m (bg), combined into
+//     one SetColors command when both change
+//     (ESC[39;49m);
+//   - every draw ends with the reset tail
+//     ESC[39m ESC[49m ESC[59m ESC[0m
+//     (SetForegroundColor(Reset), SetBackgroundColor
+//     (Reset), SetUnderlineColor(Reset) -- present
+//     because ratatui 0.30.2 default features enable
+//     underline-color -- then SetAttribute(Reset)).
+// Crossterm Color::Reset is SGR 39 (fg) / 49 (bg) /
+// 59 (underline), never a "5;..." form; the 5;n form is
+// only for named/indexed colors (38;5;n fg, 48;5;n bg).
+
+// Append the escaped form of src to dst.
+kaj escape_bytes(src: &nijlekha, dst: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < nijlekha_doirgho(src) {
+    dhoro b: songkhya = nijlekha_bait_e(src, i);
+    jodi b == 27 {
+      dhoro z1: bul = lekha_jog(dst, "\\e");
+    } nahole jodi b == 92 {
+      dhoro z2: bul = lekha_jog(dst, "\\\\");
+    } nahole jodi b == 10 {
+      dhoro z3: bul = lekha_jog(dst, "\\n");
+    } nahole jodi b == 13 {
+      dhoro z4: bul = lekha_jog(dst, "\\r");
+    } nahole jodi b == 9 {
+      dhoro z5: bul = lekha_jog(dst, "\\t");
+    } nahole jodi b >= 32 {
+      // printable ASCII and UTF-8 bytes >= 128 raw;
+      // DEL (127) falls through to the hex form below
+      // only when b == 127, handled by the next branch
+      // ordering: keep 127 out of the raw path.
+      jodi b == 127 {
+        dhoro z6: bul = lekha_jog(dst, "\\x7f");
+      } nahole {
+        dhoro ok: bul = bait_jog(dst, b);
+      }
+    } nahole {
+      dhoro z7: bul = lekha_jog(dst, "\\x");
+      dhoro hi: songkhya = b / 16;
+      dhoro lo: songkhya = b % 16;
+      dhoro bodlano hc: songkhya = 48 + hi;
+      jodi hi >= 10 { hc = 87 + hi; }
+      dhoro bodlano lc: songkhya = 48 + lo;
+      jodi lo >= 10 { lc = 87 + lo; }
+      dhoro ok1: bul = bait_jog(dst, hc);
+      dhoro ok2: bul = bait_jog(dst, lc);
+    }
+    i = i + 1;
+  }
+  ferot nijlekha_doirgho(dst);
+}
+
+kaj print_bytescene(name: &lekha, bytes: &nijlekha) -> songkhya {
+  dhoro q1: songkhya = chhapao("BYTESCENE ");
+  dhoro q2: songkhya = chhapao(name);
+  dhoro q3: songkhya = chhapao_line("");
+  dhoro bodlano esc: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano esc);
+  dhoro n: songkhya = escape_bytes(bytes, &bodlano esc);
+  dhoro q4: songkhya = nijlekha_chhapao(&esc);
+  dhoro q5: songkhya = chhapao_line("");
+  dhoro q6: songkhya = chhapao_line("END");
+  ferot 0;
+}
+
+// Draw cur against an empty previous buffer of the same
+// size into a fresh nijlekha, print the BYTESCENE block.
+kaj print_draw_bytescene(name: &lekha, cur: &Buffer) -> songkhya {
+  dhoro bodlano prev: Buffer = rat_buffer_empty(cur.width(), cur.height());
+  dhoro bodlano backend: CrosstermBackend = rat_backend_new();
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro sent: songkhya = rat_backend_draw_to(&backend, &prev, cur, &bodlano out);
+  ferot print_bytescene(name, &out);
+}
+
+kaj bytes_plain() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "hello", &plain);
+  dhoro x2: songkhya = buf.set_string(0, 1, "world", &plain);
+  ferot print_draw_bytescene("bytes-plain", &buf);
+}
+
+kaj bytes_fg() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 1);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro s1: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green_blue: Style = rat_style_new();
+  dhoro s2: songkhya = green_blue.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro s3: songkhya = green_blue.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "red", &red);
+  dhoro x2: songkhya = buf.set_string(3, 0, "green", &green_blue);
+  dhoro x3: songkhya = buf.set_string(8, 0, "!", &plain);
+  ferot print_draw_bytescene("bytes-fg", &buf);
+}
+
+kaj bytes_mods() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 1);
+  dhoro bodlano bold: Style = rat_style_new();
+  dhoro s1: songkhya = bold.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano rev_italic: Style = rat_style_new();
+  dhoro s2: songkhya = rev_italic.add_modifier(RAT_MOD_REVERSED);
+  dhoro s3: songkhya = rev_italic.add_modifier(RAT_MOD_ITALIC);
+  dhoro x1: songkhya = buf.set_string(0, 0, "bold", &bold);
+  dhoro x2: songkhya = buf.set_string(4, 0, "plain", &plain);
+  dhoro x3: songkhya = buf.set_string(9, 0, "rev", &rev_italic);
+  ferot print_draw_bytescene("bytes-mods", &buf);
+}
+
+kaj bytes_gap() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(12, 3);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "a", &plain);
+  dhoro x2: songkhya = buf.set_string(5, 0, "b", &plain);
+  dhoro x3: songkhya = buf.set_string(2, 2, "c", &plain);
+  dhoro x4: songkhya = buf.set_string(11, 2, "d", &plain);
+  ferot print_draw_bytescene("bytes-gap", &buf);
+}
+
+kaj bytes_wide() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro x1: songkhya = buf.set_string(0, 0, "a世界b", &plain);
+  ferot print_draw_bytescene("bytes-wide", &buf);
+}
+
+kaj bytes_clear_cursor() -> songkhya {
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro c1: songkhya = rat_backend_clear_to(&bodlano out);
+  dhoro c2: songkhya = rat_backend_set_cursor_position_to(3, 4, &bodlano out);
+  dhoro c3: songkhya = rat_hide_cursor(&bodlano out);
+  dhoro c4: songkhya = rat_show_cursor(&bodlano out);
+  ferot print_bytescene("bytes-clear-cursor", &out);
 }

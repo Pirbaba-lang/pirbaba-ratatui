@@ -245,6 +245,48 @@ error location does not map to source
   doshomik64, trilingual, so the Taylor code and
   its boundary risk can be deleted.
 
+### RT7: mutable globals unsupported in prebuilt packages
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (blocks prebuilt shipping of any
+  library with process-global state).
+- Status: workaround (source package only).
+- Evidence: Step 5 raw mode must remember the saved
+  termios between rat_raw_mode_enable and
+  rat_raw_mode_disable, i.e. process-global state.
+  The only surface is `sthayi bodlano` static mut
+  (rtb_raw_saved / rtb_raw_work / rtb_raw_enabled in
+  src/lib.prr, onirapod accessors), and LANGUAGE.md
+  states static mut is not supported in prebuilt
+  packages. This package therefore cannot ship
+  prebuilt without losing raw-mode restore.
+- Expected: static mut works in prebuilt packages,
+  or a std raw-mode that owns the saved state (RT3).
+- Ask: support `sthayi bodlano` in prebuilt
+  packages, or land the RT3 std terminal surface.
+
+### RT8: extern symbol names pollute the global namespace
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (two FFI libraries cannot be
+  consumed together).
+- Status: open (no workaround in tree).
+- Evidence: `bahir "C"` declarations take the real
+  glibc symbol as the Pirbaba name, with no aliasing
+  or module scoping. Step 5 declares tcgetattr,
+  tcsetattr, cfmakeraw, ioctl, write, read, poll,
+  malloc, free and c_int in src/lib.prr;
+  pirbaba-libc declares the same names. A consumer
+  importing both packages gets colliding
+  declarations (same shape as pirbaba-libc LC10).
+  The registry has no libc package, so Step 5 could
+  not depend on pirbaba-libc and ships its own
+  bindings instead (see docs/PARITY.md).
+- Expected: extern alias syntax (local name differs
+  from symbol) or module-scoped externs.
+- Ask: `bahir "C"` aliasing / scoping so libraries
+  can bind libc without owning the global names.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -285,6 +327,19 @@ recorded here as a watch item: it compiled in CI,
 but literal-length and module-size limits are
 undocumented (CL52 family).
 
+## Step 5 note
+
+Step 5 (interactive backend, package 0.5.0) found
+two new problems, RT7 and RT8 above. RT3 is worked
+around, not fixed: the backend binds termios/ioctl/
+poll directly over libc FFI (the pirbaba-libc proven
+shapes), because the registry has no libc package to
+depend on. RT1's hoisted impls held for the four new
+types; RT2 covers per-codepoint key chars (no
+grapheme/text events). Resize has no SIGWINCH
+surface: autoresize re-checks the ioctl size on
+poll timeout (documented in docs/PARITY.md).
+
 ## Fixed
 
 No problems recorded yet.
@@ -303,3 +358,6 @@ No problems recorded yet.
   before multiplying, instead of one inline expression.
 - RT6: Circle trig is quadrant-reduced Taylor series
   (rcv_sin_deg/rcv_cos_deg), error under 1e-12.
+- RT3: interactive backend binds libc termios/ioctl/
+  poll directly (own FFI in src/lib.prr); raw-mode
+  saved state lives in `sthayi bodlano` globals (RT7).

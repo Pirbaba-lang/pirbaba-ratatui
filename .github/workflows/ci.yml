@@ -86,12 +86,35 @@ jobs:
       # (=0.30.2) in tools/oracle/Cargo.toml instead.
       - name: Build ratatui oracle (real ratatui 0.30.2)
         run: cargo build --release --manifest-path tools/oracle/Cargo.toml
-      - name: Differential scene compare (39 scenes)
+      - name: Differential scene compare (51 scenes + 6 byte scenes)
         env:
           PIRBABA_SCENES: tools/scenes/ratatui-scenes
           ORACLE: tools/oracle/target/release/ratatui-oracle
           SCENE_OUT: /tmp/scene-out
         run: sh scripts/scene_compare.sh
+      - name: Build interactive example (examples/interactive)
+        run: |
+          PIRBABA_DEST=$(dirname "$PIRBABA_BIN")
+          export PIRBABA_HOME="$PIRBABA_DEST"
+          cd examples/interactive
+          rm -rf vendor pirbaba.lock
+          "$PIRBABA_BIN" fetch
+          "$PIRBABA_BIN" build
+          ls -l interactive
+      # No dependencies, edition 2021. Linux/glibc only
+      # (posix_openpt route), which ubuntu-latest is.
+      - name: Build pty harness (tools/pty-harness)
+        run: cargo build --release --manifest-path tools/pty-harness/Cargo.toml
+      # Headline Step 5 proof: the interactive demo on a
+      # real pty -- raw mode, keys move the selection,
+      # q exits cleanly, terminal restored (termios
+      # compared). Harness has 5s-per-phase timeouts and
+      # kills the demo on failure; outer timeout guards
+      # against a wedged demo hanging the job.
+      - name: Interactive demo on a pty (keys, restore, termios)
+        run: |
+          timeout 30 tools/pty-harness/target/release/pty-harness \
+            examples/interactive/interactive
       - name: Upload scene dumps on failure
         if: failure()
         uses: actions/upload-artifact@v4

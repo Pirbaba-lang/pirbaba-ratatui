@@ -948,3 +948,67 @@ conversion. A legend larger than the graph area
 (only reachable with an oversized hidden-legend
 constraint, where upstream `u16` arithmetic wraps) is
 hidden instead.
+
+## Interactive backend + events (Step 5)
+
+Raw mode: `rat_raw_mode_enable()` saves the fd-0
+termios and applies cfmakeraw (0 ok, -1 error,
+idempotent); `rat_raw_mode_disable()` restores the
+saved termios exactly; `rat_raw_mode_is_enabled()`
+reports state. `rat_raw_mode_flags(iflag, oflag,
+cflag, lflag, which)` is the pure cfmakeraw flag
+transform (which 0..3), for testing without a tty.
+
+Command sequences append exact crossterm bytes to a
+nijlekha out and return bytes appended:
+`rat_enter_alternate_screen` / `rat_leave_alternate_screen`,
+`rat_hide_cursor` / `rat_show_cursor`,
+`rat_enable_mouse_capture` / `rat_disable_mouse_capture`,
+`rat_enable_bracketed_paste` / `rat_disable_bracketed_paste`,
+`rat_enable_focus_tracking` / `rat_disable_focus_tracking`,
+`rat_backend_clear_to` (ESC[2J),
+`rat_backend_clear_line_to` (ESC[2K),
+`rat_backend_set_cursor_position_to(x, y, out)`.
+
+`CrosstermBackend`: `rat_backend_new()` (stdout),
+`rat_backend_draw_to(b, prev, cur, out)` writes the
+crossterm-faithful cell diff (MoveTo only when the
+cursor is not already there, modifier delta, one
+SetColors for changed fg/bg, symbol; draw always
+ends ESC[39m ESC[49m ESC[59m ESC[0m) and returns
+changed cells; `rat_backend_draw(b, prev, cur)`
+writes it to stdout; `rat_backend_clear(b)`;
+`rat_backend_size(b)` via TIOCGWINSZ (fd 1, then 0,
+then 2, then 80x24). Methods draw/clear/size mirror
+the free fns. Cell fg/bg -1 (unset) reads as Reset.
+
+Terminal glue: `rat_terminal_new_crossterm()` sizes
+from the backend, `rat_terminal_autoresize(term)`
+re-checks size and resets buffers on change (1) or
+not (0), `rat_terminal_draw_crossterm(term, b)`
+autoresizes, draws the diff and remembers it as
+previous. No SIGWINCH: call autoresize on event
+poll timeout (examples/interactive does).
+
+Events: `EventParser` is a stateful byte parser —
+`rat_event_parser_new/feed/next/pending/flush_esc`.
+`next` returns an `Event` (kind RAT_EVENT_*; methods
+kind/code/ch/mods/x/y/button/width/height/key_kind)
+or RAT_EVENT_NONE when no complete event is buffered
+(incomplete sequences, including a lone ESC, stay
+buffered; flush_esc emits that ESC as the Esc key).
+Key codes RAT_KEY_*, modifiers RAT_KEYMOD_*,
+key_kind RAT_KEY_PRESS/REPEAT/RELEASE (kitty CSI u),
+mouse kinds RAT_MOUSE_* with button RAT_MOUSE_LEFT/
+MIDDLE/RIGHT/NONE, bracketed paste text via
+`rat_event_text(ev, out)`, focus gained/lost.
+`EventReader` owns a parser over stdin:
+`rat_event_reader_new/poll(r, timeout_ms)/read(r)`;
+poll returns 1 when an event is ready (timeout -1
+blocks; a held lone ESC flushes after a grace
+slice), read blocks and returns NONE on EOF.
+Resize has no byte form and no signal surface yet;
+RAT_EVENT_RESIZE exists for the size-check path.
+EOF and read error are not distinguished (no errno
+surface). See docs/PARITY.md for divergences
+(NO_COLOR, kitty functional keys, cursor report).

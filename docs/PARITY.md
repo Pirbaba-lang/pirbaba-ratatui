@@ -1,16 +1,18 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 4 (core + List/Table/Tabs/
+Honest matrix for Step 5 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
-Chart), measured against upstream ratatui 0.30.2.
-"Have" means implemented and covered by the counted
-cases (tests/cases) and/or the 51 differential scenes
+Chart + crossterm backend/events), measured against
+upstream ratatui 0.30.2. "Have" means implemented and
+covered by the counted cases (tests/cases) and/or the
+51 differential buffer scenes + 6 byte scenes
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
-byte-for-byte in CI). "Partial" means present but
+byte-for-byte in CI), plus the pty end-to-end proof
+(tools/pty-harness). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **17 have, 20 partial, 8 missing** (45 rows).
+Counts: **17 have, 21 partial, 7 missing** (45 rows).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -37,7 +39,7 @@ Counts: **17 have, 20 partial, 8 missing** (45 rows).
 | Buffer extras | partial | no with_lines/filled/resize/merge; diff is a count, not an iterator |
 | Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
 | Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
-| Terminal / backends | partial | test backend + ANSI emitter only; no viewport, cursor, or autoresize |
+| Terminal / backends | partial | test backend + ANSI emitter + crossterm backend (raw mode, alt screen, mouse/paste/focus, ioctl size, autoresize, cursor set); no viewport, no cursor get, resize by poll-timeout size re-check (no SIGWINCH) |
 | Symbols sets | partial | border + scrollbar + line + bar sets and marker tables; no shade set |
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart; no cursor positioning |
@@ -52,13 +54,34 @@ Counts: **17 have, 20 partial, 8 missing** (45 rows).
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
 | calendar (Monthly) | missing | later step |
 | macros | missing | later step |
-| crossterm backend + events | missing | later step; no event reading at all yet |
+| crossterm backend + events | partial | cell-diff draw byte-matched in 6 byte scenes; key/mouse/paste/focus parser + stdin poll/read; NO_COLOR not honoured, no SIGWINCH resize event, kitty functional keys map to RAT_KEY_NULL, no underline colour |
 | termion / termwiz / termina backends | missing | later step |
 | Fill widget | missing | later step |
 | RatatuiLogo / RatatuiMascot | missing | later step |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
 | Flex layout modes | missing | upstream Flex (Start/Center/End/SpaceBetween/...) not implemented |
 | serde support | missing | no serialization of style/color/buffer types |
+
+## Interactive backend route
+
+RT3 (no raw-mode/key std API) is still open and no
+fix is released, so Step 5 binds libc directly:
+termios/ioctl/poll/read/write externs in src/lib.prr,
+following the shapes pirbaba-libc proved (fixed-arity
+ioctl, winsize row/col at bytes 0/2, termios 60
+bytes). Depending on the pirbaba-libc package was
+tried first: the registry carries no libc package
+(only clap/gui at Step 5 time), so the bindings ship
+inside this package instead. That choice has a cost
+recorded as RT8: extern names are global, so a
+consumer of both this package and pirbaba-libc gets
+colliding declarations. Resize has no SIGWINCH
+surface; rat_terminal_autoresize re-checks the ioctl
+size, and the interactive example calls it on poll
+timeout. NO_COLOR is not honoured (crossterm
+degrades colour commands to ESC[m under it);
+scene_compare.sh unsets it so byte scenes are
+environment-independent.
 
 ## Layout solver divergence
 

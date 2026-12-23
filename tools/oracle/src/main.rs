@@ -13,7 +13,8 @@
 //! skipping in upstream's own buffer view instead.
 
 use ratatui::buffer::{Buffer, CellWidth};
-use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
+use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::layout::{Alignment, Constraint, Direction, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::symbols;
@@ -899,4 +900,174 @@ fn main() {
     scene_chart_legend();
     scene_chart_two_datasets();
     scene_chart_bar();
+    bytes_plain();
+    bytes_fg();
+    bytes_mods();
+    bytes_gap();
+    bytes_wide();
+    bytes_clear_cursor();
+}
+// Byte scenes for tools/oracle/src/main.rs (real
+// ratatui 0.30.2, CrosstermBackend over Vec<u8>).
+// Coordinator:
+//   1. Extend the existing imports:
+//        use ratatui::backend::{Backend, CrosstermBackend};
+//        use ratatui::layout::Position;
+//      (extend the existing ratatui::layout use line with
+//      Position; Backend must be in scope for draw /
+//      clear / hide_cursor / show_cursor /
+//      set_cursor_position. ratatui::backend::
+//      CrosstermBackend exists in 0.30.2 via the default
+//      crossterm feature: ratatui/src/lib.rs re-exports
+//      ratatui_crossterm::CrosstermBackend. No new
+//      dependency: tools/oracle/Cargo.toml already has
+//      ratatui = "=0.30.2" with default features, which
+//      select crossterm_0_29 + underline-color.)
+//   2. Insert the fns below before main().
+//   3. Append the six calls at the END of main(), after
+//      scene_chart_bar(), in this order, matching
+//      tools/scenes:
+//        bytes_plain();
+//        bytes_fg();
+//        bytes_mods();
+//        bytes_gap();
+//        bytes_wide();
+//        bytes_clear_cursor();
+//      Byte scenes come after all 51 buffer scenes so
+//      the existing SCENE order is untouched.
+//
+// Format per scene:
+//   BYTESCENE <name>
+//   <escaped bytes, one line>
+//   END
+// Escape rules (identical on the Pirbaba side):
+//   ESC (0x1b) -> \e        backslash -> \\
+//   LF -> \n   CR -> \r   TAB -> \t
+//   printable 0x20..=0x7e raw, bytes >= 0x80 raw
+//   (UTF-8 passes through, CJK stays readable),
+//   any other byte -> \xNN (lowercase hex).
+//
+// The writer is &mut Vec<u8>: CrosstermBackend::writer()
+// is behind the unstable "backend-writer" feature in
+// 0.30.2, so do not use it; &mut Vec<u8> implements
+// Write and the backend is dropped before reading out.
+//
+// prev is always an empty buffer of the same size, so
+// draw receives prev.diff(&cur): exactly the cells a
+// Terminal would send for the first frame.
+//
+// WARNING, environment: crossterm honors NO_COLOR. With
+// NO_COLOR set (non-empty), every color command degrades
+// to ESC[m and these scenes stop matching the Pirbaba
+// side. CI must run the compare with NO_COLOR unset
+// (see ci_fragment.yml.txt).
+
+fn escape_bytes(bytes: &[u8]) -> String {
+    // Accumulate bytes, not chars: pushing a byte >= 0x80
+    // as a char would re-encode it as two UTF-8 bytes.
+    // The result is valid UTF-8 because the input is
+    // (terminal output) and every escape added is ASCII.
+    let mut out: Vec<u8> = Vec::new();
+    for &b in bytes {
+        match b {
+            0x1b => out.extend_from_slice(b"\\e"),
+            b'\\' => out.extend_from_slice(b"\\\\"),
+            b'\n' => out.extend_from_slice(b"\\n"),
+            b'\r' => out.extend_from_slice(b"\\r"),
+            b'\t' => out.extend_from_slice(b"\\t"),
+            0x20..=0x7e => out.push(b),
+            0x80..=0xff => out.push(b),
+            _ => out.extend_from_slice(format!("\\x{b:02x}").as_bytes()),
+        }
+    }
+    String::from_utf8(out).unwrap()
+}
+
+fn print_bytescene(name: &str, bytes: &[u8]) {
+    println!("BYTESCENE {name}");
+    println!("{}", escape_bytes(bytes));
+    println!("END");
+}
+
+/// Draw `cur` against an empty previous buffer through a
+/// CrosstermBackend writing into a Vec, return the bytes.
+fn draw_bytes(cur: &Buffer) -> Vec<u8> {
+    let prev = Buffer::empty(cur.area);
+    let updates = prev.diff(cur);
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut backend = CrosstermBackend::new(&mut out);
+        backend.draw(updates.into_iter()).unwrap();
+    }
+    out
+}
+
+fn bytes_plain() {
+    let area = Rect::new(0, 0, 10, 2);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "hello", Style::new());
+    buf.set_string(0, 1, "world", Style::new());
+    print_bytescene("bytes-plain", &draw_bytes(&buf));
+}
+
+fn bytes_fg() {
+    let area = Rect::new(0, 0, 12, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "red", Style::new().fg(Color::Red));
+    buf.set_string(
+        3,
+        0,
+        "green",
+        Style::new().fg(Color::Green).bg(Color::Blue),
+    );
+    buf.set_string(8, 0, "!", Style::new());
+    print_bytescene("bytes-fg", &draw_bytes(&buf));
+}
+
+fn bytes_mods() {
+    let area = Rect::new(0, 0, 12, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(
+        0,
+        0,
+        "bold",
+        Style::new().add_modifier(Modifier::BOLD),
+    );
+    buf.set_string(4, 0, "plain", Style::new());
+    buf.set_string(
+        9,
+        0,
+        "rev",
+        Style::new().add_modifier(Modifier::REVERSED | Modifier::ITALIC),
+    );
+    print_bytescene("bytes-mods", &draw_bytes(&buf));
+}
+
+fn bytes_gap() {
+    let area = Rect::new(0, 0, 12, 3);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new());
+    buf.set_string(5, 0, "b", Style::new());
+    buf.set_string(2, 2, "c", Style::new());
+    buf.set_string(11, 2, "d", Style::new());
+    print_bytescene("bytes-gap", &draw_bytes(&buf));
+}
+
+fn bytes_wide() {
+    let area = Rect::new(0, 0, 10, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a\u{4e16}\u{754c}b", Style::new());
+    print_bytescene("bytes-wide", &draw_bytes(&buf));
+}
+
+fn bytes_clear_cursor() {
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut backend = CrosstermBackend::new(&mut out);
+        backend.clear().unwrap();
+        backend.set_cursor_position(Position::new(3, 4)).unwrap();
+        backend.hide_cursor().unwrap();
+        backend.show_cursor().unwrap();
+    }
+    print_bytescene("bytes-clear-cursor", &out);
 }

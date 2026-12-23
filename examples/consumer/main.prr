@@ -107,6 +107,23 @@ kaj mul() -> songkhya {
   dhoro qp: songkhya = print_num(canvas.command_count());
   dhoro qq: songkhya = chhapao(" plot=");
   dhoro qr: songkhya = print_num(plot.dataset_count());
+  // Step 5 surface: event parser + backend byte draw.
+  dhoro bodlano parser: EventParser = rat_event_parser_new();
+  dhoro y1: songkhya = rat_event_parser_feed(&bodlano parser, "j");
+  dhoro bodlano ev: Event = rat_event_parser_next(&bodlano parser);
+  dhoro bodlano backend: CrosstermBackend = rat_backend_new();
+  dhoro bodlano prev: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano cur: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro y2: songkhya = cur.set_string(0, 0, "hi", &plain);
+  dhoro bodlano bytes: nijlekha = nijlekha_notun();
+  dhoro y3: songkhya = nijlekha_shuru(&bodlano bytes);
+  dhoro drawn: songkhya = rat_backend_draw_to(&backend, &prev, &cur,
+    &bodlano bytes);
+  dhoro qs: songkhya = chhapao(" event=");
+  dhoro qt: songkhya = print_num(ev.ch());
+  dhoro qu: songkhya = chhapao(" drawn=");
+  dhoro qv: songkhya = print_num(drawn);
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

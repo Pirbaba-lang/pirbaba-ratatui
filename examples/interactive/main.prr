@@ -1,0 +1,163 @@
+byabohar alloc;
+byabohar io;
+byabohar string;
+byabohar ratatui;
+// Interactive demo: raw mode + alternate screen + hidden
+// cursor + mouse capture, a selectable list and a footer,
+// driven by the crossterm-shaped backend and the event
+// reader. Keys: j / Down next, k / Up previous,
+// q / Esc / Ctrl-C quit. Resize re-sizes and redraws.
+// Exit restores mouse, cursor, alternate screen and
+// cooked mode, in that order, and prints one newline.
+//
+// Slice A/B contract used (exact names from the Step 5
+// contract; assumed signatures, coordinator adjusts if
+// the landed forms differ):
+//   rat_raw_mode_enable() / rat_raw_mode_disable()
+//   rat_enter_alternate_screen(out: &bodlano nijlekha)
+//   rat_leave_alternate_screen(out)
+//   rat_hide_cursor(out) / rat_show_cursor(out)
+//   rat_enable_mouse_capture(out)
+//   rat_disable_mouse_capture(out)
+//   rat_terminal_new_crossterm() -> Terminal
+//   rat_terminal_autoresize(term: &bodlano Terminal)
+//   rat_terminal_draw_crossterm(term: &bodlano Terminal, b: &CrosstermBackend)
+//     flushes the current frame buffer diff to stdout
+//   rat_event_reader_new() -> EventReader
+//   rat_event_reader_poll(r: &bodlano EventReader,
+//     timeout_ms: songkhya) -> songkhya
+//   rat_event_reader_read(r: &bodlano EventReader) -> Event
+//   Event.kind() / code() / ch() / mods() -> songkhya
+//   RAT_EVENT_KEY, RAT_EVENT_RESIZE, RAT_KEY_CHAR,
+//   RAT_KEY_ESC, RAT_KEY_UP, RAT_KEY_DOWN,
+//   RAT_KEYMOD_CONTROL
+// ch() is the codepoint for RAT_KEY_CHAR events, so
+// Ctrl-C arrives as ch 99 with RAT_KEYMOD_CONTROL in
+// mods(), the crossterm shape.
+//
+// Order matters for the pty harness: raw mode is on
+// before the first frame is drawn, so once the footer
+// is visible the terminal already reads single keys.
+
+kaj draw_frame(term: &bodlano Terminal, backend: &CrosstermBackend, list: &List,
+    state: &ListState, footer_style: &Style) -> songkhya {
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano area: Rect = frame.area();
+  dhoro w: songkhya = area.width();
+  dhoro h: songkhya = area.height();
+  dhoro bodlano list_h: songkhya = h - 1;
+  jodi list_h < 0 { list_h = 0; }
+  dhoro bodlano list_area: Rect = rat_rect_new(0, 0, w, list_h);
+  dhoro r1: songkhya = frame.render_list_stateful(list, &list_area, state);
+  jodi h >= 1 {
+    dhoro r2: songkhya = frame.set_string(0, h - 1,
+      "j/k/arrows move, q quit", footer_style);
+  }
+  ferot rat_terminal_draw_crossterm(term, backend);
+}
+
+kaj mul() -> songkhya {
+  // The list, built once and re-rendered every frame.
+  dhoro bodlano block: Block = rat_block_bordered();
+  dhoro b1: songkhya = block.title("Fruits");
+  dhoro bodlano list: List = rat_list_new();
+  dhoro l0: songkhya = list.block(&block);
+  dhoro l1: songkhya = list.push_text("Apple");
+  dhoro l2: songkhya = list.push_text("Banana");
+  dhoro l3: songkhya = list.push_text("Cherry");
+  dhoro l4: songkhya = list.push_text("Date");
+  dhoro l5: songkhya = list.push_text("Elderberry");
+  dhoro l6: songkhya = list.push_text("Fig");
+  dhoro l7: songkhya = list.push_text("Grape");
+  dhoro l8: songkhya = list.highlight_symbol("> ");
+  dhoro bodlano hl_style: Style = rat_style_new();
+  dhoro l9: songkhya = hl_style.fg(rat_color_named(RAT_COLOR_YELLOW));
+  dhoro la: songkhya = hl_style.add_modifier(RAT_MOD_BOLD);
+  dhoro lb: songkhya = list.highlight_style(&hl_style);
+  dhoro bodlano state: ListState = rat_list_state_new();
+  dhoro lc: songkhya = state.select(0);
+  dhoro bodlano footer_style: Style = rat_style_new();
+
+  // Enter: raw mode first, then the mode sequences.
+  dhoro raw_on: songkhya = rat_raw_mode_enable();
+  dhoro bodlano enter: nijlekha = nijlekha_notun();
+  dhoro e0: songkhya = nijlekha_shuru(&bodlano enter);
+  dhoro e1: songkhya = rat_enter_alternate_screen(&bodlano enter);
+  dhoro e2: songkhya = rat_hide_cursor(&bodlano enter);
+  dhoro e3: songkhya = rat_enable_mouse_capture(&bodlano enter);
+  dhoro e4: songkhya = nijlekha_chhapao(&enter);
+
+  dhoro bodlano term: Terminal = rat_terminal_new_crossterm();
+  dhoro bodlano reader: EventReader = rat_event_reader_new();
+  dhoro bodlano backend: CrosstermBackend = rat_backend_new();
+  dhoro d0: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+
+  dhoro bodlano running: songkhya = 1;
+  jotokkhon running == 1 {
+    dhoro ready: songkhya = rat_event_reader_poll(&bodlano reader, 100);
+    jodi ready == 1 {
+      dhoro bodlano ev: Event = rat_event_reader_read(&bodlano reader);
+      jodi ev.kind() == RAT_EVENT_RESIZE {
+        dhoro a1: songkhya = rat_terminal_autoresize(&bodlano term);
+        dhoro d1: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+      } nahole jodi ev.kind() == RAT_EVENT_KEY {
+        dhoro bodlano moved: songkhya = 0;
+        jodi ev.code() == RAT_KEY_CHAR {
+          jodi ev.ch() == 99 {
+            // Ctrl-C: ch 'c' with the control modifier.
+            jodi (ev.mods() & RAT_KEYMOD_CONTROL) != 0 {
+              running = 0;
+            }
+          }
+          jodi ev.ch() == 113 { running = 0; }
+          jodi ev.ch() == 106 {
+            dhoro n1: songkhya = state.select_next();
+            moved = 1;
+          }
+          jodi ev.ch() == 107 {
+            dhoro n2: songkhya = state.select_previous();
+            moved = 1;
+          }
+        }
+        jodi ev.code() == RAT_KEY_ESC { running = 0; }
+        jodi ev.code() == RAT_KEY_DOWN {
+          dhoro n3: songkhya = state.select_next();
+          moved = 1;
+        }
+        jodi ev.code() == RAT_KEY_UP {
+          dhoro n4: songkhya = state.select_previous();
+          moved = 1;
+        }
+        jodi moved == 1 {
+          jodi running == 1 {
+            dhoro d2: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+          }
+        }
+      }
+      // Mouse and any other events: ignored. Mouse
+      // capture is on so the sequences are exercised,
+      // the demo does not act on them.
+      jodi ev.kind() == RAT_EVENT_NONE { running = 0; }
+    } nahole {
+      // Poll timeout: no SIGWINCH surface yet, so the
+      // size is re-checked here; a changed size
+      // re-sizes the buffers and redraws.
+      dhoro a2: songkhya = rat_terminal_autoresize(&bodlano term);
+      jodi a2 == 1 {
+        dhoro d3: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+      }
+    }
+  }
+
+  // Restore: mouse off, cursor back, leave alternate
+  // screen, cooked mode. Nothing after but a newline.
+  dhoro bodlano leave: nijlekha = nijlekha_notun();
+  dhoro v0: songkhya = nijlekha_shuru(&bodlano leave);
+  dhoro v1: songkhya = rat_disable_mouse_capture(&bodlano leave);
+  dhoro v2: songkhya = rat_show_cursor(&bodlano leave);
+  dhoro v3: songkhya = rat_leave_alternate_screen(&bodlano leave);
+  dhoro v4: songkhya = nijlekha_chhapao(&leave);
+  dhoro raw_off: songkhya = rat_raw_mode_disable();
+  dhoro v5: songkhya = chhapao_line("");
+  ferot 0;
+}
