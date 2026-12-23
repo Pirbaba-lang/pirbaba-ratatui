@@ -2735,7 +2735,7 @@ kaj rtwz_try_csi(pst: songkhya, ev: songkhya) -> songkhya {
   jodi final == 83 { code = RAT_KEY_F; fnum = 4; }
   jodi final == 90 { code = RAT_KEY_BACKTAB; }
   jodi code < 0 { ferot rtwz_alt_intro(ev, 91); }
-  dhoro mods_c: songkhya = rtwz_csi_mods(pst, 2, pe);
+  dhoro bodlano mods_c: songkhya = rtwz_csi_mods(pst, 2, pe);
   jodi mods_c < 0 { ferot rtwz_alt_intro(ev, 91); }
   jodi final == 90 {
     mods_c = rte_or(mods_c, RAT_KEYMOD_SHIFT);
