@@ -88,6 +88,11 @@ kaj mul() -> songkhya {
   dhoro e4: songkhya = nijlekha_chhapao(&enter);
 
   dhoro bodlano term: Terminal = rat_terminal_new_crossterm();
+  dhoro wi: songkhya = rat_winch_install();
+  jodi wi != 0 {
+    dhoro we: songkhya = chhapao_line("winch install failed");
+    ferot 1;
+  }
   dhoro bodlano reader: EventReader = rat_event_reader_new();
   dhoro bodlano backend: CrosstermBackend = rat_backend_new();
   dhoro d0: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
