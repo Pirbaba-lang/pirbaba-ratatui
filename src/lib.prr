@@ -4752,7 +4752,7 @@ kaj rtt_table_render(table_st: songkhya, buf: &bodlano Buffer,
   dhoro footer_end: songkhya = rtw_max(bottom - f_bot_m, rows_top);
   dhoro footer_y: songkhya = rtw_max(footer_end - f_h, rows_top);
   dhoro footer_h: songkhya = footer_end - footer_y;
-  dhoro rows_bottom: songkhya = rtw_max(footer_y - f_top_m, rows_top);
+  dhoro bodlano rows_bottom: songkhya = rtw_max(footer_y - f_top_m, rows_top);
   jodi rtw_w(table_st, 6) == 0 { rows_bottom = bottom; }
   dhoro rows_h: songkhya = rows_bottom - rows_top;
   // header
