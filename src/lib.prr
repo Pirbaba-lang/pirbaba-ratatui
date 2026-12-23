@@ -15403,7 +15403,7 @@ kaj rat_winch_install() -> songkhya {
   dhoro mask: songkhya = rtw_buf(16);
   onirapod {
     dhoro m0: songkhya = lekho8(mask, 3, 8);
-    dhoro mrc: songkhya = sigprocmask(rupantor::<songkhya32>(1), mask, 0);
+    dhoro mrc: songkhya = rupantor::<songkhya>(sigprocmask(rupantor::<songkhya32>(1), mask, 0));
   }
   ferot 0;
 }
