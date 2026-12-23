@@ -9467,7 +9467,8 @@ kaj rcv_set_f64(st: songkhya, idx: songkhya,
     value: doshomik64) -> songkhya {
   dhoro bodlano bits: songkhya = 0;
   onirapod { bits = doshomik64_bit(value); }
-  ferot rtw_wset(st, idx, bits);
+  dhoro z: songkhya = rtw_wset(st, idx, bits);
+  ferot 1;
 }
 
 kaj rcv_set_bounds(st: songkhya, off: songkhya,
@@ -9907,7 +9908,7 @@ kaj rcv_paint(ctx: songkhya, px: songkhya, py: songkhya,
 kaj rcv_char_cp(ctx: songkhya) -> songkhya {
   dhoro marker: songkhya = rtw_w(ctx, 6);
   jodi marker == RAT_MARKER_BLOCK { ferot 9608; }
-  jodi marker == RAT_MARKER_BAR { ferot 2584; }
+  jodi marker == RAT_MARKER_BAR { ferot 9604; }
   jodi marker == RAT_MARKER_CUSTOM { ferot rtw_w(ctx, 7); }
   ferot 8226;
 }
@@ -9947,7 +9948,7 @@ kaj rcv_ctx_layer(ctx: songkhya) -> songkhya {
       }
       jodi pattern == 2 {
         dhoro d1: songkhya = rtw_wset(out, 0, 2);
-        dhoro d2: songkhya = rtw_wset(out, 1, 2584);
+        dhoro d2: songkhya = rtw_wset(out, 1, 9604);
         dhoro d3: songkhya = rtw_wset(out, 3, rtw_w(cell, 2));
       }
       jodi pattern == 3 {
@@ -10802,7 +10803,8 @@ kaj rch_f64_store(st: songkhya, idx: songkhya,
     value: doshomik64) -> songkhya {
   dhoro bodlano bits: songkhya = 0;
   onirapod { bits = doshomik64_bit(value); }
-  ferot rtw_wset(st, idx, bits);
+  dhoro z: songkhya = rtw_wset(st, idx, bits);
+  ferot 1;
 }
 
 kaj rch_f64_at(st: songkhya, idx: songkhya) -> doshomik64 {

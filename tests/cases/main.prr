@@ -4176,6 +4176,7 @@ kaj canvas_cases(out: &bodlano nijlekha) -> songkhya {
   z = pts.push(0.0, 0.0); z = pts.push(10.0, 10.0);
   z = pts.push(0.0, 10.0); z = pts.push(10.0, 0.0);
   z = pts.push(5.0, 5.0);
+  z = cv.draw_points(&pts);
   z = canvas_case_snap(&cv, 4, 2, out);
   t = t + 1; p = p + eq_text("canvas points corners braille", out, "⠁  ⠈\n⡀ ⠁⢀");
   // points outside the bounds paint nothing
