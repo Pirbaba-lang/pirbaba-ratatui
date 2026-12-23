@@ -165,8 +165,11 @@ kaj rcal_day_style(st: songkhya, year: songkhya, month: songkhya,
   jodi rtw_w(st, 5) == 1 {
     dhoro base: Style = rcal_patch_style(rtw_w(st, 17), rtw_w(st, 18),
       rtw_w(st, 19), rtw_w(st, 6), rtw_w(st, 7), rtw_w(st, 8));
-    ferot rcal_patch_style(base.fg_color(), base.bg_color(),
-      rtw_style_pack(&base), rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
+    dhoro base_fg: songkhya = base.fg_color();
+    dhoro base_bg: songkhya = base.bg_color();
+    dhoro base_packed: songkhya = rtw_style_pack(&base);
+    ferot rcal_patch_style(base_fg, base_bg, base_packed,
+      rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
   }
   // default_bg: background of the default style only
   ferot rtw_style_from(0 - 1, rtw_w(st, 18), 0);
