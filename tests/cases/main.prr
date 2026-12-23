@@ -5333,9 +5333,9 @@ kaj cases_backend() -> songkhya {
   z = nijlekha_khali(&bodlano out);
   z = nijlekha_khali(&bodlano exp);
   dhoro e5: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
-  dhoro e6: songkhya = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  dhoro e6: songkhya = backend_exp_esc(&bodlano exp, "[38;5;1;49m");
   dhoro e7: songkhya = backend_exp_text(&bodlano exp, "a");
-  dhoro e8: songkhya = backend_exp_esc(&bodlano exp, "[38;5;2m");
+  dhoro e8: songkhya = backend_exp_esc(&bodlano exp, "[38;5;2;49m");
   dhoro e9: songkhya = backend_exp_text(&bodlano exp, "b");
   dhoro e10: songkhya = backend_exp_reset(&bodlano exp);
   t = t + 1; p = p + eq_num("draw fg count", rat_backend_draw_to(&backend, &prev2, &cur2, &bodlano out), 2);
@@ -5405,14 +5405,17 @@ kaj cases_backend() -> songkhya {
   t = t + 1; p = p + eq_num("draw gap count", rat_backend_draw_to(&backend, &prev, &cur6, &bodlano out), 1);
   t = t + 1; p = p + backend_eq_buf("draw gap seq", &out, &exp);
 
-  // Draw: wide glyph, next cell contiguous after its
-  // two columns (no MoveTo), skip cell not counted.
+  // Draw: wide glyph; cursor unknown after it, so the
+  // next cell gets a MoveTo (oracle bytes-wide).
+  // Skip cell not counted.
   dhoro bodlano cur7: Buffer = rat_buffer_empty(4, 1);
   z = cur7.set_string(0, 0, "한a", &plain);
   z = nijlekha_khali(&bodlano out);
   z = nijlekha_khali(&bodlano exp);
   dhoro e31: songkhya = backend_exp_esc(&bodlano exp, "[1;1H");
-  dhoro e32: songkhya = backend_exp_text(&bodlano exp, "한a");
+  dhoro e32: songkhya = backend_exp_text(&bodlano exp, "한");
+  dhoro e32b: songkhya = backend_exp_esc(&bodlano exp, "[1;3H");
+  dhoro e32c: songkhya = backend_exp_text(&bodlano exp, "a");
   dhoro e33: songkhya = backend_exp_reset(&bodlano exp);
   t = t + 1; p = p + eq_num("draw wide count", rat_backend_draw_to(&backend, &prev2, &cur7, &bodlano out), 2);
   t = t + 1; p = p + backend_eq_buf("draw wide seq", &out, &exp);

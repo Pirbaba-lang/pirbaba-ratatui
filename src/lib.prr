@@ -12146,17 +12146,16 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
           jodi fg != cur_fg { fg_changed = 1; }
           jodi bg != cur_bg { bg_changed = 1; }
           jodi fg_changed + bg_changed > 0 {
+            // SetColors always carries both fg and bg
+            // params, even when only one changed
+            // (oracle byte scene bytes-fg, CI
+            // 51258458197: first red cell emits
+            // ESC[38;5;1;49m).
             dhoro e: bul = bait_jog(out, 27);
             dhoro a: songkhya = rtw_jog(out, "[");
-            jodi fg_changed == 1 {
-              dhoro p1: songkhya = rtb_color_param(out, fg, 0);
-            }
-            jodi fg_changed + bg_changed == 2 {
-              dhoro sep: songkhya = rtw_jog(out, ";");
-            }
-            jodi bg_changed == 1 {
-              dhoro p2: songkhya = rtb_color_param(out, bg, 1);
-            }
+            dhoro p1: songkhya = rtb_color_param(out, fg, 0);
+            dhoro sep: songkhya = rtw_jog(out, ";");
+            dhoro p2: songkhya = rtb_color_param(out, bg, 1);
             dhoro m: songkhya = rtw_jog(out, "m");
             cur_fg = fg;
             cur_bg = bg;
@@ -12165,11 +12164,11 @@ kaj rat_backend_draw_to(b: &CrosstermBackend, prev: &Buffer, cur: &Buffer, out: 
           dhoro sym: songkhya = rtw_jog_ptr(out, rtw_w(ci, 0), rtw_w(ci, 1));
           dhoro width: songkhya = rtb_ptr_width(rtw_w(ci, 0), rtw_w(ci, 1));
           cursor_known = 1;
-          jodi width > 1 {
-            jodi rtb_has_vs16(rtw_w(ci, 0), rtw_w(ci, 1)) == 1 {
-              cursor_known = 0;
-            }
-          }
+          // After a wide symbol the cursor position is
+          // treated as unknown: the next cell always
+          // gets a MoveTo (oracle byte scene
+          // bytes-wide, CI 51258458197).
+          jodi width > 1 { cursor_known = 0; }
           cursor_x = x + width;
           cursor_y = y;
           count = count + 1;
