@@ -889,9 +889,9 @@ kaj rt_hex_digit(c: songkhya) -> songkhya {
 kaj rat_color_parse(s: &lekha) -> songkhya {
   dhoro p: songkhya = rt_lekha_ptr(s);
   dhoro len: songkhya = s.doirgho();
-  dhoro named: songkhya = rt_color_parse_named(p, len);
-  jodi named != 0 - 2 { ferot named; }
-  // hex "#RRGGBB" on the original string
+  // hex "#RRGGBB" on the original string (checked
+  // before the named pipeline; a leading '#' can never
+  // be a named color, so acceptance is unchanged)
   jodi len == 7 {
     jodi rt_b(p, 0) == 35 {
       dhoro bodlano v: songkhya = 0;
@@ -904,8 +904,12 @@ kaj rat_color_parse(s: &lekha) -> songkhya {
         i = i + 1;
       }
       jodi ok {
-        ferot rat_color_rgb(v / 65536, (v / 256) % 256, v % 256);
+        dhoro rr: songkhya = v / 65536;
+        dhoro gg: songkhya = (v / 256) % 256;
+        dhoro bb: songkhya = v % 256;
+        ferot rat_color_rgb(rr, gg, bb);
       }
+      ferot 0 - 2;
     }
   }
   // indexed decimal on the original string
@@ -928,9 +932,10 @@ kaj rat_color_parse(s: &lekha) -> songkhya {
     }
     jodi digits {
       jodi big == mittha { ferot rat_color_indexed(v2); }
+      ferot 0 - 2;
     }
   }
-  ferot 0 - 2;
+  ferot rt_color_parse_named(p, len);
 }
 kaj rat_color_parse_ok(s: &lekha) -> bul {
   jodi rat_color_parse(s) == 0 - 2 { ferot mittha; }
@@ -11557,7 +11562,8 @@ kaj rbc_apply_bar_set(chart_st: songkhya,
     dhoro a6: songkhya = rbc_set_glyph_word(chart_st, 6, "▆");
     dhoro a7: songkhya = rbc_set_glyph_word(chart_st, 7, "▇");
     dhoro a8: songkhya = rbc_set_glyph_word(chart_st, 8, "█");
-    ferot rtw_wset(chart_st, 11, kind);
+    dhoro a9: songkhya = rtw_wset(chart_st, 11, kind);
+    ferot 1;
   }
   jodi kind == RAT_BAR_SET_THREE_LEVELS {
     dhoro b0: songkhya = rbc_set_glyph_word(chart_st, 0, " ");
@@ -11569,7 +11575,8 @@ kaj rbc_apply_bar_set(chart_st: songkhya,
     dhoro b6: songkhya = rbc_set_glyph_word(chart_st, 6, "▄");
     dhoro b7: songkhya = rbc_set_glyph_word(chart_st, 7, "█");
     dhoro b8: songkhya = rbc_set_glyph_word(chart_st, 8, "█");
-    ferot rtw_wset(chart_st, 11, kind);
+    dhoro b9: songkhya = rtw_wset(chart_st, 11, kind);
+    ferot 1;
   }
   ferot 0;
 }
