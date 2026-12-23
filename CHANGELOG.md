@@ -71,11 +71,6 @@ termina 0.3.3, on released Pirbaba 0.13.1.
 - No new compiler problem found in this slice;
   RT1-RT14 workarounds held. Not 1.0, no API
   freeze, no registry publish (RT7 blocks prebuilt).
-- Proven: pending CI — coordinator fills this
-  bullet with the CI run, commit and exact counts
-  (run_tests, cases, scenes, byte scenes in both
-  NO_COLOR modes, serde, layout, pty in all three
-  modes) after the verdict.
 
 ## 0.13.0
 
