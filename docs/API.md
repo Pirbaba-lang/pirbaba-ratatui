@@ -656,3 +656,295 @@ sets), span-level label styling (one style per label),
 constructors and `data(&[(&str, u64)])` (build groups
 and `push_group`), clearing an explicit max back to
 auto, `Styled`/`Stylize` sugar.
+
+## Canvas
+
+A drawing surface in mathematical coordinates (upstream
+`widgets::canvas::Canvas` and its shapes `Points`,
+`Line`, `FilledLine`, `Rectangle`, `Circle`, `Map`).
+Upstream takes a paint closure; here draw commands are
+recorded in order and replayed at render against the
+actual block inner area, so one `Canvas` renders at any
+area. Shape data is copied at `draw_*` time.
+
+### Free functions
+
+| Function | Banglish | Bangla | Upstream |
+|---|---|---|---|
+| `rat_canvas_new() -> Canvas` | `rat_canvas_notun` | `রাট_ক্যানভাস_নতুন` | `Canvas::default` |
+| `rat_canvas_render(cv, buf, area) -> songkhya` | `rat_canvas_anko` | `রাট_ক্যানভাস_লেখা_করো` | `Widget::render` |
+| `rat_points_new(color) -> Points` | `rat_points_notun` | `রাট_বিন্দুগুলো_নতুন` | `Points::new` (coords by `push`) |
+| `rat_canvas_line_new(x1, y1, x2, y2, color) -> CanvasLine` | `rat_canvas_line_notun` | `রাট_ক্যানভাস_লাইন_নতুন` | `canvas::Line::new` |
+| `rat_filled_line_new(x1, y1, x2, y2, color) -> FilledLine` | `rat_bhora_line_notun` | `রাট_ভরা_লাইন_নতুন` | `FilledLine::new` (see `fill_to_y`) |
+| `rat_rectangle_new(x, y, width, height, color) -> Rectangle` | `rat_ayat_notun` | `রাট_আয়ত_নতুন` | `Rectangle::new` |
+| `rat_circle_new(x, y, radius, color) -> Circle` | `rat_britto_notun` | `রাট_বৃত্ত_নতুন` | `Circle::new` |
+| `rat_map_new(resolution, color) -> Map` | `rat_map_notun` | `রাট_মানচিত্র_নতুন` | `Map` struct literal |
+
+`rat_canvas_render` returns 0 when the area clipped to
+the buffer is empty, else 1 (background and block paint
+even with no commands or an empty inner area).
+`Frame.render_canvas(cv, area)` is the frame fragment.
+
+Defaults are upstream: bounds `[0, 0]` on both axes,
+Braille marker, `RAT_COLOR_RESET` background, no block,
+no commands. Constants: `RAT_MAP_LOW` (0, the upstream
+default), `RAT_MAP_HIGH` (1), each with a Banglish and a
+Bangla alias (`rat_map_nichu`/`rat_map_uchu`,
+`রাট_মানচিত্র_নিচু`/`রাট_মানচিত্র_উঁচু`); an unknown
+resolution in `rat_map_new` reads as `RAT_MAP_LOW`.
+Markers reuse `RAT_MARKER_*` from Sparkline.
+
+### Canvas methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `block(&Block)` | `Canvas::block` | stored shared |
+| `x_bounds(x0, x1)` / `y_bounds(y0, y1)` | `x_bounds([l, r])` / `y_bounds([b, t])` | stored verbatim |
+| `x_left()` / `x_right()` / `y_bottom()` / `y_top()` | — | `doshomik64` getters |
+| `marker(kind)` / `marker_custom(cp)` / `marker_kind()` | `Canvas::marker` | initial marker; unknown kind / invalid cp returns 0, unchanged |
+| `background_color(color)` / `background()` | `background_color` | negative reads as `RAT_COLOR_RESET` |
+| `draw_points(&Points)` | `ctx.draw(&Points)` | coords copied in |
+| `draw_line(&CanvasLine)` | `ctx.draw(&Line)` | |
+| `draw_filled_line(&FilledLine)` | `ctx.draw(&FilledLine)` | |
+| `draw_rectangle(&Rectangle)` | `ctx.draw(&Rectangle)` | |
+| `draw_circle(&Circle)` | `ctx.draw(&Circle)` | |
+| `draw_map(&Map)` | `ctx.draw(&Map)` | |
+| `layer()` | `ctx.layer()` | always saves a layer, even empty |
+| `paint_marker(kind)` / `paint_marker_custom(cp)` | `ctx.marker(...)` | finishes the current layer only when a shape was drawn since the last layer, then switches grid; rejected switches record nothing and return 0 |
+| `print(x, y, text)` / `print_line(x, y, &Line)` | `ctx.print(x, y, line)` | labels always on top |
+| `command_count()` | — | recorded command count |
+| `render(buf, area)` | `Widget::render` | same as `rat_canvas_render` |
+
+`draw_*`, `layer`, `paint_marker*` and `print*` return
+the new command count. Setters mutate in place and
+return 1 unless noted.
+
+### Shape methods
+
+| Type | Methods |
+|---|---|
+| `Points` | `push(x, y) -> count`, `count()`, `color(c)`, `get_color()` |
+| `CanvasLine` | `x1()` / `y1()` / `x2()` / `y2()`, `color(c)`, `get_color()` |
+| `FilledLine` | `x1()` / `y1()` / `x2()` / `y2()`, `fill_to_y(y)`, `get_fill_to_y()`, `has_fill_to_y()`, `color(c)`, `get_color()` |
+| `Rectangle` | `x()` / `y()` (bottom-left) / `width()` / `height()`, `color(c)`, `get_color()` |
+| `Circle` | `x()` / `y()` / `radius()`, `color(c)`, `get_color()` |
+| `Map` | `resolution()`, `set_resolution(r)` (unknown returns 0), `color(c)`, `get_color()` |
+
+Upstream `FilledLine::new` takes `fill_to_y` as a sixth
+argument; the constructor here omits it and fills to
+the canvas `y_bottom` bound by default.
+`FilledLine.fill_to_y(y)` sets the upstream value
+(clamped to the y bounds at draw time).
+
+### Render semantics
+
+- Order: block, background style patched over the block
+  inner area, recorded commands replayed into layers,
+  layers composited in order, labels last.
+- Coordinates map with upstream `Painter::get_point`:
+  outside the bounds (or equal/inverted bounds) paints
+  nothing; otherwise the dot is
+  `round((x - left) * (res_x - 1) / width)` (halves away
+  from zero), y flipped. Resolution per marker:
+  Dot/Block/Bar/Custom 1×1, HalfBlock 1×2, Quadrant
+  2×2, Sextant 2×3, Braille/Octant 2×4 dots per cell.
+  A NaN coordinate passes upstream's comparisons and
+  its NaN round casts to 0, painting at that edge;
+  pinned.
+- Pattern cells (Braille/Octant/Quadrant/Sextant) OR
+  their dots and take the last painted color as fg.
+  Block paints fg and bg; Dot/Bar/Custom paint fg only.
+  HalfBlock keeps an upper and a lower color per cell:
+  upper only `▀`, lower only `▄`, both equal `█`, both
+  different `▀` with fg upper and bg lower.
+- Layers composite symbol, fg and bg independently: a
+  Braille layer over a Block layer keeps the Block bg
+  under the Braille symbol/fg. A blank pattern cell is
+  transparent.
+- `Line` is clipped to the bounds (Cohen–Sutherland)
+  before mapping, then drawn with upstream's exact
+  Bresenham (low/high forms, minor axis steps only when
+  the decision value is strictly positive). `Rectangle`
+  is its four edge lines in upstream order. `Circle`
+  plots 360 one-degree steps. `FilledLine` fills every
+  Bresenham column between the line and `fill_to_y`.
+  `Points` and `Map` plot each coordinate through
+  `get_point`.
+- Labels print only inside the bounds (inclusive), at
+  `trunc((x - left) * (area_w - 1) / abs(right - left))`
+  (truncation, cell resolution — not `get_point`
+  rounding), clipped to the canvas right edge, spans
+  and styles honoured, alignment ignored. With equal
+  bounds the division is 0/0 and upstream's NaN cast is
+  0, so a label exactly on the bound prints at the
+  inner top-left; inverted bounds filter every label
+  out. Both quirks are pinned in the cases.
+
+### Parity
+
+Have: Canvas (block, bounds, marker, background,
+recorded draw/layer/marker/print commands), Points,
+Line, FilledLine, Rectangle, Circle, Map, all nine
+markers, layer compositing, labels.
+Partial: the paint closure is recorded commands, not a
+closure (shape data copied at `draw_*` time, where
+upstream reads it at render); `FilledLine`'s
+`fill_to_y` is a setter with a `y_bottom` default, not
+a constructor argument; custom `Shape` implementations
+are not modelled (the `rcv_ctx_*` internals are the
+extension point the Chart slice uses); circle trig is
+a Taylor series (no `sin`/`cos` in Pirbaba 0.13.1 std),
+accurate to below 1e-12, so only a point exactly on a
+rounding boundary could differ from upstream's
+`f64::sin`/`cos` + `mul_add`.
+
+### Not modelled
+
+The `Shape` trait / custom shapes, `Context` as a
+public type (it is the internal `rcv_ctx_*` handle),
+`Painter::bounds`, `MapResolution` string conversion,
+`Styled`/`Stylize` sugar. A custom marker codepoint
+wider than one cell advances per codepoint through
+`Buffer.set_string`, where upstream stores it in one
+cell. An area extending past the buffer is clipped
+first (upstream would panic indexing the buffer).
+
+## Chart
+
+`Chart` plots one or more `Dataset`s in a cartesian
+coordinate system with an X and a Y `Axis`, following
+upstream `widgets::Chart` / `Dataset` / `Axis`
+(ratatui 0.30.2). Datasets render through the internal
+canvas with each dataset's marker; the legend lists
+named datasets in a bordered box.
+
+Constants: `RAT_GRAPH_SCATTER` 0, `RAT_GRAPH_LINE` 1,
+`RAT_GRAPH_BAR` 2, `RAT_GRAPH_AREA` 3 (upstream
+`GraphType` order; scatter is the default);
+`RAT_LEGEND_TOP` 0, `RAT_LEGEND_TOP_RIGHT` 1 (the
+default), `RAT_LEGEND_TOP_LEFT` 2, `RAT_LEGEND_LEFT` 3,
+`RAT_LEGEND_RIGHT` 4, `RAT_LEGEND_BOTTOM` 5,
+`RAT_LEGEND_BOTTOM_RIGHT` 6, `RAT_LEGEND_BOTTOM_LEFT`
+7, `RAT_LEGEND_NONE` 8 (extension encoding
+`legend_position(None)`, hides the legend). Each also
+has a Banglish and a Bangla name (see the constants
+block in `src/lib.prr`). Dataset markers are the
+`RAT_MARKER_*` kinds; the default is `RAT_MARKER_DOT`.
+
+### Free functions
+
+| Function | Banglish | Bangla | Upstream |
+|---|---|---|---|
+| `rat_axis_new() -> Axis` | `rat_axis_notun` | `রাট_অক্ষ_নতুন` | `Axis::default` |
+| `rat_dataset_new() -> Dataset` | `rat_dataset_notun` | `রাট_ডেটাসেট_নতুন` | `Dataset::default` |
+| `rat_chart_new() -> Chart` | `rat_chart_notun` | `রাট_চার্ট_নতুন` | `Chart::new(vec![])` |
+| `rat_chart_render(chart, buf, area) -> songkhya` | `rat_chart_anko` | `রাট_চার্ট_লেখা_করো` | `Widget::render` |
+
+`rat_chart_render` returns 0 when the area clipped
+to the buffer is empty, else 1 (style and block paint
+even when no datasets do). `Frame.render_chart(chart,
+area)` is the frame fragment. Defaults are upstream
+`Chart::new`: no block, default axes (bounds `[0, 0]`,
+no labels or titles), blank style, legend at
+top-right, hidden-legend constraints `Ratio(1, 4)` for
+both width and height.
+
+### Axis methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `title(text)` / `title_line(&Line)` | `Axis::title` | at the axis end: right for X, top for Y; shown only when it fits (see below) |
+| `bounds(left, right)` / `bound_left()` / `bound_right()` | `Axis::bounds` | `doshomik64`, stored as-is; default `[0, 0]` |
+| `push_label(text)` / `push_label_line(&Line)` -> count | `Axis::labels` | labels accumulate; X left to right, Y bottom to top |
+| `clear_labels()` / `label_count()` | — | |
+| `labels_alignment(a)` | `Axis::labels_alignment` | `RAT_ALIGN_*`; on X moves only the first label; unknown normalises to left |
+| `style(s)` | `Axis::style` | axis line style |
+
+### Dataset methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `name(text)` / `name_line(&Line)` | `Dataset::name` | only named datasets appear in the legend; an empty name still takes a legend row |
+| `push_point(x, y)` -> count | `Dataset::data` | owned points in order; Y is bottom to top |
+| `clear_points()` / `point_count()` | — | |
+| `marker(kind)` / `get_marker()` | `Dataset::marker` | `RAT_MARKER_*`; unknown returns 0, unchanged |
+| `marker_custom(cp)` | `Marker::Custom` | selects `RAT_MARKER_CUSTOM` with that codepoint; out of range returns 0 |
+| `graph_type(kind)` / `get_graph_type()` | `Dataset::graph_type` | `RAT_GRAPH_*`; unknown returns 0, unchanged |
+| `style(s)` | `Dataset::style` | legend name patched with the whole style; plotted points/lines use only the fg (Reset when unset) |
+| `fill_to_y(y)` | `Dataset::fill_to_y` | area fill baseline, default 0.0 |
+
+### Chart methods
+
+| Method | Upstream | Notes |
+|---|---|---|
+| `push_dataset(&Dataset)` -> count | `Chart::new(datasets)` | dataset copied in |
+| `dataset_count()` | — | |
+| `x_axis(&Axis)` / `y_axis(&Axis)` | same | axis copied in |
+| `block(&Block)` | `Chart::block` | |
+| `style(s)` | `Chart::style` | whole clipped area before the block; its bg is the canvas background |
+| `legend_position(kind)` | `Chart::legend_position` | `RAT_LEGEND_*`; `RAT_LEGEND_NONE` hides; unknown returns 0, unchanged |
+| `hidden_legend_constraints(w_kind, w_a, w_b, h_kind, h_a, h_b)` | same | two `RAT_CON_*` constraints (width, height); unknown kind returns 0, unchanged |
+| `render(buf, area)` | `Widget::render` | same as `rat_chart_render` |
+
+`hidden_legend_constraints` encodes each upstream
+`Constraint` as `(kind, a, b)`: `RAT_CON_LENGTH`,
+`RAT_CON_MIN`, `RAT_CON_MAX`, `RAT_CON_FILL` and
+`RAT_CON_PERCENTAGE` take their value in `a`;
+`RAT_CON_RATIO` is `a / b`. The legend is hidden when
+it is wider or taller than the size the constraint
+allows in the graph area; `Min` (and `Fill`) allow
+the whole extent, so they always show it, and
+`Length(0)` always hides it. Negative values clamp
+to 0; `Ratio` with `b = 0` allows size 0.
+
+### Render semantics
+
+- Layout is upstream `Chart::layout`: x labels reserve
+  the bottom row and the axis row above it; y labels
+  reserve a left column (the widest y label or the
+  first x label's claim, at most a third of the chart
+  width) and the axis column; the rest is the graph
+  area. Fewer than two labels on an axis render no
+  labels but still reserve their space, exactly
+  upstream. Axis lines are `─` / `│` with a `└`
+  corner in the x-axis style.
+- X labels: first label aligned by `labels_alignment`
+  against the y axis, middle labels centred in equal
+  ticks (more than three labels are therefore not at
+  their values, upstream issue 334), last label
+  right-aligned at the graph edge. Y labels are
+  spaced by graph height, bottom to top, aligned in
+  the left column.
+- Axis titles show only when they fit: x title width
+  < graph width at the graph bottom-right, y title
+  width + 1 < graph width at the graph top-left, and
+  the graph taller than 2 either way. Titles and the
+  legend paint over the canvas with the style sampled
+  at the chart area corner.
+- Datasets paint in order through the internal
+  canvas, each switching the marker first: points
+  always draw, then `Line` connects consecutive
+  points, `Bar` draws a line from `y = 0` to each
+  point, `Area` fills between consecutive points and
+  `fill_to_y`, `Scatter` draws points only. Points
+  outside the axis bounds clip in the canvas.
+- The legend is a bordered block of dataset names (no
+  marker glyph, upstream), sized widest name + 2 by
+  named datasets + 2, positioned by the upstream
+  `LegendPosition` arithmetic (axis titles shift it
+  by a row where upstream does), and hidden by
+  `RAT_LEGEND_NONE`, by the hidden-legend constraints,
+  or when every name is empty.
+
+### Not modelled
+
+`Chart::default` (no legend, zero constraints — use
+`rat_chart_new`, the `Chart::new` shape), bulk
+constructors taking dataset/axis values by move
+(build and `push_dataset` / `x_axis` / `y_axis`),
+removing a dataset name or axis title once set,
+`Styled`/`Stylize` sugar, `GraphType` string
+conversion. A legend larger than the graph area
+(only reachable with an oversized hidden-legend
+constraint, where upstream `u16` arithmetic wraps) is
+hidden instead.

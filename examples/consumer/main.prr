@@ -5,8 +5,9 @@ byabohar ratatui;
 // Consumer proof: a small downstream program using the
 // ratatui package as a path dependency (layout split,
 // block render, styled span width, Tabs/List/Table
-// counts, gauge/sparkline/chart). Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1
+// counts, gauge/sparkline/barchart/canvas/chart).
+// Prints one line:
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -68,6 +69,18 @@ kaj mul() -> songkhya {
   dhoro v5: songkhya = group.push_bar(&bar);
   dhoro v6: songkhya = chart.push_group(&group);
 
+  dhoro bodlano canvas: Canvas = rat_canvas_new();
+  dhoro x1: songkhya = canvas.x_bounds(0.0, 10.0);
+  dhoro x2: songkhya = canvas.y_bounds(0.0, 10.0);
+  dhoro bodlano cline: CanvasLine = rat_canvas_line_new(0.0, 0.0,
+    10.0, 10.0, rat_color_named(RAT_COLOR_RED));
+  dhoro x3: songkhya = canvas.draw_line(&cline);
+  dhoro bodlano series: Dataset = rat_dataset_new();
+  dhoro x4: songkhya = series.push_point(0.0, 1.0);
+  dhoro x5: songkhya = series.push_point(1.0, 2.0);
+  dhoro bodlano plot: Chart = rat_chart_new();
+  dhoro x6: songkhya = plot.push_dataset(&series);
+
   dhoro q1: songkhya = chhapao("consumer: area=");
   dhoro q2: songkhya = print_num(area.area());
   dhoro q3: songkhya = chhapao(" split=");
@@ -90,6 +103,10 @@ kaj mul() -> songkhya {
   dhoro ql: songkhya = print_num(spark.data_count());
   dhoro qm: songkhya = chhapao(" chart=");
   dhoro qn: songkhya = print_num(chart.group_count());
+  dhoro qo: songkhya = chhapao(" canvas=");
+  dhoro qp: songkhya = print_num(canvas.command_count());
+  dhoro qq: songkhya = chhapao(" plot=");
+  dhoro qr: songkhya = print_num(plot.dataset_count());
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

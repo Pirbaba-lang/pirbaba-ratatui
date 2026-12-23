@@ -218,6 +218,33 @@ error location does not map to source
   songkhya local times a doshomik64 call result, nested
   in a call argument), or document the restriction.
 
+### RT6: no sin/cos (trig) in std
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium.
+- Status: workaround (Taylor series in tree).
+- Evidence: no sin/cos anywhere in the std surface
+  this package can import; the language docs list
+  pow/exp/log/sin/cos as missing math surface
+  (GAP77). Canvas Circle needs sin/cos per degree
+  step (upstream: radius.mul_add(angle.cos(), x)
+  for 360 angles), so Step 4 hand-rolls
+  rcv_sin_deg/rcv_cos_deg: quadrant reduction to
+  [0, 90] degrees, Taylor through x^19/x^18,
+  absolute error under 1e-12.
+- Expected: std doshomik64 math (sin, cos, and the
+  wider pow/exp/log/sqrt surface) with trilingual
+  names. Actual: none; every geometry consumer
+  hand-rolls approximations whose last-ulp behaviour
+  differs from a libm, so a point exactly on a
+  rounding boundary can land one dot off upstream.
+- Workaround in tree: Taylor trig in rcv_sin_deg /
+  rcv_cos_deg (src/lib.prr); circle scenes/cases use
+  values robust at that error.
+- Ask: std trig (sin/cos at minimum) for
+  doshomik64, trilingual, so the Taylor code and
+  its boundary risk can be deleted.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -244,6 +271,20 @@ still blocks the interactive backend. The doshomik64
 ratio surface Gauge needs worked as LANGUAGE.md
 documents (literals, cast, f64_bits storage).
 
+## Step 4 note
+
+Step 4 (Chart/Canvas, package 0.4.0) found one new
+problem, RT6 above. RT1's hoisted impls and Frame
+free-fn helpers held for the ten new types; RT5
+discipline (bind every doshomik64 intermediate) was
+applied throughout the f64-heavy chart/canvas code;
+RT2 covers canvas label width; RT3 still blocks the
+interactive backend. The world-map data embedding
+(159 packed string literals, 400 bytes each) is
+recorded here as a watch item: it compiled in CI,
+but literal-length and module-size limits are
+undocumented (CL52 family).
+
 ## Fixed
 
 No problems recorded yet.
@@ -260,3 +301,5 @@ No problems recorded yet.
   nine-glyph set value.
 - RT5: LineGauge filled width binds doshomik64 locals
   before multiplying, instead of one inline expression.
+- RT6: Circle trig is quadrant-reduced Taylor series
+  (rcv_sin_deg/rcv_cos_deg), error under 1e-12.

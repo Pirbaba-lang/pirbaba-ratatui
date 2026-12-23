@@ -17,11 +17,14 @@ use ratatui::layout::{Alignment, Constraint, Direction, Layout, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::symbols;
+use ratatui::widgets::canvas::{
+    Canvas, Circle, FilledLine, Line as CanvasLine, Map, MapResolution, Points, Rectangle,
+};
 use ratatui::widgets::{
-    Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Clear, Gauge, LineGauge, List,
-    ListDirection, ListState, Padding, Paragraph, RenderDirection, Row, Scrollbar,
-    ScrollbarOrientation, ScrollbarState, Sparkline, StatefulWidget, Table, TableState, Tabs,
-    Widget, Wrap,
+    Axis, Bar, BarChart, BarGroup, Block, BorderType, Borders, Cell, Chart, Clear, Dataset,
+    Gauge, GraphType, LegendPosition, LineGauge, List, ListDirection, ListState, Padding,
+    Paragraph, RenderDirection, Row, Scrollbar, ScrollbarOrientation, ScrollbarState, Sparkline,
+    StatefulWidget, Table, TableState, Tabs, Widget, Wrap,
 };
 
 fn snapshot(buf: &Buffer) -> String {
@@ -631,6 +634,219 @@ fn scene_barchart_labels() {
     print_scene("barchart-labels", &buf);
 }
 
+fn scene_canvas_points_braille() {
+    let area = Rect::new(0, 0, 20, 8);
+    let mut buf = Buffer::empty(area);
+    let coords = [
+        (0.0, 0.0),
+        (1.0, 3.0),
+        (2.0, 5.0),
+        (3.0, 6.0),
+        (4.0, 6.5),
+        (5.0, 6.0),
+        (6.0, 5.0),
+        (7.0, 3.0),
+        (8.0, 1.0),
+        (10.0, 10.0),
+    ];
+    let canvas = Canvas::default()
+        .x_bounds([0.0, 10.0])
+        .y_bounds([0.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&Points::new(&coords, Color::Red));
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-points-braille", &buf);
+}
+
+fn scene_canvas_line() {
+    let area = Rect::new(0, 0, 20, 8);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .x_bounds([0.0, 20.0])
+        .y_bounds([0.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&CanvasLine::new(0.0, 0.0, 20.0, 10.0, Color::Red));
+            ctx.draw(&CanvasLine::new(0.0, 10.0, 20.0, 0.0, Color::Green));
+            ctx.layer();
+            ctx.draw(&FilledLine::new(2.0, 2.0, 18.0, 6.0, 0.0, Color::Blue));
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-line", &buf);
+}
+
+fn scene_canvas_rectangle() {
+    let area = Rect::new(0, 0, 20, 8);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .x_bounds([0.0, 20.0])
+        .y_bounds([0.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&Rectangle::new(2.0, 1.0, 16.0, 8.0, Color::Red));
+            ctx.draw(&Rectangle::new(6.0, 3.0, 8.0, 4.0, Color::Green));
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-rectangle", &buf);
+}
+
+fn scene_canvas_circle() {
+    let area = Rect::new(0, 0, 20, 10);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .x_bounds([-10.0, 10.0])
+        .y_bounds([-10.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&Circle::new(0.0, 0.0, 8.0, Color::Red));
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-circle", &buf);
+}
+
+fn scene_canvas_labels() {
+    let area = Rect::new(0, 0, 24, 8);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .block(Block::bordered().title("Canvas"))
+        .x_bounds([0.0, 10.0])
+        .y_bounds([0.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&CanvasLine::new(0.0, 0.0, 10.0, 10.0, Color::Red));
+            ctx.print(0.0, 10.0, "top-left");
+            ctx.print(5.0, 5.0, "mid");
+            ctx.print(8.0, 0.0, "end");
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-labels", &buf);
+}
+
+fn scene_canvas_halfblock() {
+    let area = Rect::new(0, 0, 20, 8);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .marker(symbols::Marker::HalfBlock)
+        .x_bounds([0.0, 20.0])
+        .y_bounds([0.0, 10.0])
+        .paint(|ctx| {
+            ctx.draw(&Rectangle::new(2.0, 1.0, 16.0, 8.0, Color::Red));
+            ctx.draw(&CanvasLine::new(2.0, 1.0, 18.0, 9.0, Color::Green));
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-halfblock", &buf);
+}
+
+fn scene_canvas_map_low() {
+    let area = Rect::new(0, 0, 40, 15);
+    let mut buf = Buffer::empty(area);
+    let canvas = Canvas::default()
+        .marker(symbols::Marker::Dot)
+        .x_bounds([-180.0, 180.0])
+        .y_bounds([-90.0, 90.0])
+        .paint(|ctx| {
+            ctx.draw(&Map {
+                resolution: MapResolution::Low,
+                color: Color::White,
+            });
+        });
+    canvas.render(area, &mut buf);
+    print_scene("canvas-map-low", &buf);
+}
+
+fn scene_chart_line() {
+    let area = Rect::new(0, 0, 40, 16);
+    let mut buf = Buffer::empty(area);
+    let data = [(0.0, 0.0), (2.0, 3.0), (4.0, 5.0), (6.0, 4.0), (8.0, 7.0), (10.0, 10.0)];
+    let chart = Chart::new(vec![
+        Dataset::default()
+            .name("sin")
+            .marker(symbols::Marker::Braille)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::Cyan))
+            .data(&data),
+    ])
+    .block(Block::bordered().title("Line"))
+    .x_axis(Axis::default().title("X").bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .y_axis(Axis::default().title("Y").bounds([0.0, 10.0]).labels(["0", "5", "10"]));
+    chart.render(area, &mut buf);
+    print_scene("chart-line", &buf);
+}
+
+fn scene_chart_scatter() {
+    let area = Rect::new(0, 0, 36, 14);
+    let mut buf = Buffer::empty(area);
+    let data = [(1.0, 2.0), (3.0, 6.0), (5.0, 4.0), (7.0, 9.0), (9.0, 7.0)];
+    let chart = Chart::new(vec![
+        Dataset::default()
+            .name("pts")
+            .marker(symbols::Marker::Dot)
+            .graph_type(GraphType::Scatter)
+            .data(&data),
+    ])
+    .x_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .y_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]));
+    chart.render(area, &mut buf);
+    print_scene("chart-scatter", &buf);
+}
+
+fn scene_chart_legend() {
+    let area = Rect::new(0, 0, 40, 16);
+    let mut buf = Buffer::empty(area);
+    let data1 = [(0.0, 1.0), (5.0, 6.0), (10.0, 3.0)];
+    let data2 = [(0.0, 8.0), (5.0, 4.0), (10.0, 9.0)];
+    let chart = Chart::new(vec![
+        Dataset::default().name("alpha").graph_type(GraphType::Line).data(&data1),
+        Dataset::default().name("beta").graph_type(GraphType::Line).data(&data2),
+    ])
+    .x_axis(Axis::default().title("time").bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .y_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .legend_position(Some(LegendPosition::BottomLeft))
+    .hidden_legend_constraints((Constraint::Ratio(1, 3), Constraint::Ratio(1, 3)));
+    chart.render(area, &mut buf);
+    print_scene("chart-legend", &buf);
+}
+
+fn scene_chart_two_datasets() {
+    let area = Rect::new(0, 0, 40, 20);
+    let mut buf = Buffer::empty(area);
+    let data1 = [(0.0, 0.0), (10.0, 10.0)];
+    let data2 = [(0.0, 10.0), (10.0, 0.0)];
+    let chart = Chart::new(vec![
+        Dataset::default()
+            .name("up")
+            .marker(symbols::Marker::Block)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::Blue))
+            .data(&data1),
+        Dataset::default()
+            .name("down")
+            .marker(symbols::Marker::Dot)
+            .graph_type(GraphType::Line)
+            .style(Style::default().fg(Color::Red))
+            .data(&data2),
+    ])
+    .block(Block::bordered().title("Two"))
+    .x_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .y_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]));
+    chart.render(area, &mut buf);
+    print_scene("chart-two-datasets", &buf);
+}
+
+fn scene_chart_bar() {
+    let area = Rect::new(0, 0, 36, 15);
+    let mut buf = Buffer::empty(area);
+    let data = [(1.0, 3.0), (3.0, 7.0), (5.0, 5.0), (7.0, 9.0), (9.0, 4.0)];
+    let chart = Chart::new(vec![
+        Dataset::default()
+            .name("bars")
+            .marker(symbols::Marker::Dot)
+            .graph_type(GraphType::Bar)
+            .data(&data),
+    ])
+    .x_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]))
+    .y_axis(Axis::default().bounds([0.0, 10.0]).labels(["0", "5", "10"]));
+    chart.render(area, &mut buf);
+    print_scene("chart-bar", &buf);
+}
+
 fn main() {
     scene_plain_title();
     scene_rounded_centered();
@@ -671,4 +887,16 @@ fn main() {
     scene_barchart_groups();
     scene_barchart_horizontal();
     scene_barchart_labels();
+    scene_canvas_points_braille();
+    scene_canvas_line();
+    scene_canvas_rectangle();
+    scene_canvas_circle();
+    scene_canvas_labels();
+    scene_canvas_halfblock();
+    scene_canvas_map_low();
+    scene_chart_line();
+    scene_chart_scatter();
+    scene_chart_legend();
+    scene_chart_two_datasets();
+    scene_chart_bar();
 }

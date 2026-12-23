@@ -1,12 +1,13 @@
 // pirbaba-ratatui — a Pirbaba copy of ratatui (terminal UI
 // library): core layout, style, text, buffer and symbols,
 // plus Block, Paragraph, Clear, List, Table, Tabs,
-// Scrollbar, Gauge, LineGauge, Sparkline and BarChart
-// widgets, Terminal/Frame and the ANSI backend.
+// Scrollbar, Gauge, LineGauge, Sparkline, BarChart,
+// Canvas and Chart widgets, Terminal/Frame and the
+// ANSI backend.
 // Independent reimplementation for Pirbaba dogfooding; no
 // Rust source copied, not affiliated with the ratatui
 // project. Upstream reference: ratatui 0.30.2 @87dd4e3
-// (MIT). Status: package 0.3.0 (Step 3 widgets breadth);
+// (MIT). Status: package 0.4.0 (Step 4 Chart + Canvas);
 // behaviour follows upstream for the covered surface,
 // with the documented divergences below and in
 // docs/PARITY.md.
@@ -330,6 +331,77 @@ sthir rat_marker_nijer: songkhya = 8;
 স্থির রাট_মার্কার_ষষ্ঠাংশ: সংখ্যা = ৬;
 স্থির রাট_মার্কার_অষ্টাংশ: সংখ্যা = ৭;
 স্থির রাট_মার্কার_নিজের: সংখ্যা = ৮;
+
+// ---- map resolution (widgets::canvas::MapResolution) ----
+// Coordinator: insert with the other Step 4 constants,
+// after the RAT_MARKER_* block (lib.prr ~304-334).
+// Values follow the upstream enum order (Low is the
+// upstream default). RAT_MARKER_* already exists from
+// the Sparkline slice; do not redefine it.
+sthir RAT_MAP_LOW: songkhya = 0;
+sthir RAT_MAP_HIGH: songkhya = 1;
+sthir rat_map_nichu: songkhya = 0;
+sthir rat_map_uchu: songkhya = 1;
+স্থির রাট_মানচিত্র_নিচু: সংখ্যা = ০;
+স্থির রাট_মানচিত্র_উঁচু: সংখ্যা = ১;
+
+// ---- Chart / Dataset / Axis constants (Step 4) ----
+// Coordinator: insert with the other widget constants
+// (after the RAT_MARKER_* block). Values follow the
+// upstream ratatui 0.30.2 enum declaration order
+// (ratatui-widgets 0.3.2 chart.rs): GraphType is
+// Scatter, Line, Bar, Area (Scatter is the Dataset
+// default); LegendPosition is Top, TopRight (the Chart
+// default), TopLeft, Left, Right, Bottom, BottomRight,
+// BottomLeft. RAT_LEGEND_NONE is an extension encoding
+// upstream Option::None (legend_position(None) hides the
+// legend regardless of the hidden-legend constraints);
+// it is not an upstream variant.
+
+// ---- graph types (widgets::GraphType) ----
+sthir RAT_GRAPH_SCATTER: songkhya = 0;
+sthir RAT_GRAPH_LINE: songkhya = 1;
+sthir RAT_GRAPH_BAR: songkhya = 2;
+sthir RAT_GRAPH_AREA: songkhya = 3;
+sthir rat_graph_chhorano: songkhya = 0;
+sthir rat_graph_rekha: songkhya = 1;
+sthir rat_graph_bar: songkhya = 2;
+sthir rat_graph_elaka: songkhya = 3;
+স্থির রাট_গ্রাফ_ছড়ানো: সংখ্যা = ০;
+স্থির রাট_গ্রাফ_রেখা: সংখ্যা = ১;
+স্থির রাট_গ্রাফ_বার: সংখ্যা = ২;
+স্থির রাট_গ্রাফ_এলাকা: সংখ্যা = ৩;
+
+// ---- legend positions (widgets::LegendPosition) ----
+// Default is TOP_RIGHT, as upstream. NONE hides the
+// legend (upstream legend_position(None)).
+sthir RAT_LEGEND_TOP: songkhya = 0;
+sthir RAT_LEGEND_TOP_RIGHT: songkhya = 1;
+sthir RAT_LEGEND_TOP_LEFT: songkhya = 2;
+sthir RAT_LEGEND_LEFT: songkhya = 3;
+sthir RAT_LEGEND_RIGHT: songkhya = 4;
+sthir RAT_LEGEND_BOTTOM: songkhya = 5;
+sthir RAT_LEGEND_BOTTOM_RIGHT: songkhya = 6;
+sthir RAT_LEGEND_BOTTOM_LEFT: songkhya = 7;
+sthir RAT_LEGEND_NONE: songkhya = 8;
+sthir rat_legend_upor: songkhya = 0;
+sthir rat_legend_upor_dan: songkhya = 1;
+sthir rat_legend_upor_bam: songkhya = 2;
+sthir rat_legend_bam: songkhya = 3;
+sthir rat_legend_dan: songkhya = 4;
+sthir rat_legend_nich: songkhya = 5;
+sthir rat_legend_nich_dan: songkhya = 6;
+sthir rat_legend_nich_bam: songkhya = 7;
+sthir rat_legend_nai: songkhya = 8;
+স্থির রাট_লেজেন্ড_উপর: সংখ্যা = ০;
+স্থির রাট_লেজেন্ড_উপর_ডান: সংখ্যা = ১;
+স্থির রাট_লেজেন্ড_উপর_বাম: সংখ্যা = ২;
+স্থির রাট_লেজেন্ড_বাম: সংখ্যা = ৩;
+স্থির রাট_লেজেন্ড_ডান: সংখ্যা = ৪;
+স্থির রাট_লেজেন্ড_নিচ: সংখ্যা = ৫;
+স্থির রাট_লেজেন্ড_নিচ_ডান: সংখ্যা = ৬;
+স্থির রাট_লেজেন্ড_নিচ_বাম: সংখ্যা = ৭;
+স্থির রাট_লেজেন্ড_নেই: সংখ্যা = ৮;
 
 // ---- handle types ----
 kathamo Rect { gopon st: songkhya }
@@ -2374,6 +2446,461 @@ bastobayon Terminal {
   }
 }
 
+// Canvas slice types + bastobayon blocks. Coordinator:
+// add the seven kathamo lines with the other widget
+// kathamo declarations and hoist the bastobayon blocks
+// directly after them with the other widget impls (RT1:
+// a method is only callable after its bastobayon block;
+// the rcv_*/rtw_* free fns called here are defined later
+// in the body, which is fine). Methods call free fns
+// only, never Canvas/Points/shape methods, and never
+// Frame methods.
+//
+// Upstream surface mapping (ratatui-widgets 0.3.2 =
+// ratatui 0.30.2 canvas.rs + canvas/{points,line,
+// rectangle,circle,map}.rs): upstream Canvas takes a
+// paint closure; Pirbaba has no closure capture story
+// for this, so draw commands are RECORDED in order by
+// draw_*/layer/paint_marker/print/print_line and
+// replayed at render against the actual inner area.
+// Shape data is COPIED at draw_* time (Points coords,
+// Line text, every scalar), so mutating a shape after
+// draw_* does not change the canvas; upstream reads the
+// shape through the closure at render time, so this is
+// a documented divergence. The Block handle is stored
+// shared, as for the other widgets. Setters mutate in
+// place and return 1; marker/paint_marker/marker_custom
+// return 0 and change nothing on an unknown kind or an
+// invalid codepoint (the Sparkline pattern); draw_*,
+// layer, paint_marker and print* return the new command
+// count (0 when a marker switch is rejected, leaving
+// the count unchanged); Points.push returns the new
+// point count.
+//
+// Word layouts:
+// Canvas (24): 0 block handle 1 has_block
+//   2 x_left bits 3 x_right bits 4 y_bottom bits
+//   5 y_top bits (doshomik64 bit patterns)
+//   6 marker_kind 7 marker_custom_cp
+//   8 background color (RAT_COLOR_RESET default)
+//   9 cmds_p 10 cmds_n 11 cmds_cap
+//   (command record stride 12 words, see body.prr.txt)
+// Points (8): 0 coords_p 1 coords_n 2 coords_cap
+//   (record stride 2 words: x bits, y bits) 3 color
+// CanvasLine / FilledLine / Rectangle / Circle (8):
+//   0..3 doshomik64 bits: line x1 y1 x2 y2;
+//   rectangle x y width height; circle x y radius 0
+//   4 color 5 fill_to_y bits (FilledLine only)
+//   6 has_fill_to_y (FilledLine only; 0 = fill to the
+//   canvas y_bottom bound, see rat_filled_line_new)
+// Map (4): 0 resolution (RAT_MAP_*) 1 color
+kathamo Canvas { gopon st: songkhya }
+kathamo Points { gopon st: songkhya }
+kathamo CanvasLine { gopon st: songkhya }
+kathamo FilledLine { gopon st: songkhya }
+kathamo Rectangle { gopon st: songkhya }
+kathamo Circle { gopon st: songkhya }
+kathamo Map { gopon st: songkhya }
+
+bastobayon Canvas {
+  kaj block(&ami, blk: &Block) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 0, blk.st);
+    ferot rtw_wset(ami.st, 1, 1);
+  }
+  // upstream x_bounds([left, right]); stored verbatim,
+  // inverted/equal bounds render as upstream (nothing
+  // paints; a label exactly on an equal bound still
+  // prints at the inner top-left, the upstream NaN
+  // cast quirk, pinned in the cases)
+  kaj x_bounds(&ami, x0: doshomik64, x1: doshomik64) -> songkhya {
+    ferot rcv_set_bounds(ami.st, 2, x0, x1);
+  }
+  kaj y_bounds(&ami, y0: doshomik64, y1: doshomik64) -> songkhya {
+    ferot rcv_set_bounds(ami.st, 4, y0, y1);
+  }
+  kaj x_left(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 2); }
+  kaj x_right(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 3); }
+  kaj y_bottom(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 4); }
+  kaj y_top(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 5); }
+  // upstream marker(): the INITIAL marker, before any
+  // recorded paint_marker switch. RAT_MARKER_* kind;
+  // unknown kinds return 0 and change nothing.
+  // marker(CUSTOM) keeps the codepoint last set by
+  // marker_custom (default '*', codepoint 42).
+  kaj marker(&ami, kind: songkhya) -> songkhya {
+    ferot rcv_set_marker(ami.st, kind);
+  }
+  kaj marker_custom(&ami, cp: songkhya) -> songkhya {
+    ferot rcv_set_marker_custom(ami.st, cp);
+  }
+  kaj marker_kind(&ami) -> songkhya { ferot rtw_w(ami.st, 6); }
+  // upstream background_color(Color); a negative color
+  // (the Style unset sentinel) reads as RESET
+  kaj background_color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 8, rcv_color(color));
+  }
+  kaj background(&ami) -> songkhya { ferot rtw_w(ami.st, 8); }
+  // ---- recorded paint commands (upstream Context) ----
+  // upstream ctx.draw(&points); coords copied in
+  kaj draw_points(&ami, pts: &Points) -> songkhya {
+    ferot rcv_cmd_points(ami.st, pts.st);
+  }
+  kaj draw_line(&ami, line: &CanvasLine) -> songkhya {
+    ferot rcv_cmd_shape(ami.st, 2, line.st);
+  }
+  kaj draw_filled_line(&ami, line: &FilledLine) -> songkhya {
+    ferot rcv_cmd_shape(ami.st, 3, line.st);
+  }
+  kaj draw_rectangle(&ami, rect: &Rectangle) -> songkhya {
+    ferot rcv_cmd_shape(ami.st, 4, rect.st);
+  }
+  kaj draw_circle(&ami, circle: &Circle) -> songkhya {
+    ferot rcv_cmd_shape(ami.st, 5, circle.st);
+  }
+  kaj draw_map(&ami, map: &Map) -> songkhya {
+    ferot rcv_cmd_map(ami.st, map.st);
+  }
+  // upstream ctx.layer(): save the grid as a layer and
+  // reset it; recorded even when nothing is dirty
+  // (upstream layer() always pushes a layer)
+  kaj layer(&ami) -> songkhya {
+    ferot rcv_cmd_simple(ami.st, 7);
+  }
+  // upstream ctx.marker(): finish the current layer
+  // (only when a shape was drawn since the last layer)
+  // and switch the grid to the new marker. Unknown
+  // kinds return 0 and record nothing.
+  kaj paint_marker(&ami, kind: songkhya) -> songkhya {
+    ferot rcv_cmd_marker(ami.st, kind, 0 - 1);
+  }
+  kaj paint_marker_custom(&ami, cp: songkhya) -> songkhya {
+    ferot rcv_cmd_marker(ami.st, RAT_MARKER_CUSTOM, cp);
+  }
+  // upstream ctx.print(x, y, line): labels always print
+  // on top of every layer, in record order
+  kaj print(&ami, x: doshomik64, y: doshomik64,
+      text: &lekha) -> songkhya {
+    ferot rcv_cmd_print_text(ami.st, x, y, text);
+  }
+  kaj print_line(&ami, x: doshomik64, y: doshomik64,
+      line: &Line) -> songkhya {
+    ferot rcv_cmd_print_line(ami.st, x, y, line.st);
+  }
+  kaj command_count(&ami) -> songkhya { ferot rtw_w(ami.st, 10); }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rcv_canvas_render(ami.st, buf, area);
+  }
+}
+
+bastobayon Points {
+  // upstream Points { coords, color }: coords grow one
+  // point per push; returns the new count
+  kaj push(&ami, x: doshomik64, y: doshomik64) -> songkhya {
+    ferot rcv_points_push(ami.st, x, y);
+  }
+  kaj count(&ami) -> songkhya { ferot rtw_w(ami.st, 1); }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 3, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 3); }
+}
+
+bastobayon CanvasLine {
+  kaj x1(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 0); }
+  kaj y1(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 1); }
+  kaj x2(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 2); }
+  kaj y2(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 3); }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 4, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 4); }
+}
+
+bastobayon FilledLine {
+  kaj x1(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 0); }
+  kaj y1(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 1); }
+  kaj x2(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 2); }
+  kaj y2(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 3); }
+  // upstream FilledLine::new takes fill_to_y as a sixth
+  // argument; the Step 4 contract constructor omits it,
+  // so the default fills to the canvas y_bottom bound
+  // and fill_to_y(y) sets the upstream value explicitly
+  kaj fill_to_y(&ami, y: doshomik64) -> songkhya {
+    ferot rcv_set_fill(ami.st, y);
+  }
+  kaj get_fill_to_y(&ami) -> doshomik64 {
+    ferot rcv_f64_at(ami.st, 5);
+  }
+  kaj has_fill_to_y(&ami) -> bul {
+    jodi rtw_w(ami.st, 6) == 1 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 4, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 4); }
+}
+
+bastobayon Rectangle {
+  // positioned from its bottom-left corner, as upstream
+  kaj x(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 0); }
+  kaj y(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 1); }
+  kaj width(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 2); }
+  kaj height(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 3); }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 4, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 4); }
+}
+
+bastobayon Circle {
+  kaj x(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 0); }
+  kaj y(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 1); }
+  kaj radius(&ami) -> doshomik64 { ferot rcv_f64_at(ami.st, 2); }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 4, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 4); }
+}
+
+bastobayon Map {
+  kaj resolution(&ami) -> songkhya { ferot rtw_w(ami.st, 0); }
+  // unknown resolutions return 0 and change nothing
+  kaj set_resolution(&ami, resolution: songkhya) -> songkhya {
+    ferot rcv_set_resolution(ami.st, resolution);
+  }
+  kaj color(&ami, color: songkhya) -> songkhya {
+    ferot rtw_wset(ami.st, 1, rcv_color(color));
+  }
+  kaj get_color(&ami) -> songkhya { ferot rtw_w(ami.st, 1); }
+}
+
+// Chart slice types + bastobayon blocks. Coordinator:
+// add the three kathamo lines with the other widget
+// kathamo declarations and hoist the bastobayon blocks
+// directly after them with the other widget impls (RT1:
+// a method is only callable after its bastobayon block;
+// the rch_*/rtw_* free fns called here are defined later
+// in the body, which is fine). Methods call free fns
+// only, never Axis/Dataset/Chart methods. The Frame
+// fragment at the end goes inside bastobayon Frame next
+// to render_bar_chart (it calls the rat_chart_render
+// free fn, the Step 2/3 pattern).
+//
+// Upstream surface mapping (ratatui 0.30.2 chart.rs):
+// Axis title and labels and Dataset name are Line
+// values upstream, stored here as copied Line handles;
+// title(text)/name(text)/push_label(text) build the
+// one-span Line, title_line/name_line/push_label_line
+// copy a caller Line (spans, style and alignment).
+// Dataset data is a borrowed &[(f64, f64)] upstream;
+// here push_point appends owned points and
+// clear_points empties them. Chart::new(datasets)
+// upstream becomes rat_chart_new() + push_dataset,
+// which copies the dataset in (the BarGroup.push_bar
+// pattern), so later edits to the caller's Dataset do
+// not change the chart; x_axis/y_axis likewise copy the
+// Axis in. block stores the Block handle by reference,
+// the other widgets' pattern. Setters mutate in place
+// and return 1; push_* return the new count. Unknown
+// graph/legend/marker kinds and unknown hidden-legend
+// constraint kinds return 0 and leave the widget
+// unchanged (the BarChart.bar_set pattern);
+// labels_alignment normalises unknown values to LEFT
+// (the Line.set_alignment pattern).
+//
+// Word layouts:
+// Axis (11): 0 title line handle 1 has_title
+//   2 bound_left bits 3 bound_right bits (doshomik64
+//   bit patterns, the rtg ratio storage pattern)
+//   4 labels_p 5 labels_n 6 labels_cap (record stride
+//   1 word: copied Line handle)
+//   7 labels_alignment (RAT_ALIGN_*)
+//   8..10 style fg/bg/modifier
+// Dataset (12): 0 name line handle 1 has_name
+//   2 points_p 3 points_n 4 points_cap (record stride
+//   2 words: x bits, y bits)
+//   5 marker (RAT_MARKER_*) 6 marker_custom codepoint
+//   7 graph_type (RAT_GRAPH_*)
+//   8..10 style fg/bg/modifier
+//   11 fill_to_y bits
+// Chart (17): 0 datasets_p 1 datasets_n 2 datasets_cap
+//   (record stride 1 word: copied Dataset handle)
+//   3 x_axis handle (owned copy) 4 y_axis handle
+//   5 block handle 6 has_block
+//   7..9 style fg/bg/modifier
+//   10 legend_position (RAT_LEGEND_*; NONE = hidden)
+//   11..13 hidden legend width constraint kind/a/b
+//   14..16 hidden legend height constraint kind/a/b
+//   (constraint record shape as in Layout: Length/Min/
+//   Max/Fill/Percentage use a, Ratio uses a/b)
+kathamo Axis { gopon st: songkhya }
+kathamo Dataset { gopon st: songkhya }
+kathamo Chart { gopon st: songkhya }
+
+bastobayon Axis {
+  // upstream Axis::title; shown at the axis end (right
+  // for X, top for Y), subject to the layout fit rules
+  kaj title(&ami, text: &lekha) -> songkhya {
+    ferot rch_axis_set_title_text(ami.st, text);
+  }
+  kaj title_line(&ami, line: &Line) -> songkhya {
+    ferot rch_axis_set_title_line(ami.st, line);
+  }
+  // upstream Axis::bounds([left, right]); stored as-is
+  // (reversed, NaN and infinite bounds pass through to
+  // the canvas exactly as upstream). Default [0, 0].
+  kaj bounds(&ami, left: doshomik64, right: doshomik64) -> songkhya {
+    ferot rch_axis_set_bounds(ami.st, left, right);
+  }
+  kaj bound_left(&ami) -> doshomik64 {
+    ferot rch_f64_at(ami.st, 2);
+  }
+  kaj bound_right(&ami) -> doshomik64 {
+    ferot rch_f64_at(ami.st, 3);
+  }
+  // upstream Axis::labels replaces the whole list; here
+  // labels accumulate with push_label and clear_labels
+  // empties. Fewer than two labels reserve layout space
+  // but render nothing, exactly upstream.
+  kaj push_label(&ami, text: &lekha) -> songkhya {
+    ferot rch_axis_push_label_text(ami.st, text);
+  }
+  kaj push_label_line(&ami, line: &Line) -> songkhya {
+    ferot rch_axis_push_label_line(ami.st, line);
+  }
+  kaj clear_labels(&ami) -> songkhya {
+    dhoro z: songkhya = rtw_wset(ami.st, 5, 0);
+    ferot 1;
+  }
+  kaj label_count(&ami) -> songkhya {
+    ferot rtw_w(ami.st, 5);
+  }
+  // upstream Axis::labels_alignment; on X it only moves
+  // the first label, on Y it aligns every label in the
+  // left label column. Unknown normalises to LEFT.
+  kaj labels_alignment(&ami, align: songkhya) -> songkhya {
+    dhoro bodlano v: songkhya = RAT_ALIGN_LEFT;
+    jodi align == RAT_ALIGN_CENTER { v = RAT_ALIGN_CENTER; }
+    jodi align == RAT_ALIGN_RIGHT { v = RAT_ALIGN_RIGHT; }
+    dhoro z: songkhya = rtw_wset(ami.st, 7, v);
+    ferot 1;
+  }
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 8, s);
+  }
+}
+
+bastobayon Dataset {
+  // upstream Dataset::name; only named datasets appear
+  // in the legend, and an empty name still counts as
+  // named (it takes a legend row), exactly upstream.
+  kaj name(&ami, text: &lekha) -> songkhya {
+    ferot rch_dataset_set_name_text(ami.st, text);
+  }
+  kaj name_line(&ami, line: &Line) -> songkhya {
+    ferot rch_dataset_set_name_line(ami.st, line);
+  }
+  // upstream Dataset::data(&[(x, y)]); points append in
+  // order, and Line/Area connect consecutive points in
+  // that order (either direction), as upstream.
+  kaj push_point(&ami, x: doshomik64, y: doshomik64) -> songkhya {
+    ferot rch_dataset_push_point(ami.st, x, y);
+  }
+  kaj clear_points(&ami) -> songkhya {
+    dhoro z: songkhya = rtw_wset(ami.st, 3, 0);
+    ferot 1;
+  }
+  kaj point_count(&ami) -> songkhya {
+    ferot rtw_w(ami.st, 3);
+  }
+  // upstream Dataset::marker; default DOT (the Marker
+  // default). Unknown kinds return 0, dataset unchanged.
+  // marker() does not clear a stored custom codepoint;
+  // marker_custom(cp) selects CUSTOM with that glyph.
+  kaj marker(&ami, kind: songkhya) -> songkhya {
+    ferot rch_dataset_set_marker(ami.st, kind);
+  }
+  kaj marker_custom(&ami, cp: songkhya) -> songkhya {
+    ferot rch_dataset_set_marker_custom(ami.st, cp);
+  }
+  kaj get_marker(&ami) -> songkhya {
+    ferot rtw_w(ami.st, 5);
+  }
+  // upstream Dataset::graph_type; default SCATTER.
+  // Unknown kinds return 0, dataset unchanged.
+  kaj graph_type(&ami, kind: songkhya) -> songkhya {
+    ferot rch_dataset_set_graph_type(ami.st, kind);
+  }
+  kaj get_graph_type(&ami) -> songkhya {
+    ferot rtw_w(ami.st, 7);
+  }
+  // upstream Dataset::style: the legend name is patched
+  // with the whole style; the plotted points/lines use
+  // only its fg (Reset when unset), exactly upstream.
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 8, s);
+  }
+  // upstream Dataset::fill_to_y; default 0.0. Only the
+  // AREA graph type reads it.
+  kaj fill_to_y(&ami, y: doshomik64) -> songkhya {
+    ferot rch_f64_store(ami.st, 11, y);
+  }
+}
+
+bastobayon Chart {
+  // the dataset (name, points, marker, graph type,
+  // style, fill) is copied in. Returns the new count.
+  kaj push_dataset(&ami, ds: &Dataset) -> songkhya {
+    ferot rch_chart_push_dataset(ami.st, ds.st);
+  }
+  kaj dataset_count(&ami) -> songkhya {
+    ferot rtw_w(ami.st, 1);
+  }
+  // the axis is copied in (upstream moves it)
+  kaj x_axis(&ami, axis: &Axis) -> songkhya {
+    ferot rch_chart_set_x_axis(ami.st, axis.st);
+  }
+  kaj y_axis(&ami, axis: &Axis) -> songkhya {
+    ferot rch_chart_set_y_axis(ami.st, axis.st);
+  }
+  kaj block(&ami, blk: &Block) -> songkhya {
+    dhoro a: songkhya = rtw_wset(ami.st, 5, blk.st);
+    ferot rtw_wset(ami.st, 6, 1);
+  }
+  // upstream Chart::style: painted over the whole area
+  // before the block; axis/dataset styles win on top.
+  // Its bg is also the canvas background (Reset when
+  // unset), exactly upstream.
+  kaj style(&ami, s: &Style) -> songkhya {
+    ferot rtw_style_store(ami.st, 7, s);
+  }
+  // upstream Chart::legend_position(Some(..)/None);
+  // RAT_LEGEND_NONE hides the legend outright. Default
+  // TOP_RIGHT. Unknown kinds return 0, chart unchanged.
+  kaj legend_position(&ami, kind: songkhya) -> songkhya {
+    ferot rch_chart_set_legend_position(ami.st, kind);
+  }
+  // upstream Chart::hidden_legend_constraints((w, h)):
+  // the legend is hidden when it is wider/taller than
+  // the size the width/height constraint allows in the
+  // graph area. Kinds are the RAT_CON_* kinds; a is the
+  // Length/Min/Max/Fill/Percentage value, Ratio is a/b.
+  // Default Ratio(1, 4) for both, as upstream Chart::new.
+  // An unknown kind returns 0 and changes nothing;
+  // negative a/b clamp to 0 (Ratio with b = 0 allows
+  // size 0, so it hides the legend).
+  kaj hidden_legend_constraints(&ami, w_kind: songkhya,
+      w_a: songkhya, w_b: songkhya, h_kind: songkhya,
+      h_a: songkhya, h_b: songkhya) -> songkhya {
+    ferot rch_chart_set_hidden(ami.st, w_kind, w_a, w_b,
+      h_kind, h_a, h_b);
+  }
+  kaj render(&ami, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+    ferot rch_render(ami.st, buf, area);
+  }
+}
+
 bastobayon Frame {
   kaj area(&ami) -> Rect {
     ferot rat_rect_new(rtw_w(ami.st, 1), rtw_w(ami.st, 2),
@@ -2440,6 +2967,14 @@ bastobayon Frame {
   kaj render_bar_chart(&ami, chart: &BarChart, area: &Rect) -> songkhya {
     dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
     ferot rat_bar_chart_render(chart, &bodlano buf, area);
+  }
+  kaj render_canvas(&ami, canvas: &Canvas, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_canvas_render(canvas, &bodlano buf, area);
+  }
+  kaj render_chart(&ami, chart: &Chart, area: &Rect) -> songkhya {
+    dhoro bodlano buf: Buffer = Buffer { st: rtw_w(ami.st, 0) };
+    ferot rat_chart_render(chart, &bodlano buf, area);
   }
 }
 
@@ -8222,4 +8757,2919 @@ kaj rat_bar_chart_anko(chart: &BarChart, buf: &bodlano Buffer,
 কাজ রাট_বার_চার্ট_লেখা_করো(chart: &BarChart, buf: &bodlano Buffer,
     area: &Rect) -> songkhya {
   ferot rat_bar_chart_render(chart, buf, area);
+}
+
+// ---- world map point data (rcv_map_*) ----
+//
+// Point data copied from ratatui-widgets 0.3.2
+// canvas/world.rs: WORLD_LOW_RESOLUTION (1166 points)
+// and WORLD_HIGH_RESOLUTION (5125 points), MIT licensed
+// (attribution in NOTICE). Coordinates are degrees:
+// x = longitude, y = latitude, in upstream order,
+// duplicates and sentinels included. Two upstream
+// quirks are preserved exactly: low-res x runs past
+// the antimeridian to 188.87 (6 Siberian points), and
+// 16 high-res values carry 5 decimal places (the rest
+// at most 4; low-res is uniformly 2).
+//
+// Encoding: each coordinate is scaled by 100000 to an
+// exact integer, offset to non-negative
+// (x + 18000000, y + 9000000), and written as 5
+// fixed-width base-52 digits, most significant first,
+// digit d as the byte 40 + d, so every byte is in
+// '(' (40) .. '[' (91): no quote, backslash, space or
+// control byte can occur inside a literal. 52^5 =
+// 380204032 covers the full encoded range (max
+// 36887000). One point is 10 bytes (x then y). Data is
+// split into chunks of 40 points = one 400-byte string
+// literal each (last chunk of each resolution is
+// short): 30 low chunks, 129 high chunks. Chunk-select
+// helpers take at most 16 chunks each, mirroring the
+// rsp_put_pixel glyph-table pattern; decoding reads
+// the literal bytes in place through
+// rtw_lekha_ptr/rtw_b, so a lookup copies nothing and
+// allocates nothing. rcv_map_x/_y divide the exact
+// scaled integer by 100000.0, which is the correctly
+// rounded doshomik64 of the upstream decimal,
+// identical to the upstream f64 literal.
+//
+// Contract for the canvas slice:
+//   rcv_map_count(resolution) -> songkhya
+//     0 = low -> 1166, 1 = high -> 5125, else 0
+//   rcv_map_x(resolution, i) -> doshomik64
+//   rcv_map_y(resolution, i) -> doshomik64
+// Out-of-range i (or unknown resolution) returns 0.0.
+
+kaj rcv_map_count(resolution: songkhya) -> songkhya {
+  jodi resolution == 0 { ferot 1166; }
+  jodi resolution == 1 { ferot 5125; }
+  ferot 0;
+}
+
+// decode the 5 base-52 digits at byte offset off of s
+kaj rcv_map_decode5(s: &lekha, off: songkhya) -> songkhya {
+  dhoro p: songkhya = rtw_lekha_ptr(s);
+  dhoro d0: songkhya = rtw_b(p, off) - 40;
+  dhoro d1: songkhya = rtw_b(p, off + 1) - 40;
+  dhoro d2: songkhya = rtw_b(p, off + 2) - 40;
+  dhoro d3: songkhya = rtw_b(p, off + 3) - 40;
+  dhoro d4: songkhya = rtw_b(p, off + 4) - 40;
+  ferot (((d0 * 52 + d1) * 52 + d2) * 52 + d3) * 52 + d4;
+}
+
+
+// chunks 0..15 of one resolution
+kaj rcv_map_low_0(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 0 {
+    ferot rcv_map_decode5(")2:G<)V8>0)59E,)VQET)8W2X)TWEL)9XS<)SSMT)9HX@)R,;T)=1@H)S7H8)B5VH)U;GL)E.XH)T4>P)DR74)S@U,)H@O,)T8B8)ES14)UK/<)F=B0)VBPH)ANVP)U?8()D2.0)W,N8)I@C<)WW5T)L,H8)Y8AD)J(5L)Z-W<)JF3<)ZE2X)HT:8)[:HP)GY(P*(SDP)F4[T**8@P)D06(*):WT)B8.(**H(@)A7G4*+LZ()<<*P*,,2()=*R@**9YL)=1ST)[NZ@);P[<)XOID)9CO4)YA;,)68FX)[I*P)2@/T*(?3,)0(X@*)SL8)2.)D*,.*0)3D:X*,[08)/O[<*-GLH)4,SL*-BC<)4B7,*.<<()64C<*/)JP)7V8X*/EP8)9A0H*028H", off);
+  }
+  nahole jodi chunk == 1 {
+    ferot rcv_map_decode5(")8WF0*1E8X)6RA,*0:?L)57LX*0BFP)37=T*0YC,)2PQ4*1EL0)1OW4*2E@@)/9+,*2C[D)1HBH*1?=4)0[Z8*0D>X)/O[<*/@3T)-MT0*0E1<)+/ZH*0/N((ZZ/L*0K-,)(NZH*0=*8([-1,*/;=T(XZ3T*0-BH(VU.P*0CL@(R(W<*1<?<(OG0X*15Q4(L>Z@*2/IT(J48X*132H(JNF8*1I<@(G>4P*10[4(D85L*19TP(CFW<*1AHH(CFD0*1@V0(BK2H*1JU<(>L-<*1ZP8(:3T@*2@J@(6E)<*2+3,(1B,8*0D>X(5-YD*/9EL(4-+D*.X.8(0;6H*.F;4(5>3L*-U<0(2@(@*,B;T(2Z5T**MDX(4O@(*)BKL(7O00*)9R0(4E-D)[0ID", off);
+  }
+  nahole jodi chunk == 2 {
+    ferot rcv_map_decode5("(8L9T*(H?T(:RWT**21T(=WQ4*+574(==0H**8T((?Q>0**XIT(D@)D**A:8(FAQD*)?MT(G6T0***Q4(HS-4*(HS,(JC.0)[RJP(J,1T*(KPX(D1GD**TF8(CFD0**Q54(I0-T*)WOT(JXED)[(/4(L;60)Z9NP(M[FP)Y+WL(MI-4)X/-4(OC@H)W8XX(PT5D)VQ2H(PXL8)VQET(OC@H)UE3L(O?P8)R3=4(P@J8)O:;4(Q>YL)N*L((T;L()KM<8(TGC<)K3B0(TG00)K-F@(V=,P)GPB@(W[2()EIE4(Y<=L)E.E<(VP8P)I*LP(WY9T)I9B((Z,J8)F?MD)(W-L)CGQ4)+=6X)@M68)/WO4)?9VP)2>JX)>J)<)2>7L)>@=<)68Z0)<F=4", off);
+  }
+  nahole jodi chunk == 3 {
+    ferot rcv_map_decode5(")8Z0P):07D);0R8):3HH)=50X)9EG<)9LHP):<.X)8954)=*,()6H.H)?4MD)5/ET)?908)5-ML)@<HX)6.ZX)C140)2S;T)A8LX)/+(8)BAN().EA<)F5N8).FG,)F;6P)0(E4)HBZ@)3?X0)HI[T)5W/D)IB(8)92NH)H)?D);(8()FZ:0):FTH)J[7D)=94@)M2KD)=HP0)O1AL)>2MT)NQC4)A7G4)QLPH)BHO<)S=W4)CU@P)U?K4)?Z?,)T-PH);IFP)RP[L)9-20)R7@P)8I00)T4>P)6G(X)S*K4)5GGT)RV0X)6SZ()TL-D)6/:0)U/=,)3([T)U6QL)3ZDP)V.+L(;@ET*)DCT(;A88*)D0H(:[>0*)-ZP(;HLX*(V/<(:ZKL*)-GD", off);
+  }
+  nahole jodi chunk == 4 {
+    ferot rcv_map_decode5("(164X)Z;Z0(14<P)Z;FX(06@H)Z*YD(0<OD)YYP8(.FRX)Y@HH(.KHX)Y;RH(+XBH)XY5D(+XBH)XXC,(*>@X)XPO4(*<5D)XQAL()NGD)XRG<()SPP)XMQ<()3ZX)XR40,V/GD)XT,8,V.U,)XRG<,RJ)4)YL@(,RN,P)YMEL(P520)V;O4(L[,()X0F0(P1AT)V<.@(IQ)<)YH)4(IRUD)YI.X(IK@X)YM2@(J05<)Z2M<(IKT0)YM2@)LI@8)XK2P)M/:@)W3OL)MTLP)UP8H)N9A4)TY*H)L-:P)U8IT)J>?D)USIL)K*5<)WSED)LH:H)XJ-,)H;2H)VTVX)H+7L)W+5<)H:S<)VUI<)G2DP)U3ST)F2=4)U0/D)G1?,)U2N0)I4L()U+9D", off);
+  }
+  nahole jodi chunk == 5 {
+    ferot rcv_map_decode5(")I4L()U,,()@S2()Q4NH)@S2()Q63D):E(@)G4)L):<U<)G2DP(WI>X)QX[4(WF-T)QV)<(951T)B4PX(95E,)B38((8LM,)BPV@(8LM,)BPV@(860()C,Q<(87HX)BW1<(7N=L)C4E4(6E)<)CLG4(TAGL*/64H(RZ-,*.=.@(OTT@*.5:H(P*@@*/5B0(S4/T*/-;,(TAGL*/5B0(R0K4*-D;D(V71,*,8<H(Z?/T*,GX8(WWTX*+C:((SGO,*+C:((TQBH*+BGD(UCZH*,B(H(S*W,*-C5T(R5.(*-A*@(X/9,*)F<((ZE>P**6HH))Y@H*)VJ0)++W,*(:)T)+G60*)P;4))FGT*)W)<(Y+P8*)H40(X-T0*)L7L)-Q14)WHST)-+RX)Y0:@", off);
+  }
+  nahole jodi chunk == 6 {
+    ferot rcv_map_decode5(")-0HX)XGUL)-N3<)WSXP)/(PX)WM6H).K)T)Z>1D)-S)<)YIU<).VB()X9RX)/*5T)WLW<)02WL)VV(H)2:G<)WR,H)1+7<)W1WD)0214)VMUD):SQL)[Y8X);K+L)[Q1T):UIT)[V;,)*:X(*)KE4)*9?,*)JRP)+G60*)6A,)+4=<*)9+L)+I.8*)7FP)+E*P)[KI<).;B0*(IXP),)@()[MTP)+E*P)[IQ4)<RGT)8SUT)<*7L)4L68):FA<)0S,P)=S.H))IEL)AWP8(ZJ[4)ANVP(U=8@)A2Q4(Q3TP)?S*@(MB+T)@*UT(J+,0)?ZR8(G3V8)?MU4(ES=,)?H8P(C9G,)A@T((AKQD)BST8(CVR8)D(.X(FU<P)FTQL(IEE4)GRMT(K?20", off);
+  }
+  nahole jodi chunk == 7 {
+    ferot rcv_map_decode5(")K<;L(MVPP)N2?T(OM?T)OE,X(Q44()QON@(UV,X)W*BX(X.YT)X:XH))0Q4)[=3<).?EL)V1<P)1EX()QTWL)2L:@)QE<()2V9L)OUN8)4(<X)M6;T)7SN8)HX*H)9X,X)F:WD);)PX)AK2@);EV@)AD1,)<@.8)=PD():4;,)<RGT)8SUT)BST8(B@-L)DZ+,(@S=T)B3K4(@ZR@)ASLP(ALW4)IT.H(C8TH)IQW4(C:9D)J7Q<(C9Z8)J;AL(C9G,)7[U<)C57L)??R@)B*+4);I3D)C+KL)8?W<)CBH()8*@()C4E4)D<@H)@P40)D9/D)@N(P)<HHH)@548)<AZ@)@,:P)?*N8)@U*0)B8A4)ABL0)A?;,)@I2P)?+@P)@LW,)7:YT*4?@H", off);
+  }
+  nahole jodi chunk == 8 {
+    ferot rcv_map_decode5(")7(-,*2@J@)7@B8*30W,)7NX8*3VHH):KJH*3[QT)<3D@*3:C,)>:TX*3G@0)?@1L*32<()@=;<*2CH8)A0Y,*224@)B<1D*1[V()CEET*1F>H)E/7T*132H)D=YD*0IH0)F>[,*0/:P)GE=D*/>;L)G09<*.@?D)D[W4*/(1T)D)4H*.C=<)F@,P*,WS4)DJC<*,[VP)BWDH*,9B8)@IY4*-:OD)=9GL*-IDP)?WT@*.H3<)B0M<*/<VP)@P40*/ZA4)=N8H*0HB@)<7H(*1W?4)9GRP*1F>H)5KK<*1UG,)4448*2R*8)7:YT*4?@H):@XX*6.O,)8.CD*65=4)4OG<*69-D)73X@*7*S,)75=<*7>>8)6.ZX*7T[<)8T[D*8/PH)7J.8*8T<@", off);
+  }
+  nahole jodi chunk == 9 {
+    ferot rcv_map_decode5("):1*(*8P8X)=P0P*9E(8)9+M4*99W<)96R0*9MUT)6A@@*9IR8)4@+L*9ON()3KOD*9V(X)4C)D*:3P()5[F8*:D*0):O:X*::Q<);(8(*:M6X)<J@P*:XO,)>868*;+P@)A<=4*:Z4()EM5D*:UQ4)FZ:0*:1DH)C@<H*9QF0)BH(X*9/DX)AA34*8P8X)?-8X*8C(H)>;G<*83-L)>9<(*8/*0)=YPP*7H=D):IR@*6Z<8)<AG4*6O7<):@XX*6/TP)1ZHX*4MVH)23Y4*3M(H)0CE,*4*)4)1VXH*4N5T)0FV0*6N1L)4448*6,CL)5+/,*5HTX)9>Y4*5RT0);DPP*5-.H)6NPP*4Q3L)2QCL*57T8)0)7L*6LLP)0D7D*6NDX),X+,*4?@H", off);
+  }
+  nahole jodi chunk == 10 {
+    ferot rcv_map_decode5(").<GT*3T=4)..1T*2FY<)+?/,*3U/L)+Y)4*4)6P)-.*8*49X0([B54*4-:8))HS4*2BUT)+K9L*1@V0)*(+4*0R.@)(2.H*10H((VUB(*1.)<(W(VH*1UG,(UG7L*2([L(U?0H*2MZP(TA4@*3DUD(W62X*3C<H(YVK,*3<(()(1O<*3(<P([GQL*3YF@(Q[>@*4SR8(SS34*3FML(PAP(*2HQD(P520*4@F8(R(D0*4S+T(ZH)<*6F=T)(?>X*5N*0([TNP*51XH(WJ1<*4O(8(X0>P*59L@(UA<(*5F68(V)TP*62?<(Y-H@*5NPH(YY5L*66BX(ZH<H*6DXX(UMYT*7-*@(T)2@*66/L(QU/D*68N8(UA<(*6Z<8(YP<0*7;SL(X-@X*751D", off);
+  }
+  nahole jodi chunk == 11 {
+    ferot rcv_map_decode5("(YR48*7;SL(Z+DH*7RP((X3<H*7A<0(Z+DH*7RP().=:8*6AGT)-?Q<*5ECT),6P8*5P5D)-8P(*64JP).@80*6A4H)0IT(*5MJX)0L+<*5M7L))ZYD*82;4)-@CT*70(8)*GAT*7CZP))SDX*80/T)1:,H*7/5T)1:,H*7/5T)/-Z0*7SB@)/,T@*78BH)/+NP*7RP()7PP@*.S88)9[Q4*->?T)7E88*,PQT)7R[T*.NB8)9R14*,I*()9KV8*,DG4);2J@*,1N@);2J@*,1N@)U*Z8**G6()SQUL*+0.()QX[4*+6)L)PC<8*,<@0)OY>H*-RQD)O@6X*.2)D)N:3L*/(E,)MUR@*/Q4@)MYV(*0)+T)O/ID*0S40)NVL@*1Q08)O/68*2C5,", off);
+  }
+  nahole jodi chunk == 12 {
+    ferot rcv_map_decode5(")LGH0*2Q7T)M0@0*3V[T)KADX*5.ZP)GYO4*6.;T)DQX(*5XOT)A>5<*6P)T)DB),*723L)AK2@*78UT)ER>P*8KV0)FXU4*9MUT)KDV(*:?40)QO((*:>AL)V,FP*:T88)XZN@*;=VP*.ZLX*:[LX*-D;D*:7SD*-CI,*9:IT*6:YL*9FT@*42VP*9(VP*1WR@*8+9T*2ID(*70(8*0;XH*6<+<*17I<*5>B@*0C94*4WUT*.UCL*4=H@*-/7<*3[+<*.AX@*3LI<*0A-T*2[J8*.B7L*2K(X*,L;,*2>+T*,JBX*1Q08*.UCL*19.8*+T:H*0K-,*(WH8*0OW,)ZXR0*/.T()Y+14*.UCL)WD)T*.44X)W3<@*-DNP)V/1<*,W@()UC(8*+AU,", off);
+  }
+  nahole jodi chunk == 13 {
+    ferot rcv_map_decode5(")U;4@**MX0)U)TH**GI4*4?@H*/4<@*5.48*-M[D*1K[,*-/JH*0D+L*-K)L*0SZH*.3/4*/HN0*.K14*0D+L*/.T(*2JIL*/)JP*4@F8*/21,*@=BP)XGUL*>QE<)[,2P*=FL0*(WH8*<0:P*):DH*;W=L)[D4P*=D-D)Z[P(*<KMT)YH)4*>-L()XKY4*=860)WH@H*@W<X)X;K,*@@ST)XEJ8*:WI<)[+-,*8X,P)Z)ST*9YM4)XRG<*;Z;D)ZZJ8*:Q:@)[7JX*?+H0*+/NP*?1CT**Y<8*;H54*)EID*;KF8*)BKL*;=CD*(YSL*;BLP*(X:P*:RS<*(X:P*:LWL*(F4@*;:XX*(B0X*;NW<)[Q1T*<<E<)[BOT*<TG<)ZKAT*<YPH)ZD@@", off);
+  }
+  nahole jodi chunk == 14 {
+    ferot rcv_map_decode5("*:5[<*2BUT*:11<*2<Z0*L*D8*8E4(*OT)D*7R)D*L(8X*6:34*K<C,*7*?T*K=HP*7>+,*KZ@P*8DAD*J@R8*8@Q4*K>;4*86>P*I[7<*79H8*IJ6P*7R)D*H[V8*8;H(*J?LH*8@Q4*OJPP*7IV@*OE48*7IC4*O9<X*77P0*P[XX*6YIT*O9)L*74R8*P3HP*795,*PMV0*8UU<*T-1D*8EZ@*NSV(*8/PH*MC@8*8>ET*N[6H*8RD8*PJE,*8UB0+->4(*9+A<+*KT0*8UU<+-EHH*9+.0+/URH*9*(@+/Z5<*8RD8+-[?4*8QQT+/VE,*9(08+7YXP*9)I4+7YXP*9)I4+:7GL*9<B(+9MJ(*98QL+:9?T*9<.P*<;,@)M;1T*BVYD)N++4", off);
+  }
+  nahole jodi chunk == 15 {
+    ferot rcv_map_decode5("*G==T)N=1D*H,X()KW;D*N8/L)I=ED*PMBX)JV.8*VC74)IW?L*Y?7,)DV:P+(6T0)>D@X+*D?D)<+PH+0J.P)</T0+/?5D)8ZW4+*KT0)3E@H*[TJ8).H,(+(MP@)*H48*ZTBP([,>H*Y/<0(WTCT*W;7L(S[:8*RTS<(ODF8*MWR((NO0@*L?[L(R*<8*HM@8(ZJ[4*IVA<)*VJ8*HF>X)0+/T*FV>()4-F0*E.LP)6LE<*A50()7SN8*<H<P)76/T*7A(X)8R)L*4Z-4);R@8*4<V()?)HH*4E<8)CTN8*6SN0)G7:P*94N0)J.1<*<0N()M84(*W[@P)4(<X*WRZ@)1EX(*WMQ4)3U(8*W[@P)4(<X+/,)D)+..@+/+7,(ZIB8++61,(UU:@", off);
+  }
+  ferot 0;
+}
+
+// chunks 16..29 of one resolution
+kaj rcv_map_low_1(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 16 {
+    ferot rcv_map_decode5("++ELP(YMQD+,ZE4)(=3D+.,H@))[L(+/,)D)+..@,W41T*1/UD,XU[<*0JMT,ZCPX*03+,-*9I<*/36P-(K@H*.*HX,Z+NX*.KD@,X.=L*.9>0,WJ;L*./R0,VO*0*-M[D,V3K,*,D4(,Q38H**QH@,L[ID**G6(,KUYD*(PZ0,K-60)[)[<,G5ED)X9RX,G4S,*),AT,LB.H*+W8@,IN5T*+29<,GC[D*+U@8,E=PP****P,AK5<**7;,,<.Q<*)CQ<,9C+L)Z@)L,<,Y4)Y7;T,:LS4)UIJ@,4=D()QW/,,36N8)O:N@,1N.()M)>P,1()4)OQJP,.BF@)PE4@,+I14)O1AL,.H.X)N5*@,-UJX)K3U<,.6(H)IC.(,,C=,)EN;4,(09<)CB[4", off);
+  }
+  nahole jodi chunk == 17 {
+    ferot rcv_map_decode5("+Y2A<)C@)<+XB4P)?HL(+X9N@);>U,+V5;T);;W4+S/<P)=H<X+S8ID)9W:@+U>-T)5.,X+QTS4):CCD+Q@AD)>X?<+O(VX)@J8@+L+*X)C@<H+L+>0)BZ/4+F;ED)?:6(+DY40)<9S<+B:H0):.?<+?PNH)@=(0+?45T)B4*@+=+SL)CII<+9ZG,)E;/4+5/A<)EH?D+1PX@)FI9D+/9M,)HX*H+05=T)EVB8+2J*H)DK5T+5[U,)D+,P+50Z8)A=V0+1K(P)?2B0+-HF@)=3L(+*=Q<)>?7L+(=B8)AYH@*Z61T)F9QT*WL88)H4WL*W2>0)IQ0P*VVV@)IO8H*YK.@)LWV8*W/SD)MN*H*SOQL)N6C<*RU2H)OU;,*V?3L)Q*(X*[=N()PQ?,", off);
+  }
+  nahole jodi chunk == 18 {
+    ferot rcv_map_decode5("+(M*()RLX0+(;J0)U*3T*Y)SL)T(40*WSLX)S[.@*UC/L)T-PH*T>20)QB>0*RVKD)P9P8*PR8X)P3A<*PX[,)NE8H*OFM4)N5PX*M;L@)QV<H*J9PX)SC,@*J<(8)R*VX*M*8H)P/Q,*K>;4)O[J(*H2SL)R.Z@*DVU<)RIG,*B(:@)Q4(0*?3O4)N=X(*;F)T)N-IT*9T0P)P/Q,*;<*H)RK?4*?=N@)T<Y,*=3@0)V>9T*@:DX)VWTP*C(.P)XA3D*DFZ@)YIB0*F(20)[Q1T*H:48)[@D@*H:GD)Z0U4*KY;,)ZBH8*O43L*(+4H*QE00*(KPX*TG+L**-(H*Q27<**9F@*OM(0*,ELX*PWB0*.A2(*M8;<*,A60*MGCT**?.X*M-6@*)I9T", off);
+  }
+  nahole jodi chunk == 19 {
+    ferot rcv_map_decode5("*JX-T)[I>(*H:ZP*)894*EZ:(*))D(*D/7L**-O,*E5N0*+7/<*E:D0*,(.@*FTET*,QWD*IC5<*.E5D*K(DH*/NIT*M2?L*0R.@*OV4X*1CT(*QHT@*1W?4*R?O4*1I<@*T9(X*2.0X*U1)<*1H6P*X+WD*104P+)R:P*/DJH*Y(:P*/.@P*WL88*.[RH*Y420*-HR8*ZR7<*-D;D+)K9<*-FFX++UGL*.IL8++X28*0A-T+,K)D*/CX0+0T.(*05IL+22O,*07.H+6?W,*0>C4+:74@*1//,+<P8(*132H+<IIT*2A)L+?YH0*2Y+L+@B,X*0EWT+=<-T*/5U<+@4=<*/2D8+C/7D*0HB@+E>O,*/@G,+AD?T*0SZH+A>D0*3+MT+CX:0*21U4", off);
+  }
+  nahole jodi chunk == 20 {
+    ferot rcv_map_decode5("+CQ8P*3/>0+FSZP*2JIL+GXE,*1R6(+EW08*3O4(+ICP(*4I?T+J;=4*51XH+L2?D*5BF(+KQ;<*5O/T+OJDX*6)2H+RWE<*6.;T+V*J0*7/5T+WIAT*69T(,(;>8*5P5D+XN?<*4>N0+ZDO4*4>:X,(H;<*41Q,,/E8H*4.@(,3M7<*3XT(,1L5T*3<((,4T-,*2<Z0,8;CD*2U(0,;7C<*3;HP,?UL(*3AD@,@B48*3:V8,C4H0*2LAT,IO(8*1V9D,O5[<*1C@P,Q+1D*1PQ,,W41T*1/UD+<GQL*6E80+:ZNH*5Q((+6*?L*4M00+3+U4*3Y34+48FH*4LPX+5JA4*5=<P+9>AD*5Z4P+<BH@*6DXX+1N9T*3H2H+5@B(*2+F8+3/XP*2:(8", off);
+  }
+  nahole jodi chunk == 21 {
+    ferot rcv_map_decode5("+2)/,*3<N@+200@*3IKD+10(X)U,,(+0QVH)SRH0+1<FP)QN5D+2(OT)PNA4+2E[,)NXDH+.V=D)O:;4+.64@)R=OL+/-/4)T@60+10(X)U,,(+89D()TY=T+6WET)RHTH+6;SD)T>*P+8+A4)TYQ,+DFNH)TR)4+@TF@)SGV@+CX:0)TERH+DJR0)TP1,+BI=<)QT14+BF?D)QP@X*Y(N()M(9,*XHOD)LPTX*Y)SL)M)+D*PZ@()M.[4*Q7@H)LS?D*Q/LP)M12H*K+B@)NYJ8*IFYL)NYJ8*K+B@)NYJ8*FR:@)Q.RX*F)K,)P?8P*FB,8)PY2X*FX60)R7T(*FQH()R.G4+E9ET):;<@+DM<P)84R@+D[,8)9W:@*GU,H*(TJ@*GG=,*(MI,", off);
+  }
+  nahole jodi chunk == 22 {
+    ferot rcv_map_decode5(")<G/L)EDO4)<DX8)E4-T)<RGT)DQX()=.BP)DRJ@)>6Q<)E0PP)>;ZH)E7>X)3(HH)3V.()2X1T)3RPX)I0H@)U2N0)HSGT)TYQ,)FF(@)W1WD)FV6H)W0>H,=;V(),@<8,?F08)(<-T,BD;D(X7@0,DZT@(TXD(,C+;<(NZ[T,?E=T(LG@P,;K.H(M2D0,9KY4(O6CD,8EBP(O>7<,5CZ@(QM;L,.F6P(P+Y<,*4L((P:NH,)0-L(UBAL,)M8X(XUQ,,/)3,([-WD,1/=T))K*H,38YL))=;,,6/=,)+V+<,8T8()+0M,,:2Y,)(8*8,=1CD),9N0,>XUD(K+Z0,AB(H(J)Z@,?D80(IFJX,@1FX(JM-<,RYDX(OJB(,U5;L(M8S,,UXUT(KWZH", off);
+  }
+  nahole jodi chunk == 23 {
+    ferot rcv_map_decode5(",T82((LYZ8,RX?4(OI),,RG+<(K1BH,R[P8(HT2X,OP[4(G2=<,Q-<X(I6<P,SD5,(JV:0,C3B@),OX(,=NNP)..X8,:B-D)/*I,,5TGT)1WK,,5./T)3*@P,7F@X)2.P(,<@14)2/B@,A=2H).2[T,C3UL),LFX,+<G<)8[IL,+U(H)4DB@,)(M,)1BZ0+YT/<)3>,(,(@GD)6=<X,+<G<)8[IL+OQF8)8-*H+TPS,)5(14+W>)L)1V20+T1)4)2(A,+OMBP)8,80,<3ZH)QD68,</CT)M>BX,98M4)LFB@,7(0()LL>0,64F8)M1Y,,95<0)N@/<,;?J@)P?L(,<+@8)Q@F(,7-L@)L<V@,5@I<)J@7L,4)ED)KDBP,74MT)L?A,,<X34)T;,X", off);
+  }
+  nahole jodi chunk == 24 {
+    ferot rcv_map_decode5(",>BKL)RCK<,;Q=D)QH9T,<JVX)T3L8,<X34)T<2H,==:X)ZJO<,>0XH)V[E,,<[WD)TI/L,<Y8X)X0Y<,=>@H)ZJ(X,.MK<)F.LX,-N68)EETX,.ED8)F/RH+ZRR()B6I,+YK5T)A[@H+ZRR()B6I,+WOPP)/HFP,)29,).BVP+Y9/D).<GT+WOPP)/HFP,LSUL(YP<0,LOR0(YFP0,W*2H([V3L,W*2H([V3L,WI6()(8PP,WEEL)(8PP(-7BX)*A2X(-57D)*2PX,.Z54)A6TP,/C@@)=TZP,-UJX)=RO<,-JF()?L),,.F6P)A,UD,1008):Z?T,187<)8@IT,/*L()8[6@,0[6P):K7<,--:P)<,/T,,BJH);4/<,-+BH);N)D,--:P)<,/T", off);
+  }
+  nahole jodi chunk == 25 {
+    ferot rcv_map_decode5("((,R(*.9>0(**/4*.KD@(,ITX*.*HX(.8)L*/36P(*B14*03+,((T;L*0JMT+TCBP*84YT+T+@P*7;SL+T(/L*83@X+O+TP*8<ML+OQF8*7Z0H+S/P(*8AVX+Q1L8*8HX8+OV<8*8J*(+OW.P*99W<+MMFX*8J=4+OHLP*96YD,:D8X*6,VX,?,I<*5JM,,;Q=D*59L@,9I:H*5J9T,:;,0*6*88,?W0X*5DQ<,A,X@*50,@,?NJH*5<7,,<GET*4DIT,<I*P*4C0X*@)1,(5)BP*DKP@(5RE<*JM(X(5W;<*QU+,(5KW4*WNVX(6TX8*[;/<(6</T+*AAL(7CL(+-/R((82,@+/-UL(8<+L+1I0H(9,KD+5FPX(8320+94UD(7Y/<+>4TP(7:?4", off);
+  }
+  nahole jodi chunk == 26 {
+    ferot rcv_map_decode5("+=5?L(5Z94+B2T8(6H:@+JJ2@(8GW,+OE;L(8L9T+T3GT(9(4P+[17D(9.VX,,<;L(8?<P,1Q?,(8VL8,6JP0(8XWL,;@P0(8DY4,@@(X(7K,H,E7.H(7+6P,IONP(6CD@,LMFP(5NU,,Q*R8(4SVP,MT)4(2X*@,LC48(0RF0,K7HH(/TJ(,NFA4(-,Q4,TV/L(,;+L())54(,(2X(>PW<(+6.0(;4(((.8<X(:C<0(/@88(<?GL(0W(X(?J)D(1I@X(F-,H(2DR@(J<S4(2X=L(PB/4(3,DP(V<MD(3<RX(X>.8(2;EL))7RH(2S4@),57<(33Y<),0.0(3Z*0),L3L(4*@X)1S48(3TAL)76C,(3Z*0);4UT(4+3<)<<>((4>?<)@UPH(3QCT", off);
+  }
+  nahole jodi chunk == 27 {
+    ferot rcv_map_decode5(")D(.X(5>Z0)CYWD(6[F@)DGXP(8@UL)F6T((9F2@)IYK,(:K0()II<X(:3T@)GE=D(9-Q4)GF0((8G0H)E97,(7HU4)FGA<(6V*()H/;4(5G@@)HLYL(47>()HF7D(30H8)FZM<(2*1T)=X7T(12DH)8YQD(1094)?1)4(.C.H)KW(8(-FK<)URD((-XQL*)D0H(.[CT)[S*((/K=4*(WH8(1*=D*-8W<(1S,X*3Q?<(3P*X*8*G<(4Q80*9T0P(4R=T*</5,(52),*?>@X(4[7<*@+<@(5)BP,M-X@(0GT@,QFWT(0[,@,WQ=,(0:D0((VG,(0:W<(2.HH(02=,(7:,((0MP0)J+FP(:*4@)HI5<(72K<)HH/L(5(P8)GWCT(2LYD)O)MT(121<", off);
+  }
+  nahole jodi chunk == 28 {
+    ferot rcv_map_decode5(")U[*8(0K1D)Z58((0BK4)[-8@(0JR8*->?T(26OL*2528(4+3<*7;-4(4VTH*;I:X(5OGD*?GML(6S?<*CC.H(6*<P*GP6H(64(P*KOO,(68?D*R,C4(6+B@*VU*8(6MVX*WX/L(6C14+>260(76(@+@F0@(6EOT+EWVP(7N=L+H4,P(8P=<+K:R8(8DF((G>[4(2VXP(OF>@(3XE4(U*RX(38O<(YS:((2X*@)),:@(2[(8)(NZH(2S4@)BMXH(61>0)A6TP(48CL)A3CL(4W3T)>G>P(51IT)@YT0(5S7T)A[@H(6O(H)BL?L(6.SD)Q)6@(0J+T)T7OT(/ZEL)TH=4(/)(P)J);<(//JX)PZ8H(0ILH)QLPH(0JR8)JK)<(/)<()G)K4(.Z>0", off);
+  }
+  nahole jodi chunk == 29 {
+    ferot rcv_map_decode5(")JD(((/)<((3I)D(0(=T(5;5T(/0=<(3IP((0(=T+;CYT*/CDX+;CYT*/CDX", off);
+  }
+  ferot 0;
+}
+
+// chunks 0..15 of one resolution
+kaj rcv_map_high_0(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 0 {
+    ferot rcv_map_decode5("(3F9D(0-OD(4(PT(0;CB(59G.(05MZ(6*D,(0*/,(6FPX(/Q,R(6PX>(/@>,(5=Y,(/;:4(4A=H(/H<L(4+KH(/U>Z(4*44(/WH*(3F9D(0-OD*;GG()Z8D6*;ML.)YR.>*;1N@)Y1-.*9X14)XO4Z*8WS8)XTSD*9ARD)YG?H*9.B.)Z9*R*:,RJ)ZV(Z*:HP.)[374*;3P4)[4R@*;[=F)ZQYH*;GG()Z8D6,<78,)204N,=C@H)1JON,>SSR)15G0,?992)0VIZ,?MWF)0D+4,?SD6)0.60,A)08)/K=L,A2/R)/7QL,@D.2)/3RP,@L7().O14,A97X).6WB,AQ8Z)-CL,,B2B8)-DWX,B1)()-4D(,BMER)-.56,BB@V),[6F,C5PX),KMD", off);
+  }
+  nahole jodi chunk == 1 {
+    ferot rcv_map_decode5(",C1K6),A)F,BM1R),>?D,BD,N),H*(,AX8>),L1Z,A2YX),QO<,@J2D)-5:8,@53()-IKR,?V(0).6*L,>YOV).F3J,>:>T).;K2,=WT>)./@<,>(ER)-H1X,=?C4)-;@P,=*QX)-AJB,<8DL)-C2L,;KH<).-DZ,:Z+.).4[L,:PY@).*?R,9V,X).)8P,:1Q@).G=P,:I,4).QKH,:?>V)/EVP,:-KH)00Y2,8M[D)0P5J,8/AF)0S:>,7+YL)1ACD,6U*2)1/DX,6FT.)1,7B,6>?F)19TL,6>9>)1IX6,5V,<)2(,V,6IWD)25=<,707,)24L,,7-1X)2>B6,6+*N)2>F.,5P=()2TG.,5/:X)2[>.,4SLV)39MJ,5QE2)3BKH,60BZ)3NN:", off);
+  }
+  nahole jodi chunk == 2 {
+    ferot rcv_map_decode5(",77V6)3?DD,7=MN)31QX,7H*T)2)[N,8:94)1GTF,8Y4:)2;,<,9OJV)2Q<Z,:<DB)2Q>L,;(1.)2DD8,;CG@)278>,<78,)204N,)48X)73P<,)BZ6)7AH(,*.>>)7UU6,*JW2)8;FF,+)E2)8XAJ,+8C,)8XH(,+KBZ)8EW.,+M2T)85S0,,1E<)8+C(,,P=R)7T<D,,MPL)7EW6,,4ZB)7D+V,,;EZ)72(T,+T:()6Y=J,+?80)68(X,+ZAR)5I(0,+T-L)57[D,,IEJ)4IOX,+QO()4E=(,+E=J)4,1T,+G(X)3>K:,*W?L)2Y<0,*VA.)24DZ,*H3<)10(2,*BP8)1=04,)LOL)1,C*,)>-P)1C.>,(WNH)1E36,(E7F)1Q+>+[M9>)1COV", off);
+  }
+  nahole jodi chunk == 3 {
+    ferot rcv_map_decode5("+[?SL)1UJ@+Z[H,)1SHL+Z=.L)1WVH+Z7@J)2UAT+YY)*)3+P6+YG5P)3K=6+YB.,)47OF+YF>.)4Z)B+Z(<H)5>G<+ZCB*)51X:+[,,()58SP+[3BX)5X0*+[C7V)6+.D,(;I,)63.V,(V0B)6P<>,)48X)73P<)1>Q>*599*)1*JV*5*[J)0([0*5-NX)/0/R*57<@)/CSJ*5H*4)0E(@*5R(8)117B*5E)L)1>Q>*599*)16<8*7/5J)0YD0*7.2J)/H48*70E:)/>;>*7:VT)0TT.*7::P)1:QX*73AJ)16<8*7/5J)/2GV*8)9H)0*R0*7PA:)/TQ(*7C.:).R+H*7;A>).3Y@*7D,0)-X-4*7QYV)-U1.*8-5J).Q*X*8+PN)/2GV*8)9H", off);
+  }
+  nahole jodi chunk == 4 {
+    ferot rcv_map_decode5(")58R**4WG*)41->*5(/Z)26R@*54+F)2*)@*5H;D)1YC>*5ZM()14<T*66TH)/OVP*6;;>).Y*.*6FS()/2YF*6V(*)0K14*6SIX)1@4**6GO@)2U*<*6GSV)3@Z<*6;K2)38D8*6-Q,)4.ZT*5Y=V)4F@<*5PHZ)5D:4*5O(:)6F82*5KW<)7M,X*5SX8)90<L*5W+Z):8AB*5T@F);,-.*5FC<);4;.*573R):Q7B*5-<J)9N0(*4Y?<)8RR@*5)Y4)6PMX*4X5,)58R**4WG*(XU[T*7FJZ(YV/<*7@UR(YISZ*75R4(X8VZ*7+0P(W6*T*77-X(WS[Z*7BW((XU[T*7FJZ(Y-.8*8*OT(Z)36*7W6>(Y00F*7P+>(WZNX*7P-:(W[:,*7U;F", off);
+  }
+  nahole jodi chunk == 5 {
+    ferot rcv_map_decode5("(XM6P*8,?:(Y-.8*8*OT)DUCL)A1..)E4>F)A-TL)E;-8)@ZBP)E1HR)@Q1Z)DIQ.)@Q=8)D41J)@P->)D2)D)A+X8)D764)A19@)DUCL)A1..)<T-D)A03F)=8[P)A,W,)=LIB)@X):)=RP0)@MVH)=8P>)@M2T)=-D2)@G)B)<LST)@LYZ)<7L>)@Z>N)<</2)A.V:)<KKJ)A1@<)<T-D)A03F)9B9Z)DAZ<):.6X)D?9,):K9V)D>WD);:,*)D28:);HQH)CXP8)<79P)D(Y>)<D>X)CT5B)=/O<)C=:D)=FPL)C,K4)=RYP)C-1F)>5(L)BYI@)>28L)BO3X)>MF<)BMLV)?5CT)B>EP)?1/P)B5W2)>LE.)B130)>3JL)B/;F)=N1L)B27L", off);
+  }
+  nahole jodi chunk == 6 {
+    ferot rcv_map_decode5(")<M44)B.L<)=2)6)BC96)<VYH)BLXV)<?.()BO=:)<29<)BZ,D)<)EH)C;/N);HJV)C9LN):Z1H)CCHB):O,B)CK;P)9RUZ)CQ-T)9EZR)CX9*)9SSP)D-E>)9/EH)D/?V)8H[L)CP4J)89JP)COMN)84;2)CFLB)7V+@)CBJ8)7F4F)CF0H)7YOP)CQFJ)8-PB)D*XB)8>AX)D302)8Q<*)D:;()99<()D=W*)9B9Z)DAZ<)L@F<)XB3@)L,ST)X*WX)KH;0)W>ER)L,B:)WK+>)LE:,)WC/8)L8;,)W64N)LY1>)W,-H)M64N)W5.,)M[.>)W)NN)MOK4)VBJ6)N5E2)VH[8)N:6<)V5:N)NEOL)UR;:)N61V)U1RT)MY@,)U0?8)MA/J)U7><", off);
+  }
+  nahole jodi chunk == 7 {
+    ferot rcv_map_decode5(")MI10)UUKT)M>U<)UZ<,)LGZ*)U:82)L1VD)U;G.)LL(H)ULZF)L(C>)UUYV)K4Q,)USO,)IU(P)UTUN)IO9P)V+S0)J2;J)V8T6)IV6X)VBVF)JA9X)VY1*)K3DT)X,+X)KJA0)XA.D)L6ER)XMU4)LGN.)XL5()L@F<)XB3@)8:I0*.87L)9//.*.+H,)9YB(*-T-*):(P<*-BBH):C[Z*-E<4);*<T*-9.N):=EX*--AD)98)>*-6<*)8W5>*-G)H)82F8*-3::)71YP*,T3:)6Y5F*-5T0)5[/>*-27D)6G6Z*-DFL)6L(X*.-L:)6XHL*.OEB)7?:.*.LDP)7F3**.<72)7Y/,*.A[N)8:I0*.87L);[KX*3@/F)<JK0*3NT()>4N,*3<.X", off);
+  }
+  nahole jodi chunk == 8 {
+    ferot rcv_map_decode5(")?3JD*3*BF)?8?F*2N;D)@I.D*2VN:)A;JP*2?1D)C,Y,*20EX)CM06*1UJN)D</8*13*X)C,4:*0URZ)DO9P*0=K2)EV*J*05DV)FW2V*/GE<)H);V*/E-V)GQU>*/+0,)FDYT*.424)EK?L*.D(0)DE7T*/3F0)CI?P*/.Y2)CDQ,*.MO6)D7K<*.85<)E5V0*-[4P)EE.6*-Q=R)F)1H*-,R:)EP?8*,F4*)DUQX*,P5()C-*J*-9TH)D-8X*,M[B)DSSH*,7J0)DYTB*,*NH)C)EB*,9BB)AB2<*,N[*)@I;R*-,[P)@V70*-7>6)?S-N*-J>N)>Q5D*.(;R)>QT.*-QIX)<NWN*-KO2)</HR*-X?F)<G[D*.?K:)=YA(*.@9F)?=GJ*.E+:", off);
+  }
+  nahole jodi chunk == 9 {
+    ferot rcv_map_decode5(")?150*.R5V)?>0.*/0M.)@:(2*/TN2)@/SD*01,Z)?UF(*0=OH)>PX>*0OLL)=:(J*1(6N)=QL<*11I6)=*D>*1HI*)<=YH*1JN@);TQ,*1W9,);@[T*1L=P):1Y8*1GJ6)7G:J*1OX,)6-.P*1ZP8)4Y0.*2,:.)4:<L*299L)5-+J*2J2R)4,D.*2J;6)3TRB*3;R<)4=4F*4(V<)5/6,*47[P)6ZOJ*4AS8)6?D6*4)X4)7(K6*3FUF)7JTF*40KP)9@FR*4?UF):L)T*3MH:):FCB*35=B);[KX*3@/F)0QT0*4N,*)26W,*4LPX)3IDN*4CQ*)2F76*3VTD)1N2<*3OJV)0ZC8*34)F)009@*35=8)/M5J*3UVD)/MS@*446L)0-06*4D((", off);
+  }
+  nahole jodi chunk == 10 {
+    ferot rcv_map_decode5(")0QT0*4N,*),F;6*3M3P)+QHH*41=T),I<P*4C84)-AB4*4;C>).O@H*4@3,).Y,H*45A<).6E>*3WO6)/:D(*3GS<)/3UT*2ZDH).+4P*2L4()-;H@*2O8F),V)L*3)?()+.TX*3D[.)+.TX*3QRH),F;6*3M3P([9<T*5Y9J([Z9:*6+C<)(M,N*6)WN)(SG2*5KQR)(=-(*5:5L(Y[TB*54C4(X2D<*4XB:(W.7P*4WJL(W)FF*5/MH(XB=(*5@,((U78N*5;K0(T7GL*5B7((U6+D*62=@(UXUD*6<OD(WXYJ*606B(Y2IH*5N;J(Z?5>*5KEL(Y>;4*6:Y8(Z,4Z*6H=V(ZR>N*6D/2([*W(*62B@([9<T*5Y9J(PI:>*6/:R(QT.J*6K)6", off);
+  }
+  nahole jodi chunk == 11 {
+    ferot rcv_map_decode5("(S8+V*7.ZT(T<QB*7.@.(U;C2*73VH(U6?0*6KA.(TMZ(*6>J((T+=,*6<SZ(RNJ6*6-),(QG@2*5[:@(PI:>*6/:R(QF+8*4YKV(RFUJ*4R(J(T=9<*4OYN(U-5,*4E4H(UTYV*45K<(TZ@2*4,:2(S3PH*3F:@(R9X(*3,@8(R9X(*2P9,(P@F6*2>B0(P-+,*2NM4(N?JV*3.5P(NOCL*3=X<(O50(*3XXR(OU3L*4=54(O1+B*4SWB(QF+8*4YKV(1H?J**YD2(21Q4**V20(258B**H(6(1RHB**B54(1:;N**I0T(0WXH**S30(1H?J**YD2(;*+6*)43P(;BH2*)1MP(;R6R*(Z4T(;26Z*(HK((:A:<*(:EX(:.>X*(D.6(:(MR*(U?*", off);
+  }
+  nahole jodi chunk == 12 {
+    ferot rcv_map_decode5("(:J8:*).FB(;*+6*)43P(IHV8)Z>X((J8<J)ZAUT(J-8L)YKV<(JMBD)Y./T(J>OH)Y.3B(J(@P)Y?/.(INR2)YP08(I</H)Y[K0(I57T)Z7XD(I7B@)ZCMR(IHV8)Z>X((NRK0)WCJH(O0YN)W2-D(OUU:)VVSL(P1.H)VB=<(ORCL)V=5L(NIQH)VN+0(N>LV)V[1J(MQGD)W4.X(MJYF)W>JR(LXUZ)WE8Z(LJI2)WY?B(LMRP)X.(L(M@IR)WYY6(MW9H)WT9N(NF-8)WP>,(NRK0)WCJH(-UPP*-;3F(.8GL*-41>(.OJ:*-7[.(/9E:*-.3R(0*70*-)6V(/[4B*,Y56(/?3P*,Q>:(.W,.*,Y@H(.H[R*-,1@(.(<4*-*)N(-SF:*--70", off);
+  }
+  nahole jodi chunk == 13 {
+    ferot rcv_map_decode5("(-UPP*-;3F)([@4*8=/R)*<+4*88-V),8+>*8*H0),T:F*7M):)-.O**7=G*)+Z:J*7AM6)*QA@*7MLX))30.*7O,6))VU4*7Z+H))*0**8.ZV)([@4*8=/R*W?56)M1,6*WYV@)M0F8*XGBX)M;GZ*X.CL)M+U.*X2;L)LUZ8*W@@D)LFY0*W.;()LKNP*VYMP)LZG,*W9W<)M(0>*W?56)M1,6*RM+D)M-U:*RH>Z)LVZ**QG1N)LSRF*QGE0)LYWV*PN>R)M-.V*PU6F)M<T<*Q5AX)M0<8*QR6T)M2AN*R9R()M/U<*R8W@)M)>F*RM+D)M-U:+/5)R)+/4D+/>T2)*SB@+/H(:)*;,6+/MYP))BFR+/WD*))172+/STV)(SE,+/M8L)(HK8", off);
+  }
+  nahole jodi chunk == 14 {
+    ferot rcv_map_decode5("+/@OH))*:4+/9R,)(S=2+/@TR)(8(<+/=F*)((9(+/3;@([SPP+/1*8([4?X+.V@R(Z=:2+.D4:(Y><(+.-<6(X,8:+-S3N(W,VB+-BBB(V6(8+,X>@(V-4X+,8/R(UQG@++VT.(U[*>++9AF(V46B++/6R(VGQ8++,SV(W4F.+*SRP(WR+2+*P>R(X8JT+*W+4(XS9<++4,H(XYN6++41R(Y2*@++EU*(YN,:++I2.(Z1I0++@H0(ZC/N++9GN(ZZ@>++6J,([HD:++CF()()48++HCV)(@KX++ZZ:)(B*V+,;G*)(II.+,I6Z)(P9(+,YCP)(PRP+-:GN))1VN+-Y*>))HJZ+.0/D))[6@+.+->)*7,<+.:RD)*2I4+.O2D)*L9F+.OV.)+.EX", off);
+  }
+  nahole jodi chunk == 15 {
+    ferot rcv_map_decode5("+/(.T)+?..+/5)R)+/4D,NXTH)(LKP,O<,8)(7>Z,O/V6)(2F,,NWAT)(BP2,NXTH)(LKP,NI1R)(TXH,NCV4))+/F,NC.>))GA4,NTRR))<-V,NZRX)(R7L,NPV()(VXT,NI1R)(TXH,7@22)/-<X,7<FV)/I4H,7C0>)/VCP,7JVX)0/)P,7S84)/X36,7S3H)/FF0,7@22)/-<X)Q=3P(0B*D)QP+2(0B*D)RS-L(0J)0)SVUV(0B*D)TPBP(02-B)U,?>(/OI>)U0Q<(/?L<)U24P(/,TF)T-)2(.U5L)RXW*(.KSV)QG;,(.C/P)P-TV(.;VT)N>3F(.>+X)MAKX(.J<B)MH2Z(.YGT)O/0:(//O:)OO)J(/<+X)P23*(/L)0)PBU2(/YPX", off);
+  }
+  ferot 0;
+}
+
+// chunks 16..31 of one resolution
+kaj rcv_map_high_1(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 16 {
+    ferot rcv_map_decode5(")PY8V(02S2)Q=3P(0B*D)DU5,(.X;*)F@DH(.VWT)H(3L(.S7<)HCO*(/.BN)HW7Z(/;E()IIL8(/,9J)I>S8(.MAT)I3Z8(.<S.)GN@.(.AVZ)F/V6(.?MV)E5CL(.L*@)E5CL(.MAT)DU5,(.X;*)??4,(58LF)?XF:(5=*N)@O8J(5;G:)@Z1J(5N?0)A(:N(6(3.)@[I*(6EX.)A<I0(6W8D)B*KD(7)-V)B>4@(6O9X)BFX<(6AEZ)BVU*(60W4)C/1>(5TZ2)C98N(5D7@)C=JL(53HX)C7/J(4Y/,)C-(D(4K;8)B5DD(4F7@)A@5H(4?*D)@CMZ(4?P4)@USL(4N5V)@*;L(4I24)?5,P(4D.<)>LSX(4N[F)>JJT(5*2X)??4,(58LF", off);
+  }
+  nahole jodi chunk == 17 {
+    ferot rcv_map_decode5(")+4<*(4UG*)+KE>(5(.6),FIB(4W*>)-H4R(4T/J).<R*(4O+R)/1;6(4S=Z)/G-6(4>=,)/*.N(4A7T).13D(4?T@)-7F@(4A7T),9GH(4?.P)+GY0(4F;L)+4<*(4UG*(PQZV(3H;B(PYY8(3TL,(QR.R(3N1*(RMXP(3H;B(SF.6(3NVN(S1-Z(3AT@(RB:,(38>@(QBWT(3;94(PQZV(3H;B(MAFJ(3OH>(N(<8(3WFT(NM96(3NVN(OQS0(3@=,(O<-0(3AT@(N@72(3E@N(MAFJ(3OH>,MWM:(Y(R@,NB*6(XEV0,NU6@(X4UN,NG3L(X,(2,N2U>(X5[R,ML=J(XFI<,M4F4(XZ44,LP-:(Y@82,LJ[<(YLT8,LZVV(YL8H,M;H((Y?NZ", off);
+  }
+  nahole jodi chunk == 18 {
+    ferot rcv_map_decode5(",MKV0(Y30X,MWM:(Y(R@,DEP8)1=*J,DSRV)113,,DX5T)0Q[6,DLL8)0H.P,DEMH)1)YZ,D=.8)185*,D,;D)1D;4,CK98)1T/H,C0H@)2+)(,C:VV)23Y4,CNU:)2)FZ,C[?<)1U?V,D6ZV)1LF0,DEP8)1=*J,CH5V)/T<R,C4*0)/K=B,BU+*)/BOB,BA=B)/BQR,AW,P)/MD@,AAZB)/WTR,AE)X)0/7R,B220)0)W*,BF>6)0,Q>,BL(,)0>C:,BQ8*)0??*,BTVZ)0+R,,C6(,)0.I(,C@>P)0;7,,CU,4)0H@T,CQ(L)1*5X,D30>)1*ZJ,D:HV)0XVV,D9V4)0D<0,D-@6)0-R8,CN-:)0*P4,CH5V)/T<R,K890),DMV,KBJT),8).", off);
+  }
+  nahole jodi chunk == 19 {
+    ferot rcv_map_decode5(",K(S<),854,JNP*),O(B,K0U6),F+8,K890),DMV,K(,N)-1;F,JVC.)-*DZ,J;-X)-JGV,J3=:).,LX,J?[<).,LX,JM7L)-C.@,K(,N)-1;F,J=A(),[6F,J/+F),Z?L,IL<D)-*28,IDIT)-/VJ,IFZR)->F.,J+<*)-8O>,J7>2)-0[Z,J=A(),[6F,IDIT).7QT,IM9P).,+J,INW8)-XI8,I1X().48V,HQK.).AGT,HCQZ).MX4,HI8.).QL(,HZ8X).HR@,IDIT).7QT,GP20)/(MT,H*X8).PJD,GWEH).NE.,GG<@).V[<,G82J)/21F,G:-L)/89Z,GP20)/(MT,F,1*)02WV,F7;N)0*CN,FI8*)/G,L,FZP.)/:D(,FUG,)/01N", off);
+  }
+  nahole jodi chunk == 20 {
+    ferot rcv_map_decode5(",FK4>)/,A>,F;3N)/:KV,F+)R)/R1>,EW,:)0::*,F(2B)0=X2,F,1*)02WV,UR>T(KBK.,UD@8(K.NZ,U2/4(JI=T,TIDV(J:K.,TC2L(JD;X,T3PZ(JILT,TI.((K4.P,T=(2(KHA4,SI2P(KW6@,SJ5((L0K(,T0ZH(L=F0,T72T(LZ*D,T5A>(M=Z2,SZBP(MVNT,S[BL(N)5L,SIS6(N8CN,S,N2(NY56,RQ60(O?>R,S*[H(OB9P,S?.0(O-QB,S[VB(NX2T,T2:0(N75F,TM/H(MD90,TMWR(N)F>,U*GL(MSAR,U0/<(M7C2,UMVV(M+@@,V2V8(M(BH,VH):(M6H,,VZOP(M29Z,VQQR(LEC4,VFDH(L/Y.,V*8:(L0LN,UT>V(KY@.", off);
+  }
+  nahole jodi chunk == 21 {
+    ferot rcv_map_decode5(",UWUN(KIDR,UR>T(KBK.,PKB,(I)HN,Q72:(I<[T,QM<<(IP1N,R)SF(J7O(,R7T>(JA-D,R=:((JUO2,RW6J(K2T*,S+A2(JW.D,S3UD(JGTB,SN14(JVSN,SXU2(JG3>,SXW.(J7J(,SK/D(IZC>,S2Z>(I?68,RT*P(I0<T,S-L2(HRGJ,RE0:(HR0(,QYBZ(HD3<,QOGZ(H,(:,Q:FL(G:FF,PQDL(G*+:,P?,V(FSB8,OQ)N(FT76,O9,:(G,AB,NDV0(G/,B,N>KJ(G<JJ,NRDN(GX-2,OM*R(HHG6,P0XD(HOE(,PKB,(I)HN,A*KD(J[3H,A@U((JXN<,ACA0(J,SV,A6RB(IT-(,A2[T(I69V,@Z+N(I@@H,@@<N(HZL>,@8NJ(I(KL", off);
+  }
+  nahole jodi chunk == 22 {
+    ferot rcv_map_decode5(",?U[Z(I)SB,??2F(IIAJ,?:/8(J-W,,>XQL(JN.6,>YO.(K+,2,?=Y2(J[QR,@-K6(JO*0,@AR2(JT-R,A*KD(J[3H,1N+B(Q,[6,0ZTT(PN).,0:QD(PEA@,03JZ(P2-(,/Z(P(OW+J,/:HT(OV0X,.W=0(ORUP,.6M:(OYHD,-P.T(OUFN,-6N@(OSV@,,TNH(O@0V,,IZ*(OASR,,7=>(O7<0,+YHR(O+HR,+>J.(O-,<,*YTV(O--0,*2HV(ODM4,)RO4(OKN>,)SE0(P,XD,*1WZ(P1Z@,*81X(P:<:,*6V*(PGK.,*;=4(Q-<4,*75T(QC7T,)WM.(R4KV,)QIX(RIQF,)S4H(S*U0,)DC*(SBXL,)CF((SMQV,)326(T(CT,).F@(TEB2", off);
+  }
+  nahole jodi chunk == 23 {
+    ferot rcv_map_decode5(",(M?H(U.PB,(H96(U>DV,(XF6(U.E0,(L->(UPU<,)*?6(UF/L,)5<8(U7S,,)4P2(UJP,,(V@@(V3V.,(RX*(V?CV,(J:6(VJG6,(N:X(W+[F,(UXZ(W5,T,(Z[@(WGFZ,(W)V(X)3(,)28B(XCRT,)5-V(W[J4,)DN2(XA-.,*.PB(XM@2,*@Q>(Y)4<,+)+4(Y6R0,+9UJ(Y9L:,+D*V(Y5/4,,-26(YBWP,,CHH(YG)*,,I4D(YO.<,,S)<(YRAZ,-3@@(YQHF,-Z9H(Z(?J,.:?((Z8UB,.CUP(ZLI2,.YET([+=D,.[4<([:0T,/(2F([N6>,/B,:)(9LJ,/QJ:([MP6,0-<R([U/X,/T4()(2HF,0+S@)(DEJ,0</X)(<E.,0@IF)(XL<", off);
+  }
+  nahole jodi chunk == 24 {
+    ferot rcv_map_decode5(",0TT:))6V:,1)P())EAF,1<:X))KQ,,1<Y.))V.<,1M2.))QQZ,1MT0))[->,2*-N)*,<R,2;[0)*1<*,2W7X))T=:,37S4))>BB,3NZV))>5>,42AP)):Q*,4*J@))O-(,4<;H)*8O.,4M*D)*B=R,4G6N)*KJ2,4W9N)+,PJ,59ND)+9RX,5LJ<)+5>@,67N0)+<<P,67+D)+O7@,5OZL)+[@N,6/JX),,SZ,6H0F)+WK4,6[R8)+HBF,7FYX)+?*J,7QC0)+BQ6,84?,)+7=X,8J*D)+B(L,8WY*)+>Q2,9,G4)+EVH,9=F8)+3G6,93MR)*SQT,8YKH)*DTX,8LZJ)*CHV,8Q5D)*4T4,8F<D))V;6,895@))D2,,8;VZ))9O2,8Y7R)(Y8L", off);
+  }
+  nahole jodi chunk == 25 {
+    ferot rcv_map_decode5(",9APZ)(M@:,9TSD)(@N4,:;ED)(*RH,:E[J)(*TD,:Y:2([U<4,;*ZB([IZ(,;N66([==L,<2L,([J+(,<9X>)()WL,<A>H)(:8(,<F)@)(NF>,<Q5V))8(>,<L.Z))IV>,<NQR))TJ*,<JC8)*5RH,<O;>)*QK@,<V@,)*Y2*,<PLJ)+1D0,<YI@)+E/P,=,J@)+Y@8,=-G.),0(Z,=;9D),=U:,=EP*),+PF,=H9B)+HF*,=QDN)+D-D,=S.T)+4ET,>,EV)*UOF,>/:.)*@RX,>.*4)*3<@,>;:X))J;>,>S,Z))X8R,?+9L))HJP,?=,F)):3R,?96V)))S8,?A1,)(>.@,?FPR)(+J6,?P-4([[/J,?Z/:([;D(,?VE<([(;,,@.D,(ZC6T", off);
+  }
+  nahole jodi chunk == 26 {
+    ferot rcv_map_decode5(",@VGX(Z/Z*,A<NP(YR<2,AUDP(YB7,,APLT(Y998,B1TT(XV/:,B@4N(X..F,BO(*(X656,C*(*(WZ3R,C3)T(X+WF,C9=2(W8M8,CSIR(VV(D,D0RV(VGVL,DMMZ(V)YF,DX.:(U@42,DY+Z(U+/J,DVC6(TH5@,E4/H(T(S4,E2)>(S<-8,E+HD(S*ZD,DUIL(R=[0,DV<N(R(P@,DO+Z(QB6(,D>NX(PTHP,CW:.(PB?Z,CISR(OYR0,C=BJ(OGCF,C2DJ(N[GP,BX6D(NI18,BNX((N-B,,BJ/N(MH)@,BL*((M<9<,B6S8(M/A8,AA?((M./8,@S82(LRZ@,@B8:(LDIJ,@+Z>(L4P6,?A9D(LE.6,?*K6(LKI8,?0=X(M*WR,>P2P(LWWZ", off);
+  }
+  nahole jodi chunk == 27 {
+    ferot rcv_map_decode5(",>/RN(L=/@,=CT4(LG1(,=.UJ(LM)4,<MN*(LOJN,<)XB(LZ:V,;F)>(M=06,;?0B(MY4@,;6EF(N7X2,:X<P(NFX2,:4RF(NK;X,:@ZL(O)8H,:8)B(ODPB,9YZ6(O+1D,99+8(NX<6,9L<V(O8T.,9R(4(ON1X,:,7.(P,7T,:)9J(PGKL,9?54(P(/V,9(/L(OOB2,8M[0(O2,F,81-H(OA7X,8254(OTXB,7O-P(P;O.,7;G:(PIGL,7BDV(PR/D,6G-2(Q4DX,6--T(Q5GX,5=D>(QGH,,4/8Z(QD.0,33>Z(Q6UL,2=:8(Q*CP,1N+B(Q,[6+F1B6)9:H4+F+XJ)8H-N+EP>8)8=F>+E05R)85.>+DRJH)8RC@+DL-J)9SKL+E(T4):[M4", off);
+  }
+  nahole jodi chunk == 28 {
+    ferot rcv_map_decode5("+EB=,):G0P+ESH6):-.D+F1B6)9:H4,4)4*)2(P6,4QX2)1Q[B,5+;4)15LX,4@/F)1DY>,3U54)1H*<,3@;@)1EG@,2ZQ,)1FW0,3/DT)1[4@,4)4*)2(P6,24X*)182N,1O;()1>[R,1H0<)1NVX,29EP)1PK*,2BOT)1DA(,24X*)182N,3()B)5DRJ,3*KF)50HJ,3@BZ)5-<(,3C[0)4R6>,3B*F)41YT,3.ZJ)45F8,3):0)3S,8,38F6)3?DX,3.4()3;.:,2S7T)3RD>,2H8L)4MRB,2OO>)57:T,3()B)5DRJ,/>XV)4HOR,05@>)4J8F,0Z)2)510X,1,@Z)5(W8,0BOP)483H,/ZZF)41-R,/7;H)489Z,.-O2)46B(,-A?()411,", off);
+  }
+  nahole jodi chunk == 29 {
+    ferot rcv_map_decode5(",-<1D)3I1L,.)6V)3(7B,.=50)39*J,/N3.)3EI,,/K1*)34G8,/;+0)39ZN,/+(:)2X8(,.>?@)2IZH,/-?6)1NF(,.ZKX)1AU>,/GXZ)0K2(,/GH>)02VD,/3UV)0():,.Y;J)05)B,/74V)0S8.,.FYP)0D[B,.=O8)0O3R,.BDN)1)B8,-[V2)1?1R,.*HV)2/3T,-EZ<)1W[4,-I-,)1,U.,-JG:)0+YP,-3/N)/ZFD,,W5F)01?0,--TX)0SA0,-(/4)1C0X,,LFF)1C?0,,A-6)2(PJ,,P;V)2@[V,,UIN)3*:R,-446)4.-@,-;[N)4=:0,-[>:)4XRH,.D8@)4MVN,/>XV)4HOR,-EF<),M(T,,HB,)-2X:,-6[:)-:2>,-J=N)-.XJ", off);
+  }
+  nahole jodi chunk == 30 {
+    ferot rcv_map_decode5(",-W:>),WLH,-U/4),MMF,-EF<),M(T,.87,)-XL2,.PW6)-[BD,/>*N).5+0,/8HR)-TBL,.5+<)-J(X,-7UB)-NET,-7NZ).(,X,-U.,)./PN,.87,)-XL2,,.:,).+/F,,E20)..0L,,N;6)-R?(,+WH()-K(T,+=[V)-F*P,+*.*)-F:0,+6RR)-[I6,+K-4)-[X6,+U(H).5(@,,.:,).+/F+Y0V8)/>W.+Y5Y()/1O,+ZHQ4)/.+:+ZPXV)/=8*,(-DP)/+C4,(;(F).GDL,)>AF).@R.,*7T>).*S4,)AJ2)-PND,(L[2).+I:,(+BH).*I*+[9/4).-;:+ZJC>).4(D+YSKD).B/0+Y8D().EQD+Y)02).A10+WMM6).P=,+WG7H)/,8(", off);
+  }
+  nahole jodi chunk == 31 {
+    ferot rcv_map_decode5("+VY?H)//)0+W>S4)/R:J+X7LL)/P12+XUDH)/AMJ+Y0V8)/>W.+V4I2)346P+V:W0)2NA>+VGQ0)29T0+W.Y6)26F0+W@XJ)1S1*+W7IP)0Y1.+W614)/SZB+VA3R)/S28+UV,<)0>-R+TZG0)1(90+TJOV)1>NN+T.P.)2(TV+SP=.)2DF4+S46>)3D::+RGQF)4/1*+R<XP)4NZ8+R/7N)57SJ+QAYB)5O.>+Q.HB)6:OR+PFPH)6O@X+OT2@)7D3Z+OPYH)7W+(+P4OL)7UEB+Q:(H)7N=Z+QZM2)7*52+RC8B)6E1:+RWLV)65Q:+SFO()5B**+T8:()5A?T+TW=P)5(.N+U8R@)4=0:+UTZV)4,5V+UF08)3B+V+U[:>)354(+V4I2)346P", off);
+  }
+  ferot 0;
+}
+
+// chunks 32..47 of one resolution
+kaj rcv_map_high_2(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 32 {
+    ferot rcv_map_decode5(",-YBD)=*4@,-FI()=F=T,.28B)=E+,,.?02)=7NF,.5:2)<KQ*,-YBD)=*4@,/280);-C0,/;FT);7UR,/?K0);NS@,/T+D);Q(D,/N-N);8-N,05A2);[R6,01YD);8CJ,/XJ<);,;D,/M,6):I(D,/A@4):>+.,/*L():WH:,/280);-C0,1VB0)9[G*,1Z5N)9C):,2(?()9.6L,1OSR)8@>L,1B98)92/6,11*,)8S;L,1<T.)88.P,124Z)7ZQH,0:MV)8<5F,009B)8W)B,0;GT)94GX,/X1F)9F-:,/LED)96OT,/;0N)981V,.SQ@)8WE(,.MK2)9.;V,/(1R)9MDJ,/?A:)9WYH,/SJ():1V4,0,MR)9U/J,0HSX):+62,0NUP):;P@", off);
+  }
+  nahole jodi chunk == 33 {
+    ferot rcv_map_decode5(",15(R):<O>,12RZ):Y:N,1PQR):GRH,1SW0):520,1VB0)9[G*+YU?,)@Y<B+Y7.0)A0T@+Y6*<)APJL+YH6,)B->4+Z<K*)B7Q,+ZQXR)B6WB+ZZ2H)B(QJ+ZIYH)ALC8+ZA<>)A70N+YU?,)@Y<B,.H=X)E:DT,.2/T)D35<,-V7H)CHWV,-BR0)D4/D,->G.)DOE8,-T:T)E?V0,.=Z,)E[UX,.NS<)EPU*,.H=X)E:DT,<X(T)OU<H,<5QH)O00@,<6>.)N=[T,<(AV)MTA*,<.Y,)MAY<,;OKD)L[V2,:T>>)LJA<,9G=J)LH38,8FN*)KR(8,8-UN)L,30,8,9X)LGTJ,6T)B)L?L>,6(5:)L.6J,50Z2)L-EN,5V@()KF:N,5=PN)J;B6", off);
+  }
+  nahole jodi chunk == 34 {
+    ferot rcv_map_decode5(",4YUJ)J+Y*,4G[,)J:8D,4Q*H)J[IH,49I8)K2=*,4*H0)KKOL,4MF>)KW02,5,[,)L:=*,5R18)LMC6,697L)M2QV,7NWZ)M=SD,8B@.)M666,9504)ND).,9MRD)N2:J,:P+L)NW9X,;1-D)O1M*,;H9R)P*XP,;B(2)PTC6,;QHB)Q7V,,<DY.)Q>JZ,<Y-P)P?;T,<X(T)OU<H,>TXD)S61.,?;,X)SET.,?C8>)RP96,>@?D)RF2N,=T+8)QU@X,<MW@)R:O:,<9PX)QF7.,;DJ6)QEN6,;?EJ)R6B2,;QTH)RRZ(,<E;>)RU(X,<P/R)ST1.,<[,@)T<[P,=RD@)SJAJ,>:X*)S>*X,>TXD)S61.*F2WJ)Q,ZF*FE=<)Q8>N*F[G*)PR1D", off);
+  }
+  nahole jodi chunk == 35 {
+    ferot rcv_map_decode5("*FV=*)OU5V*FEFH)OWG4*F6B2)OK58*F(B.)OU+8*E[)()PMKB*EREZ)Q.RX*F2WJ)Q,ZF*F45,)R8V**FL+D)RG(6*FR:@)Q[7>*FF/6)Q>MT*F5:2)QF5<*F,Q()R+/>*F45,)R8V**HR8*)[WC@*I*-L)[D[**HGWJ)Z[)D*GU3:)[;WL*GP*V)[K5Z*HR8*)[WC@*=)+(*)INH*=UK(*)LTD*=./H*(XSP*=SRT*))W4*>H:0*))M**>>LR*(?F8*=Q?P)[R>J*>CL4)[P+Z*?3ER)ZTDR*?LV0)ZNGZ*@/I>)YXA(*@:1B)YIU2*A2[B)YBS**A.AJ)Y+1**@OJ*)XT92*A*=X)XA2<*@=0.)X-S6*??K>)X.0Z*>4MF)WX(8*=W@T)X+6P", off);
+  }
+  nahole jodi chunk == 36 {
+    ferot rcv_map_decode5("*=?)8)WMYR*<PR6)WR0,*<6S8)WD)J*;W12)WK=L*<Y=F)X>5L*=FBX)XF5,*<@@J)XL?(*<6(H)X[0<*=(J*)Y2H:*<H<P)YFD8*<O>:)Z*OX*=R?L)Y[=L*=WV<)Z<V**=>E,)ZT1P*<EJ6)ZZL**<<SR)[0LH*<J6J)[A3T*<>.:)[K=J*<*2Z)[9X>*<(*6*()F,*;I;.*(<>T*;VQ<*).JX*<?C>*)LJX*=)+(*)INH*5L4L*/6,D*5CL@*.R0.*69A:*.8X<*5==0*-PMT*3:MT*-7;Z*2NTD*-0I2*1R0R*-6,@*/R[**-AQ.*0C<8*-R/.*.ZVD*.03B*04;D*.7<2*02PT*.B4R*.M0V*.JT.*/20.*/.XR*062N*/4=4*1;T4*.O8R", off);
+  }
+  nahole jodi chunk == 37 {
+    ferot rcv_map_decode5("*2@*0*//?X*3:EP*.Y(,*4BUX*/8M,*5L4L*/6,D,=J-H)Z2BR,=VW<)YBU:,=UZ0)XR@T,>14()X-0@,>V>R)VSJ.,=SL6)W+U.,=<Y()V*>6,>,[H)U8CB,>+Y<)TRKJ,=CXJ)U4ZV,=+KL)TL:>,<XSN)U7<6,=(Z0)U[=N,<XNX)VO8N,=-7X)W76F,=.XN)X4N.,<M6()XY,L,<PD2)YWHF,=>MV)Z4IF,=0**)ZEPD,=@AR)ZJZD,=J-H)Z2BR,,7;.):HXV,+:0T)9YT,,+L7D):?M,,,3(Z):VDP,,I3F);</0,-(G@)<,UD,-/20);BM@,,JPD);.:H,,7;.):HXV,/)-.)@Z<H,.W,4)@K+8,//LP)@0E*,.YZ>)?ERP,.D0F)?9E@", off);
+  }
+  nahole jodi chunk == 38 {
+    ferot rcv_map_decode5(",.>98)>OO,,.FGL)>27:,.Z3.)>.3H,/6EL)>2G.,00OH)=R,Z,0-4N)==Z*,097T)=5,.,05@4)<X)P,/LI<)=61R,/>[()=IH2,/5@2)=<*4,.QWP)=R1<,.09*)=LM0,-QWX)=TV0,-SQ>)>010,.+:<)>9F2,-T8:)>B/(,-OCV)>4QX,-=6@)>J*X,-7NZ)>Z0>,-6;>)?IEF,-E5T)?=<L,-I-,)@C50,-U/H)A0OT,.7D*)A0MD,.N94)@Z0B,.YN8)A/Q6,/)-.)@Z<H,.R*V)<.F<,.L92)<@1F,/.CH)<4N<,/F+@)<4Q,,/E:0);Y9R,/43F);II6,.PN4);>CP,.O>:);OM4,.R*V)<.F<,160R)<J2D,1@E();TW>,0X)0)<*MH", off);
+  }
+  nahole jodi chunk == 39 {
+    ferot rcv_map_decode5(",0XQ:);R84,1-SX);;AB,0P58);32D,0NM.);M3*,0CF6);O/*,0=Q.)<1C6,0SDT)<.ER,0S+J)<<EV,0<@6)<XR:,1+[2)<X(*,160R)<J2D)=(-B):1*Z)=;30):/UR)=VZ*):IL8)>21P):MHX)>2DR):YU,)>9;4);E-V)>NF8);V6<)?1V*);VZX)?4RX)<*KL)?QON);[G8)@:U()<:66)@I6>)<BD6)@[1<)<T:R)A46D)<R,X)A=[0)<H:Z)A6QV)<;W@)A5O,)<31*)@T*4)<.TH)A,-D);R+X)A+J,);>N0)@O9R);)54)A)9L):?W@)A96N):B8@)AAFJ);)*6)A6.8);6+2)A45();R*Z)B.8()<-,L)B)1@)<>C4)B6/L)<J1Z", off);
+  }
+  nahole jodi chunk == 40 {
+    ferot rcv_map_decode5(")BC=V)<02H)C):N)</G6)CA<0);NZZ)CBS:);BN4)D0*,);B=8)DWDL);F3()E8MT);5IJ)EU(H);1,0)F5O@);<HN)F61<);EY0)G/[B);H1.)H(8.);HKT)G<W*);=OP)GICZ);,8,)H3.*);)C@)HO0.):K9V)HU*@):-M.)I48P):.DF)IBR4)9YS8)I[,X)9L4()J=ZN)94.X)J?(P)8U,N)JLY2)8T30)K,OP)8B1,)K;;()857J)L3K*)8-V@)L7IZ)84E2)LUDP)873T)MI8@)8-7.)MUUD)8)3F)N=-B)7T@<)O05J)755.)O6<.)6Z-H)OCH2)6XP()OL.V)6G<N)P,UD)5:MJ)P@J()54H0)PAIN)4O,J)OYS<)40IF)P19@)3YB0", off);
+  }
+  nahole jodi chunk == 41 {
+    ferot rcv_map_decode5(")Q>LV)3SL4)Q@*8)3.HD)R(.V)3FV@)RVJV)39G8)T,,N)2W(V)T>/<)2A9Z)T8,2)2,U:)U/,:)286*)VC*T)1XLX)WF7X)1Z/X)XHZR)1;D<)YD2P)0F-Z)Z,L.)0;?0)ZL8N)09Z*)ZYMJ)0.7B)[260)/33*)[8=F).PS<)[)KH)-GL0)ZJU:)-/DP)YJNF),0,R)Y31<)+:6Z)XKQX)*N3J)XBE0)*MB0)X83T)*27:)X:T<)(U(,)X0D4([O[T)X,GR([7GZ)WTWN([))8)WN:P(Z+F:)W(TZ(Y/7Z)VVF*(X=-R)V8IB(X-,D)V/[8(WJWT)U;QV(WK(@)T5HL(W<Q>)SOF6(W,9T)RZ0H(VUD.)R.I:(V8,Z)QC9@(UG=@)Q=Y@(U+QL", off);
+  }
+  nahole jodi chunk == 42 {
+    ferot rcv_map_decode5(")QD-6(TK;F)Q=2*(SZ(V)Q4QL(SGZ>)PNYJ(S3H0)OYX((QZCD)O9<T(Q=20)NT5D(Q+VN)NC<H(P<MB)N*X8(O[EV)MNX((OD94)LY0,(O/P<)L=T@(O71()L)SL(O32T)K;J((OC,H)JVEP(OAVV)J@*4(OV:D)J=BL(OC*L)K8@4(NW;<)K3=N(N=UR)KJC@(N-ON)KHIP(MOLB)JY-V(LT6D)IV6D(L@?2)H@-H(L8NH)GKA.(L<@6)GS5:(KZ=:)GKKB(K>N.)GRBB(K,,8)G<8T(JS+F)FJ>@(JMZ2)EZU4(J[><)ELFX(JQO.)EQO2(J-(0)F6M@(IUU8)FJZ:(J-CT)FU[4(IN8R)F3X@(IBSV)EJ44(I+T.)EDQD(H:IB)E<*X(GZSV", off);
+  }
+  nahole jodi chunk == 43 {
+    ferot rcv_map_decode5(")DM.2(GZN8)D0.V(GGQ8)CYC:(G,+2)DIVL(FD[8)E950(F=B6)E,CH(EP9,)D4T6(E;@6)CPR@(DD-T)C/+6(D5C2)BSW2(CX2>)C+T:(C1Q.)CD@:(BP<*)C4UF(BR50)BGZH(BRCF)B60J(BI>B)AHQ6(B<+V)ABS6(AMCD)A31*(ALJX)@=?>(AXKX)?G-V(B>?0)>M-F(BSGN)>AC,(C7)R)>L(,(CLLN)>9<F(D17F)>4IT(E<9J)>D;N(F+W6)?7>V(FHA4)>38*(FS6()>VC2(G?Y>)?/-R(HI;@)?X3.(H<:N)@7CX(ITZF)?RMD(J*QN)?G0F(I0I:)?/SV(I5T.)?;?N(J6N8)?H+8(KG5()?Y*Z(L,CH)?N=.(LPH0)?K:@(MF6L", off);
+  }
+  nahole jodi chunk == 44 {
+    ferot rcv_map_decode5(")?ZXJ(MGA2)@=HJ(NO2P)@W26(OV;8)A2T8(PYA,)A*9>(R(V4)A5;T(RG<P)A0Y@(SA*4)AFEV(T:2B)AM4>(UMNB)AY-N(W2DN)B0K,(XQ3Z)B-Z8(YYOT)AZ6.(ZYTB)A51T([;,N)A1ZX([J5P)?PJ>)(;<N)>B9P))/T()=YR8))FI<)=JAP)*12*)=PED)*;T,)=14V)+8;N)<@PN),HGR);QSR).*5*);BM6).;-<);7,6).V9N):N:4)/:@X):4(*)/I?<):?Z:)/YYJ):.*>)0I3V):9E,)1/.R):W)Z)1FA4);6MH)2..:);.MJ)2>6:):TFJ)2--6):>>N)2=7Z):EXX)2GN,):?L8)357@):LIZ)3:U@):S?R)3QW:);-?L)45MR", off);
+  }
+  nahole jodi chunk == 45 {
+    ferot rcv_map_decode5(");*U@)4DRH);?/.)4LO.);XE4)4[@B);SD6)52Y>)<-9P)55MT)<+LF)5H5.)<4;D)5UIJ)<FMF)5X.L)<V7<)6;;0)=0?D)6NP()<VRL)6WEL)=)Q<)79)J)<U?D)7ZU,)=);T)80EV)<WD<)8OT>)<HEN)9/DJ)>WH.(B>:D)?B-L(B6FL)@B)B(AQV6)A?,6(ADGV)AR0F(AUEH)B*04(B:V0)BL4X(BJ0<)C2E2(BEQ@)C@OT(B4ID)CS5F(ALW>)DO9F(A6M<)EO-L(A-@H)E>@8(@N[6)DO9F(@M.X)D<@R(@Z20)D04,(@K4@)CDBT(@?O0)C2:*(@@X8)BP?<(@CX,)B5G4(@O*0)ABTH(@T<4)@H8R(A5*J)?VDP(AHXB)>WH.(B>:D", off);
+  }
+  nahole jodi chunk == 46 {
+    ferot rcv_map_decode5("++W9V*98Q8+-7D.*9?CB+.;MT*9?ZP+.C6X*96(B+.XC:*9>TV+/G<**9DZ(+0J4:*9<TJ+0;XB*973<+/>6P*929X+.Q)D*9/CZ+.KU6*9)@<+-TIF*8W:B+-,F8*9,.@+-AIL*97JT++W9V*98Q8+2+J4*4?S@+3P2@*5,70+3F26*5=,4+50WH*5PG>+7C(@*64;(+9V-**6;7(+;->B*6H[V+<A=(*6MQL+<[-X*6?2@+<B62*63L(+9[4:*5U::+7R7J*5CM4+5G=H*4TBT+4D7J*40=X+3>9>*3@T8+3ETP*2V.R+4XG4*27QL+4BO6*24E*+21W>*29:T+2(-4*2IPL+0M0,*2SL6+0GO.*33JX+19E@*3;GH+187V*3OP6+2MJ8*4;86", off);
+  }
+  nahole jodi chunk == 47 {
+    ferot rcv_map_decode5("+2+J4*4?S@*SB<F*8Y+D*R?DT*8E/P*P<7D*8@Q4*N73R*8FZ(*N0IL*8Q/R*M/F,*8QQ@*L;-T*9.P0*NE8.*99-6*OG(>*902P*P8=4*9;6N*R-WD*92*:*SB<F*8Y+D*QG02*7;GP*P(D>*7,A>*NO7D*75+P*O4R@*7>GX*NR@D*7J>D*P7-X*7QSN*PEQF*7CYR*QG02*7;GP*JPRH*8JXN*K*TR*8WET*L-0@*8XTP*L[Q@*8KY>*O9D4*80;F*MD@R*7URJ*M/X:*7:G@*LCA4*73HF*L1U@*6H[8*K97Z*6GD8*IQP<*7*-2*J?8>*774@*I;UN*7AXR*G[S(*8-0@*G?+>*8J.>*I;V.*8W;,*IP/F*8J>(*JPRH*8JXN)<HEN)9/DJ", off);
+  }
+  ferot 0;
+}
+
+// chunks 48..63 of one resolution
+kaj rcv_map_high_3(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 48 {
+    ferot rcv_map_decode5(")<<4F)9:3@)<48J)9N1D)<=?T)9X+2)<4,D)9ZG.)<-1B):2RB);NO>):=,X);>F,)::N>);7,6):-UF);(/D)9XFB):T+X)9W7<):P?@)9OG2);.,P)9;C:):W[P)96QF):RIV)918F):A?,)9/>B):;*2)9EC:):63R)9?4>):*)F)9A=8)9VEB)9P6Z)9G<T)9RNJ)9=QR)9W+J)95U8)9W*8)9-XH)9W(P)9,Q2)9N[@)9(D>)9TF4)8H@P):(PZ)8@Z<):0DH)8E3N):6Z@)8CUX):?/6)89HT):G[T)8++X):O5N)7R:():T(6)7OWJ);*RP)7F34);1>>)7HFV):ZK2)7A3*):QSP)78OH);(->)7,UN);+O>)6[RT);32X)7()R);>@B", off);
+  }
+  nahole jodi chunk == 49 {
+    ferot rcv_map_decode5(")7,X>);J.6)6[LV);LMJ)6VA:);O94)7*Z.);V@P)6R0X)<..D)6@V,)<=*8)68NR)<IBF)6)0*)<U/()5JHP)=1SJ)5NN4)=7DZ)5TSN)=1[D)5WI8)=4G8)5Q5()=@1*)5KI,)=APL)5F(Z)=C<0)5AWB)=:K@)5,AJ)=;4.)4S1D)=>P:)4CV:)=F.J)4/9V)=H>,)3XU6)=P:Z)3EVD)=VR:)3.RX)=WA0)2QWB)>*RL)2>(V)>:,0)1H0D)?-VD)15,R)?9VZ)0JVH)?CDB)064<)?@TV)/LCZ)?2Y4)/9VD)?/7R).SPJ)?9*D).8+8)?@,B)-IB()?Q*H)--P6)?V4*),7W0)@3>,)+LZ8)@E-8)+CHN)@NZP)+.XF)@Q1F)*=-J)A(V4", off);
+  }
+  nahole jodi chunk == 50 {
+    ferot rcv_map_decode5(")*-LB)A9ON))9Z0)ANO6)([>L)B2+Z)(RH>)BD-6))*YZ)BGLZ)([0,)BR54))/J2)B[T,))/SH)C4I6)(W:Z)CE4N)(T)8)CSYX)(GHB)D2HB([[)V)DW<4([5T4)E@6:(ZWTJ)EW92(Z8.6)F2><(Z18H)F;@((Z6YL)FR8J(YX-8)FZY.(YB6.)G8WN(Y9*L)GRM@(XY06)GUN((XCKD)H52V(X2:<)HG2@(X0ND)HRO4(WPTB)I:IR(WCO0)IVZ8(WD8<)J10Z(W)EH)J?ST(VQ3B)J>4((V<.()JH=R(V61X)J9<T(V<8()I[J0(V?W8)I?UX(VLFN)I0I4(W4)T)HK0H(W:.P)HB?N(W?O6)H?R>(WDHX)H3-T(WK2T)H3HF(WRHR)GOP<", off);
+  }
+  nahole jodi chunk == 51 {
+    ferot rcv_map_decode5("(X)TJ)GF;0(X1N6)G962(XHZX)FZ?D(XU5()F8*B(Y,3P)E[T<(Y6B()EJC4(Y8CP)E7(R(YJ;,)E5Q:(YY24)DX[B(Z2GN)DH@T(Z1M2)DAT>(YV/P)D46,(YOG2)D4?8(YET,)DJX:(Y-I>)E,(B(XFZV)E=V8(X4+4)EG6P(X56V)F.9V(X/JZ)FB<((WR*H)FMSZ(W8HL)G*:*(W3NJ)FYFD(W*=J)G/3L(VGGB)G81,(V1R*)GMIR(V4B4)GP?((VCN:)GN9P(VQ?R)H(04(VRSD)H8SN(V6;0)HS3@(UTJL)I)?Z(UG)J)I@DN(U982)IXQL(U(1>)JB:R(TM06)K/HR(TFXR)KBC8(T.Z@)KWQ,(SQM0)L(36(SMK0)L2RR(S8WX)L4KD", off);
+  }
+  nahole jodi chunk == 52 {
+    ferot rcv_map_decode5("(S+KT)L>KD(R=9B)LB90(R3VX)LH7N(R/=6)M(F0(Q?CB)MMN6(PTMP)NM/N(PV**)NUM.(PEMF)O-X8(P)-.)OLWT(OW[N)P7+N(OD6X)PK6.(OL<@)Q5X0(OK-:)QUI<(O?7L)R=[*(OMO*)S,S:(OR4V)SN<D(OVNN)T;YX(OP+4)U9E:(OD;D)UY2:(O9FP)V6;4(O>+J)V=FR(P?DH)V1)D(PS5*)UB-Z(Q(<R)UKUT(PV@X)V62P(PIW,)VTCL(PDY()VTHB(O19X)WDXZ(NJX,)WTWN(M;Y<)X03V(L[:*)XPZ<(M,GV)Y3JP(L17B)YC=>(L*R()Z-3R(K2+J)ZH+Z(K16V)Z[.N(JPYP)[5*2(J0:P)[@S6(IYVX*(-,F(I*3V*(K(0", off);
+  }
+  nahole jodi chunk == 53 {
+    ferot rcv_map_decode5("(HJ7D*)9WX(GZQ(*)<8:(FS[L*)=3@(F(IT*)GTN(DD1B**:4B(CTP0**A5B(BH,8**N?T(AHV(**K7R(@4/V*+(7@(?<1N*+8*L(>G/.*+03F(>NOT**JCR(>:8P**H0:(=CCP**@?<(<VZL**3ZD(<-[N**,.,(<(LD**AVZ(<99:*+218(=,I2*+=E*(<VAV*+FSD(;[:D*+23R(;B.***MH((:@S6**37X(:[V2*)U:6(:8Y,*):PN(9E1P*)+7N(8T0Z*(T)2(8K(H*(CIJ(7E68*(0DP(79F>)[S1V(6B8>)[C;P(6(X>)[F3J(5:=H)[;WB(4HV6)[/8B(4*.T)ZVY>(2RJJ)ZL<2(2LU8)ZRG@(3A8Z)[/UX(41B8)[;7<(4XX.)[OC.", off);
+  }
+  nahole jodi chunk == 54 {
+    ferot rcv_map_decode5("(5RQL)[SLH(61)Z*(.U,(707D*(E(4(78E0*(L=>(7STZ*(Y@@(7Z4L*)ABN(89*P*)W:8(7B=6*)L/H(76A,*)RB2(6V?X*)E*Z(6>80*)WR:(649L*)JD:(5ZB@**([2(55CP*)N1<(4RS<*)N2X(4OIR**03N(4V9B**=PX(4>C4**JYN(3B>J**CU,(2W3P**U3P(2=X2*+*-8(2=OD*+?*D(1U5R*+NR0(2/ET*,0+N(2MMN*,DM((2ZWB*,WL.(3DSJ*,Z<L(4*3,*,TA((4H*>*-28V(5.VP*-//8(5K+Z*-:H*(5D2J*-KB.(5/B8*-R06(5JUZ*.,><(540R*.,(@(4@X4*-WYH(45J6*-OQ((3LAN*-WY*(2L1D*-SQ6(1J)<*.(J4", off);
+  }
+  nahole jodi chunk == 55 {
+    ferot rcv_map_decode5("(1:B,*.7CL(0?L>*.M)2(1?JX*/(AR(3*0:*/:DT(3HEB*/:DT(3CCP*/(,@(5)G2*/)C6(4?EJ*/@>>(3F,6*/NBN(3+PF*0-(6(2<7P*0<P6(1=A,*0H@0(1R1>*0[T4(3+PP*1)*N(3Z@,*19VV(4/5Z*1KW4(4U*P*2)A6(5E,**2-M,(6W1>*2>.X(7E1B*2;J6(8J,X*2O;6(9N*N*2GG>(:4R6*26WD(:E48*2>+J(;ON8*2;T6(;MBX*23:0(<R->*2-+4(=CRP*20OD(?)N.*1Y+T(@<TZ*1UG,(@Y9D*1PPV(AVD<*1VQF(BZIB*1KKB(CNS.*1FB6(E+R>*1=G((F2)N*1+R((FXG.*1(=,(GE+2*17S2(H=T4*1C;P(I@PP*1>TZ", off);
+  }
+  nahole jodi chunk == 56 {
+    ferot rcv_map_decode5("(JD1:*1O-F(KLLJ*1X8R(L2-R*1H[L(LMLR*1QHX(LUZ>*2/*L(M;C6*2+-L(NF*R*1=Y6(OC7<*1W(X(OH7<*1:YL(PAN,*1A)6(POL4*1KR>(QHA@*1IK6(RM*H*1:/P(T;G(*1,FP(U:AD*0Z84(V*M<*1(L6(W(G>*0IY6(V(ET*07FT(W7>(*0/J:(Y34P*04),(YRO**0:AH(ZF1**/X8D([:<Z*07)>(ZHJ6*0FM<([,D(*0S;J([YDP*0U,.)(C/4*0XP>)),[D*0OY<))R0**0;TP)*G?N*0>R*)+TQ>*0..X),Z2R*04(8).(0(*03.0)-WV,*0J.V).DP,*0PFT)/J+V*0D*D)/ITD*/U+.)0-<<*0>DF)0K/B*0=DT)0[TX*1.MX", off);
+  }
+  nahole jodi chunk == 57 {
+    ferot rcv_map_decode5(")044X*1ECV)/=,.*1T@R)/@*:*2I:()07P(*301F)14D:*3*5.)1YZ.*2MX,)2X2H*1X4()27<6*1F+2)3H0R*1>F0)3H(D*0LO>)4E>:*15NN)5=I<*0QXT)52HL*06BB)5V<V*/QE2)6I(P*087()7/[@*0X2R)72(J*1LQ<)82ED*1IZ,)954>*1DC():2U<*120P):5-0*0SR0)9MF2*0@,Z):3J0*0,7:):.Y:*/N7Z)8NCZ*/4?:)7O-0*/.NH)7(TL*/9UJ)6QS4*.[8,)6.1P*.<.:)5W<H*.+Y<)5,B>*-FX*)4+ED*-D@N)3B;6*-4T*)3?X0*,PR4)2HVT*,L1@)1OIZ*,.3()0[D2*+8EH)0M2>**O=@)0K0,*)X@()1MB4*)R7>", off);
+  }
+  nahole jodi chunk == 58 {
+    ferot rcv_map_decode5(")2*0<*)/JJ)2;?H*(GGH)3;2P*(NWH)4KX**(>W.)5<VN*(0T0)5W:V)[S;B)6QL8)[I2,)7DUH)[9H,)8MY2)[7@X)9B0X)[3W:)9<.L)ZGUP)9GI0)YVLL):.>*)Y-8<);1?<)X>2>);MWP)XJ4F)<-X:)Y<5L);NGX)ZBK();4CF)ZV/.)<;N*)[3@@)=1I6)[M<D)=F/**(30D)=C-N*(KUX)=)[P*)77<)<1,(*)S.B)=(M>**EV,)<LFZ*+3:T)<@4@*,9.8)<Y[8*,AJ:)>1<4*,7FV)>W=0*,3[Z)?B*4*,=LZ)@0A2*,11H)A*)@*+ONR)A54X*+A<6)BC20*+>FL)BB,J**SBX)BN<,*)XP:)C<0>*)R[P)CVZ6*)=3,)DXBV*)QNZ", off);
+  }
+  nahole jodi chunk == 59 {
+    ferot rcv_map_decode5(")EGVB**FDV)F,:R**WNN)FI0B**6M>)GE9.*);DD)H:3J*(C1H)H+:<*(+YX)I(D6)[K-8)IIPX)[5Z@)JPO@)[,=0)K4AL)ZTGL)KC0()Z58F)L+YB)Z0=()L:R2)YV?R)L=BF)Y,VT)KVJR)XR[P)K<.>)XF(Z)J31<)X8U8)I8IF)WNAB)H..H)WHA<)FG):)WP62)ECC2)WPD*)DQ3@)WMZZ)D256)W3?:)C7-N)VW+*)B5OL)UZ-T)A?2>)U7ZJ)B*GL)U>*H)C1ZR)V:I:)DKD@)VY?@)ENUP)W)/2)F;H6)VK(B)ELKX)V20P)EX=:)U>7V)F0A*)TV<X)G,BX)TCXD)H5HR)TI6R)HZLV)U>TN)I)6D)TX)X)IA0@)TJI<)HG=H)T2=<", off);
+  }
+  nahole jodi chunk == 60 {
+    ferot rcv_map_decode5(")G)B2)SP<Z)F8RV)SA>V)ECAT)RZQL)D[=@)S)BT)DY[R)SHRN)F22T)T3<X)E+(P)T22*)D5W@)T-KR)D<7P)SUE>)CHR.)SCIL)BVR0)S6UT)B/O2)S+XH)AP18)RIZL)AIWD)RAJ()AID.)R.*2)AUNN)QN>Z)B1,H)QMC,)B-2V)Q[(R)B87R)QRQL)B59P)QH46)AP;V)QB4:)A>H*)QBYT)@WA@)Q<B6)@G12)Q:J.)@1JX)Q8S8)?FST)Q..F)@I0@)Q5,L)@T.,)Q.,@)?T9P)PV[D)?<PZ)PVWL)?=UV)P[?J)?2HB)PQ2<)?=B@)POB8)?5C6)P4XP)>NGT)OL@F)>KTP)OUZ>)>CN@)OWVH)>7GL)P-/<)>?7V)OM3R)>HA()OFIL", off);
+  }
+  nahole jodi chunk == 61 {
+    ferot rcv_map_decode5(")>I**)O8JZ)>=18)O*7J)>(;()N@OV)=Y(()NB4*)>0>H)N[<L)=QD8)O5CL)=M2X)OT5<)=F,:)OD5T)=MZN)O,QT)=5D:)O2G2)=O(()NZKZ)=PFB)N7B0)=[24)N4Y,)>+)T)N(/L)>044)M7/J)=LMN)LOL:)<Z@8)LDN0)<B06)L/*,)</KV)L,JR);PZ4)KS,6);KK>)KFJV):W,6)K.JR):B4>)JQ+>):0R,)J;/4):+-D)ITTV):1I:)I;1B):=[6)HOD8):N=V)H5:Z):NHJ)GY;R);,/*)G.A4);*Z@)FIDB);):R)F;0>):T/()EXF2):I,()ESWB):6UJ)EX<P):1*2)F4H>)9V[>)F=.N)9C<()G(XF)921F)GE3X)9,HX)GSL4", off);
+  }
+  nahole jodi chunk == 62 {
+    ferot rcv_map_decode5(")943D)H84F)9)U,)HLF@)8A**)I7C.)82G,)I=28)7A7,)I,=>)7:JT)I.5F)7(MF)I?BL)6ED2)IHJ@)5ON:)ID(N)5.WH)IH->)4FM,)IEDN)47>,)I?PN)4>,>)I5YF)4=A,)HZYT)4E9D)HSIP)4>7()HNQ,)40ED)HT4N)3VKH)HM3X)3;T4)HN;N)2T4J)I-X,)23[0)I)86)1M,B)I1U6)16,0)I/6@)0JYL)HZI4)0)78)H?3@)/8D0)H/64).X:0)GQH0).OT*)G@ZP).O@R)F[?J).Q8Z)FILP).X:0)F=.N).J(()EPJJ).CCJ)E6*>).@S,)D8AV).=5V)CZ>T).CK0)CF5H).O/B)C43X).VC:)BKD<)/;+V)B0(J)/CLN)ANW:", off);
+  }
+  nahole jodi chunk == 63 {
+    ferot rcv_map_decode5(")/R14)A<LH)0E?0)A2V>)0TMZ)@W=R)1A0L)A-O8)2);*)A1AD)2E+*)A8/.)3(9>)A>@X)3?TL)AMEN)3HJZ)B//@)3KLT)BN3*)3R-0)BY)0)47/J)C.LR)5*58)C76P)5K(()C5[T)6->D)C9.N)667V)C17*)65*B)BS@L)5U14)B=AH)5L;X)AZZJ)5S2:)ATCT)5MJ6)ADDB)5D<:)@[KX)5;(T)A11P)5360)A0EJ)53=6)A+/D)5:=L)A*ZL)59QP)@TWH)53R>)@DWV)57*L)@?2<)5310)@1Z8)55BB)@.>@)513H)?ONN)5)YX)?EXD)4W6H)?DO<)4OY@)?7Y4)5((F)?15:)5+2:)?6OV)579V)?1OB)59V2)?0G8)5A[X)?7-<", off);
+  }
+  ferot 0;
+}
+
+// chunks 64..79 of one resolution
+kaj rcv_map_high_4(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 64 {
+    ferot rcv_map_decode5(")5LF8)?7HV)5P(F)?4H0)5UO*)?6?N)62XB)?3.6)6D):)?4,@)6OX()?810)6T5F)?<8D)7,*6)?:<X)74V@)?7V:)7>ED)?8O:)7EWJ)?;Z6)7VR.)?6SD)8(K8)?6)*)83Z4)?/-H)8>J2)>ZR@)8L->)>U0*)8US<)>J[()8RJ()>G><)8PP.)>?10)8TD6)>1IB)8L)<)=Y*8)8H*T)=J0@)8FTD)=9U0)8HSR)=09<)8IP6)<SKH)8D.>)<P*P)8@JH)<@46)8C2X)<6@<)8;I@)<-(J)8=:V);W(T)8C)L);PXV)8E?T);K58)8L<R);<T,)8ZL@);-Z*)98+:):R16)9E9N):DW@)9DFB):=+Z)9S9R):;=H)9VS:):>=Z):-(():59@", off);
+  }
+  nahole jodi chunk == 65 {
+    ferot rcv_map_decode5("):?1Z):8(B):NX*):A:,);1<.):HQZ);>(6):STP);R>2):QKV);Q*@):N*J)<1JP):LQ,)<B.:):F<Z)<N2*):;68)=(-B):1*Z)A(MF)B)A4)A-9Z)B/Q.)A5(H)B0CF)AJ3.)B/H,)B,.:)AZ-,)B5U,)A[):)B<F8)AMW4)BPR>)ANIL)BOHB)ACH>)C,,,)AB72)C>56)A4M>)C0C*)@YJN)BRX>)A-M()BAYN)A,0>)B5Q*)A-WZ)B/.8)@[12)ATX*)@XVD)AO7D)A-U,)AC+F)A(E.)A45P)@C42)A*NP)@I-Z)A(U6)@SNJ)@D80)@Z)F)@2T@)@W@8)?P72)@Z/:)?>[<)@S3N)?+1<)A*NZ)?.>R)A6JZ)?P@R)A1CT)@8;Z)A.E>", off);
+  }
+  nahole jodi chunk == 66 {
+    ferot rcv_map_decode5(")@EL@)A6QL)@4R()AFRP)@5,>)ATY2)?QO0)AZM2)?Z,>)B0X0)@<IL)B/7:)A(MF)B)A4*JBLP)O/*<*K*PF)O266*JQ@,)NI0H*JV[P)N=LT*JO4.)N*KR*J2YD)N8H4*IT/J)N<GN*HTCH)NO=>*HYLJ)O.<N*IP[*)O+(Z*JBLP)O/*<*ZM,>)SOX0*[C66)SAZF+(>><)RVMF,601J)KQZ(,6DIB)L4)8,6YJZ)L/O(,74UN)L?76,7P)T)L78@,7TOR)L*I*,7?Y8)KH52,70OV)KT..,6QQX)KKC2,6G[D)K5V2,6/V6)K@=V,601J)KQZ(,X)GL*1*S4,W)S2*1:Z@,T[@H*1LH0,SBD>*1J=0,Q4DT*1TNT,PX,L*1D8>,QA[L*1,K<", off);
+  }
+  nahole jodi chunk == 67 {
+    ferot rcv_map_decode5(",PH0H*0TT<,O<O.*1A2V,N)IR*1=HN,LKS4*1DV4,K>4T*1CWT,J@NR*1<:(,IG1P*1FUB,IKKR*2-WT,I,VJ*2=3*,GK6(*2C7P,DQXH*2<7X,BY.F*2XED,B9IT*3:BV,;WHR*3RCX,:ZQZ*3BBJ,;AB4*2T1@,:9(@*2Y;,,9QP.*2N[T,8>1R*2Z;<,7308*2P>@,6+SB*3-+J,5</N*2:5F,45[B*2I6D,3;D8*32<(,3Q=R*3AU2,3@<H*3YCZ,28K4*49(T,11I4*48R@,/K/V*4?7(,/I*,*3W*0,,J>@*4(D8,,A=R*49SN,*2OH*4?Y4,)+HH*4:-<,(O;R*40AP,(<C**4H42+[O3B*4A4:+ZLC,*4JED+YRJ@*4ONP+Z:?,*4ZM:", off);
+  }
+  nahole jodi chunk == 68 {
+    ferot rcv_map_decode5(",(3HN*5;4T,)(D**5F1V,)1NB*5Y=L,(H+**636,+[(KZ*6E80+XXEN*6EQN+X6P>*6<QJ+X,QF*6O,*+VA)H*6TNJ+W?<,*7)TL+V3YR*75SZ+TDJ(*6ZJN+SU8B*6JX,+SK.8*6:Z,+R;1>*6;F(+PP1@*5[X,+P1X(*604(+N8R<*6,Q:+N,@T*5VJR+L2RF*5QN6+JRWD*5?<>+J(>8*5>;D+I1HN*4Z,@+IOKR*4FO,+H3D8*4AW:+FBFN*4CD0+E66L*4<,,+E9Z>*3HK4+EZTH*3)UB+DJBP*3>Z*+C1OH*3=(.+A[U:*3.@0+B8N6*2GQ4+AE02*2NDF+ASO**3>4:+A@8@*3RNB+A-U4*3QVT+A6>H*37G:+@(4V*2RK2+@X6<*24C.", off);
+  }
+  nahole jodi chunk == 69 {
+    ferot rcv_map_decode5("+@:OP*1C<0+@CJ6*1.RD+A8-0*1+P6+@ZST*0G:J+A<<H*029C+@P<2*/TMH+@FE>*/B>,+?QUJ*/8X4+?C0T*/+GX+>LVP*/1+<+@-9B*01FX+@=2L*0J6F+?H=0*1,Y4+?PR,*2+H>+?DW>*2E@J+?-W6*2Q5N+?PZ0*3;5D+?I52*3OS0+=O9T*3YF@+=3SJ*3R82+<OED*30LB+;?8L*2C2Z+;@>Z*27;<+;T3>*1NC2+;H)<*1<[@+<@G,*19:H+<AK4*11BN+=35@*0QZ(+<NCV*0>GJ+:0BJ*14TP+918X*1@=N+7,,0*1KGT+6LT0*1?=4+7?G0*1)[(+6IEP*0EAD+5S>H*0[P*+4PBT*0L>L+3?24*0K=H+2YL,*0>=,+2*S0*0BI6", off);
+  }
+  nahole jodi chunk == 70 {
+    ferot rcv_map_decode5("+2O7.*0Y,2+23<D*0ZVR+.5,6*0)CB+.,)V*/EXZ+,ZVN*/=WT+,=Q,*/JF8+,=CR*0+0B+-8:R*0/MR+,W40*0D>N+*WPX*0P7T++>A2*09P8++,U**/W4P++KLL*/A2>++60B*.[PL+*GHX*/4LR+)YAX*/6SP+(78<*.FH8+(P2H*.+CT+(1+(*-VC2*Z?J0*.9D8*Z(..*.+CT*Z><F*-OIB*Z9H.*-=M(*YPM4*-G84*XU-J*-RFF*XRKV*.D;P*XP92*.UCV*WH*(*/<H:*X/1X*/A8F*[87.*.Y3*+(@K8*//+N+)5N.*/BB.+)37(*/[..+(JW**08KZ*Y[0V*1.C0*X)VD*178T*VU/B*1MK:*V.[@*1@R8*U:@D*1X*<*V6-@*2-XR", off);
+  }
+  nahole jodi chunk == 71 {
+    ferot rcv_map_decode5("*T*>6*2H[X*RP)<*2AHT*Q@FJ*2C5T*P<62*1XHP*O3>0*1ZFV*MJ60*1J=0*KLI:*0P)4*JBLF*041X*HQSR*.TPJ*GB/>*-U4@*F-.L*-/+T*D3@R*,D)4*CE=T*,,3N*CQ-X**>UT*D*9H*)K.:*E)A**)86X*EZQ,*)@YL*G;R2**7MX*GTH2*)U)N*H<NV*(TMX*H[LV*(*OH*I3@*)[;QN*J*6F)[=B2*J?2T)[ZS<*K8+N)[W5R*KM,**(EW:*K[1B*)O[H*LMIL*)XI>*M;H***N;**LL4R*+.UF*L1WZ*+HXF*LLT:*,I(T*N,6(*-4RV*O3-4*-RE**O-9**.52X*OQ1J*.O(J*Q(QN*.YA6*R(40*.H(>*R,,0*.8;0*QG<B*.0I*", off);
+  }
+  nahole jodi chunk == 72 {
+    ferot rcv_map_decode5("*OZPV*-<C@*O954*,Y7F*N[H8*,COF*O9F0*+V<Z*O1:,*+1Z:*OU0F**YS2*P6ET**EIZ*Q>NL**M?N*RKP>**[(N*SZV>*+)YR*TMI4**L;<*SWGJ**7XB*S1?***6SP*R=8B**<Y@*QBMH**7F4*PGYV**-6@*PK0R*)L)J*Q.I2*)>V2*Q<4B*)CDL*Q7Y4*)-N,*Q0SR*(E9D*PG0X*(DH4*P)QR*),4Z*O:Y8*(SH4*O(P8*(<<D*N[AP)[TDT*O/:H)[5@8*N08P)[)@J*M[VL)ZM28*M84,)ZMJN*M5?,)ZVKP*LDCT)[(XF*KIYX)ZP=R*JD4Z)Z?8F*J*ZX)Z4?P*IMBT)Z@46*HWOL)ZNSB*HBZD)ZDLP*GQ;0)Z=OH*GQON)ZJV8", off);
+  }
+  nahole jodi chunk == 73 {
+    ferot rcv_map_decode5("*G,<6)ZSB<*G+N>)[-QJ*FUK:)[?QR*G<7Z)[Z>H*GG8T)[V=F*GP:J*(0;0*G<7Z*(5Z.*G7U<*(@8P*GBRR*(L;.*GD,(*)+<0*FZ8V*(TYJ*FM9L*(JO,*F,O@*(H?T*EV/N*(=:N*EO[:*(3;L*EQ-R)[AEN*F,.<)[-*>*F-RJ)ZL+T*F666)Z>2V*EQ0B)Z+ZR*EJ7P)Z4.T*E+<@)Z2.>*DX0V)Z*7.*D9>R)Z+9D*C:SJ)YOT:*BN?H)XM?.*B;<J)XC6J*AQOB)X;[>*A1=P)X4C0*@Z86)WJ32*?830)W-;F*>I7P)W=4F*>U)2)VG;T*=JWP)VPV@*<NZB)VHT2*<RL:)V-UV*=W3<)USJ6*>>AJ)U@Y2*?0J6)TN/.*?)GX)S8?P", off);
+  }
+  nahole jodi chunk == 74 {
+    ferot rcv_map_decode5("*>JAB)RV68*=BM>)RWAZ*<X(L)RUE(*<0JD)R[U@*;3(H)R[I:*:9O:)S.86*99>P)RGH<*9HD0)R7EZ*9FK4)QQ4:*9H8*)QDP,*9OL@)Q7AB*9PC0)P[RL*9HQR)PEF:*9F16)P6HT*97>N)P)2P*94AJ)OD[X*9=9@)O6[,*9MV*)O3EP*9Q:>)NPS6*9KLP)N3V@*:*Q,)N7Z(*:>6X)N2OH*:M/R)N<:J*;;K2)N6HZ*;F0<)MU:H*;ST8)MHU(*<1Y6)MEQ<*<@+L)MSP.*<W4.)N,S0*=FA2)N,.H*>A>0)N,L**>[GV)NI.L*?CCR)NPAZ*?KCF)O4CZ*@,WL)OE***?RAV)OZ0V*@,NT)PD66*@C@Z)PXP>*@FPB)Q13:*AB0D)Q9)L", off);
+  }
+  nahole jodi chunk == 75 {
+    ferot rcv_map_decode5("*B12T)QQJJ*B/3Z)R3/P*B3@0)RI=T*C59.)RU=L*DJ6()RK<X*E7P.)S,7@*EG/:)S/(>*F(BB)S@0X*F9CV)SE0N*FWH8)S8YX*G6)4)S4J@*GAE*)RD-8*GZLN)R.QH*HHCP)QJMV*I1>@)Q:)H*ILQ:)Q7I(*J(Q@)Q(P.*J@E4)PV*B*JK@X)PF,B*JZS<)PA@V*K2.8)P.S,*K@E6)OM<J*K8C2)OEAV*K0ZV)O1J:*K0S<)NZ:@*K@5.)O)2D*KT(4)OHWZ*L/?L)OK.(*L3SP)P*=@*KM-Z)P8.D*L(K2)PP*<*LHQZ)PIYT*M)96)P8KZ*M04L)PEXH*M,=@)PLST*L@L>)Q,.N*KYDL)Q78@*K8>2)QDK@*KBQH)QL*D*K9PZ)QT3N", off);
+  }
+  nahole jodi chunk == 76 {
+    ferot rcv_map_decode5("*JPR*)QS[R*I[J4)R=QH*II+.)S(;>*HZ;T)S:[V*HN5@)SMRX*HRPT)SX:R*HPNB)T6M>*I:R0)TCSX*IX4X)T>?X*IP(T)T;-B*INL<)T:B:*IMU.)T-JJ*IXQ()SU6R*J0.>)T14R*JGVP)T+=D*JHFN)SRX8*JY?@)SC;J*JQ[<)S@GR*K=,B)RY<H*L*WD)RN<V*L@:N)RA,F*M/.H)R3=**M?-F)R,+B*MI@H)QS[H*MQ3.)QQ.F*MW>P)QK7B*MR<6)Q?RF*MO5P)PZF@*MRA,)PHZ.*N2Z@)P<DD*N3LX)P4=6*N9[T)P1RJ*N<B*)O[70*NO?4)OF2>*O)U4)O52F*O09P)NPFZ*O>2X)N3(B*P(CT)MVX0*PA-0)MW<2*P3+N)ND)8", off);
+  }
+  nahole jodi chunk == 77 {
+    ferot rcv_map_decode5("*PJDV)NGW**P?IP)NZP(*Q-TH)NPZ<*Q-7P)O1TN*PN[T)O<FH*P:<L)OMHZ*PH9L)OUN8*P5SF)P3,R*P-EP)PI16*P4BN)PQ7<*PH,*)P>4R*Q(K2)P>6X*Q;@.)PD82*PUS4)PY-:*QNH,)Q.M0*R-WD)Q+3>*RD?6)Q*0R*RCY.)PVCV*ROF8)PE8.*S:>N)PY3V*SJ38)Q0JL*TB.P)Q2LJ*THTP)Q;OR*T(F.)QGLP*SX1J)QUX2*SL4L)R7)8*SYO()RQ@V*T8Y,)S,QH*TC70)SY=H*TNC<)SUYH*U,?V)T)W6*U+G,)T3?>*UH48)TNPP*UUYZ)U//R*VD3V)U3LD*VFP2)TYW>*WL5>)TPE6*WVZ:)TH,V*W3E<)T;QJ*W-)F)T4M(", off);
+  }
+  nahole jodi chunk == 78 {
+    ferot rcv_map_decode5("*WU?.)T)V.*WM7,)SLB@*X-TB)SD[8*Y,*V)SZ;R*YTD6)T,Q,*Y[OJ)T9[**Y6*8)T7OJ*XWY:)T@KL*XUQ*)TWKJ*YAI<)U1@F*Z05P)U3>.*ZHU2)U?<4*[2<F)UB9V*[SFX)UH7V*[TEL)U@3B*ZR+6)U1.B*[2NJ)TVAD*ZH*V)T7E6*Z-/@)T1IP*ZM,>)SOX0*[C66)SAZF+(>><)RVMF+(KZR)RK<D+),@<)RG/<+)ASX)R9BN+)K,.)QT6R+)EE<)QDA,+(MW()Q114+(.+H)Q4@F*[6[4)Q.P**Z5XF)Q=+V*Y)<*)QW/@*WT28)QV:B*W)-:)QKVT*V0IR)Q3WD*TR0H)Q8QZ*TBHN)PPLH*S=K<)PO3L*RHJ.)P+T@*S,-:)ON1>", off);
+  }
+  nahole jodi chunk == 79 {
+    ferot rcv_map_decode5("*RN-P)O1>**S5.F)NPW.*SK)R)N,.H*T?=>)N,Q4*U/1*)MM-2*UHN,)MQA6*UQ5D)N,S0*VE.>)N+FD*W/+:)MKN>*X32()MOVF*XLHB)N11B*Y7DZ)N(K(*YN-T)N+RT*Y@-<)MQX:*YMLB)MA0>*YDIX)M1Y,*YH-D)LIIN*YG=2)LH:H*Y5(T)L.7H*X[ST)KD16*XZRP)KCQ6*XUCP)K:>:*XN)F)JRCF*XD5.)JA4N*XFP6)J?/L*X<(T)J2Z**X)RB)J)IH*W@[J)J+N@*VW:8)J4@V*VNP0)J(<H*VDL.)J:N@*V*<R)J?=0*U=PT)J<:L*U.E8)J1OD*TF,N)IZ*8*T4Z0)J+QN*SD4X)J6N(*RTJ:)J@B@*QW?L)J?VN*QN?*)JL-N", off);
+  }
+  ferot 0;
+}
+
+// chunks 80..95 of one resolution
+kaj rcv_map_high_5(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 80 {
+    ferot rcv_map_decode5("*Q)L6)JP?8*PQWZ)JVO<*PD0()JVW@*P7D*)K3?6*O9BL)K;(X*NT*J)K5Z>*N9<V)JXI6*N-QR)JFIV*N6=V)J*8R*MXL0)IM8<*MFJ@)ICM:*LS5R)IV-B*KS/4)J1FB*K1XV)J8OP*JTH8)JYI(*IWD<)K60>*I8IT)K<9<*I).:)K9/R*H1KB)KEUN*GWH:)KKJB*GN88)L)4N*G;1L)L)U>*G40.)L>)B*GLB,)LPH>*GQ;:)M<HJ*GDE<)MERD*GDR@)MVX0*GW8()N5*6*GTK,)N</V*G57X)N.D(*G6<@)NA5,*FPB.)NEKJ*F(3V)N6OL*EBXL)N4BZ*E3VF)N=.6*D@;P)N<S@*CQDR)N.5F*C>VR)N3O0*B5MT)N0O2*A+*R)N*08", off);
+  }
+  nahole jodi chunk == 81 {
+    ferot rcv_map_decode5("*@;>L)MRVX*?X,T)MCI@*?0-H)M=34*>@DZ)M)(6*>0AF)M)<T*=>1T)M1E@*<O)()M/(F*<8MP)M>LN*;QB2)M>UZ*;EUF)M(1(*;-0F)L5UT*:EN>)KZFT*9TI()KIL<*9<T,)K0M0*97V2)JQ4@*9)S>)J1>**93,()I7=:*8H2R)HLCF*85JF)HBK6*7LC2)H)<T*7*.X)GY8:*6JTR)GJFZ*63=P)FXRX*5NPR)FK:0*5A>F)F4A8*5@E()ETPV*56OZ)E?30*5*8@)E95:*4IN,)DUNJ*4=(X)D;IN*4?<Z)D/.Z*437N)COTT*3Y-,)CEPR*3W:8)C4IJ*3UOH)BY(Z*4556)BI*<*4>R<)B7@:*4;.@)AY)8*4?FP)AFI:*4CK6)@V,P", off);
+  }
+  nahole jodi chunk == 82 {
+    ferot rcv_map_decode5("*4?,>)@362*44OB)?U)X*47Z4)?A-P*4/1.)?..6*3Q5F)>H0,*3@[H)>A.V*3S?*)>3Z6*4.L.)=K0Z*4)Z:)=:OV*40)X)<R=T*42<4)<JBB*4=JF)<BJ>*4=?>)<=)N*4EXP)<2G>*4UBF)<008*555.);TL@*5@(:);NI6*5E=L);FAR*5IH0);60(*5RT0);.QV*6(8@);*(J*66L:):OCZ*6FWR):9J,*6K?<)9R8N*6QWX)9DR4*711T)91(**7KR6)8V-4*7UP:)8S:N*8:K:)8;AZ*8Z1H)7[5J*9GQ.)7?.(*:9W*)7-A6*:CFV)7-R2*:JN>)7,SH*;;:J)7:=(*;U)T)7E,2*<LSN)7KCP*=0DH)7KZ,*=J:D)7DMX*=[1:)7E-D", off);
+  }
+  nahole jodi chunk == 83 {
+    ferot rcv_map_decode5("*>H/F)7:G<*?5@@)7E96*?J)L)7R(L*@P(B)83J@*A9PP)8;DJ*AX:2)8?U,*BD[.)8?T.*C,P8)8@7P*CFYJ)7[XT*CS.X)7A0N*D2X:)7*)T*DPBH)7)3N*E*N*)71BL*E8P*)7/EN*F+0<)7<UJ*F*N@)72J8*F42Z)7-:D*F;MN)6PPR*FLG*)6JBJ*F[*F)62+8*FUIR)5HTT*FHY4)4S9>*FOU4)4MO>*FH=N)429@*F?>H)3K=J*F7:H)3?FT*F60V)337R*FLHP)2A-6*G1+N)1VFD*GW+V)115<*HA?.)0>,J*HK9:)/V6B*HPBP)/JR0*HL[V)/CH8*I+C0)/,3F*I3-().G@6*I>8@)-WN<*I2Y8)-I,,*I0Z*)-A<6*I:*:)-+2H", off);
+  }
+  nahole jodi chunk == 84 {
+    ferot rcv_map_decode5("*ICVJ),HOV*INYJ),;D<*IPV>)+ZF<*IM(B)+?1P*IA/F)+.N(*I+VP)*JCN*HW,8)*;;T*HK,@))N*2*HI06))>0R*H<<R)(P84*H76@)(/Q6*H:O>([LD4*H=(:([00J*H[,Z(Z@+:*I/0P(Z(T**IBGD(Y0@X*IUL4(XEX,*J0,B(X6K<*J4RJ(WVBD*J5IN(W*5P*JB*0(UY8>*JK02(U>C:*JS8H(TNC**K-Q8(T3BH*KI6:(SKEN*L/S.(ROC6*L/V((RO>,*LB@:(R0-**LZKF(QAA4*L[IZ(PY-6*LOM2(PR;,*L[N((P9F4*L[C4(OWVN*M,?((OMYR*M.1P(OS,D*M>.*(OBEV*MJGT(OAVV*MZ5L(O4M.*N7,8(O5G6*NMX<(OCF2", off);
+  }
+  nahole jodi chunk == 85 {
+    ferot rcv_map_decode5("*O9B.(OI>H*P+IF(OX)T*P:YN(OV-,*PQ:X(OZGL*QE?0(OSA.*QWO,(OZC,*R:3X(OU*T*R?(((P+8L*RQT<(P-4V*SDB<(P;G**T,>B(PL>**TFCR(Q.GL*U<96(QTOX*UQ7T(R;5R*U[H2(RN5V*V772(S-*R*V>C0(S2<V*VWO6(SE+T*W-8Z(SUOX*W1L,(T@AR*W:XJ(T[=R*W>-J(U:UX*W4J.(U=;:*W1A8(ULY:*WALP(UZHB*X:1@(V:I6*XXKR(VG/6*Y4/J(VT78*Y9IH(W/KB*Y0X:(W6(N*Y6X6(WG22*Y7[6(X7@0*Y1?@(X5H(*Y0[H(X@K<*Y)L2(XV;6*XL0,(Y>;H*XO6F(YXNP*Y*BV(Z-7<*YD9<(ZGEX*YRE<(ZN9,", off);
+  }
+  nahole jodi chunk == 86 {
+    ferot rcv_map_decode5("*ZH:6([B).*[>)Z([SZ<+(+T*)(.)D+(C<@)(DZ*+(QNH))*IH+)(P,))E+J+(V6())W1F+(TS<)+(ZZ+(P5L)+I>6+(QPN),:64+(KQF),JTD+(>3R),RXX+(.X*)-C=6*[V(B)-ZFJ*[X>@).858*[V8,).CAN+(,AB).YS6+(+<()//?6*[GLJ)/<WT*[EBR)/QUJ*[VFL)0K?6+(1A.)0WJ6+(8L8)1<5V+(DER)1K1T+(IRL)214T+(WK@)23YR+),R6)2C<.+)FM2)2R0(+)O+>)2ZW<+)WFV)3:=>+*L+B)432J++:D2)4O9D+,=TN)5@*Z+-.U:)6)[L+-Z:V)7(?0+.EXR)7QT>+/1K2)8T*L+/HD*)9O6J+/Z9R):DFN+00ON);8EF", off);
+  }
+  nahole jodi chunk == 87 {
+    ferot rcv_map_decode5("+08EL);EX2+08>F);Y:Z+0;T,)<:U>+0;(H)<E-0+0,[<)<D[Z+/OA2)<89B+/;UP)<4H*+/*S>)</.6+.S)()<.<<+.=YR)<-,L+.0NV);Z9X+-R=4);WW<+-1TD);L=V+,=G6);H*(++NN<);>F,++<;P);>L>+++L,);N1>+*X?0)<)@R+*L=F)<074+*<CH)<:=<+*QHN)<C5F+*RQ8)<RH*+*J*8)=*+4+*7TN)=51L+*,7<)=AV6+)L56)=W4,+)7LH)>884+(93H)>[4P*[XYF)?95B*[NOP)?[2L*[974)@R)**ZY*N)A+KH*ZJZ*)A4Q,*Z=<6)B,Y**Z8(T)BS(T*Z@.F)BYML*Z42?)CJ(H*Z-LV)CQF@*Y6HV)D>PH*Y5>Z)DVR>", off);
+  }
+  nahole jodi chunk == 88 {
+    ferot rcv_map_decode5("*Y<Q,)E)5R*XOG8)ER2J*XCMH)F3,R*X6+>)FG2<*WN-Z)GLQP*W7=<)H=[4*W(,@)I1(@*W+V0)I4:L*WF66)H3:0*WVZ:)GVSV*X/7.)GJWB*X7WF)GQ;6*XAZJ)H0H>*XIXB)HLE8*XT8L)H[>2*XUDX)HV+N*XPZT)HG84*XO96)H:;0*XIF>)GZ+F*X[[N)GZ4R*Y:TB)G@T**YQ;J)FW)6*Z+RH)F;BL*Z6H0)F356*Z@V<)ET,:*Z>U<)EKMD*ZK)L)E6CH*[+(D)E.UX*[<:6)DT?D*[QE:)D+?4*[O[4)CIC4*[T5N)C/RV+(8O<)B@F(+(I5,)B:B4+).S6)AU*P+)95F)A6WJ+)LZF)@KW0+*,+T)@>J.+*.X.)@/W(+*:,.)?XOP", off);
+  }
+  nahole jodi chunk == 89 {
+    ferot rcv_map_decode5("+*>UN)?H[(+*@BX)?8T:+*<)T)?1M<+*?S0)>TRN+*8>0)>S)6+*C*T)>CRL+*J72)>(@<+*P9H)=QDV+*O6H)==9N+*XVR)<[N@++>AZ)<YTF++J82)=*UD+,(H.)=*+*+,.9R)=3@6+,8)T)=60J+,@.4)=?X:+,I?R)=B)F+-4B4)=CY<+-L,()=K+P+.-L*)=Z=T+.8PZ)=X4(+.I+L)=Z60+/61>)>@:V+0=6B)>QH(+1.-.)?-3X+1.ZB)?9SL+16.H)?J5D+1PUF)?T2,+2-Z*)?V6X+2FL()@.OF+2[-0)@+64+38[N)@5D6+38R.)@DA2+3G7()@MQ>+4*7:)@MAT+42NZ)@U7R+46:@)A38D+4M?H)AA/2+5*@>)AA)*+5-YZ)AEE2", off);
+  }
+  nahole jodi chunk == 90 {
+    ferot rcv_map_decode5("+5)=>)B*6P+5/:6)B=)P+57*6)BET4+5GRF)BCW6+5UH6)C)4P+612@)C5+P+67-F)C??F+6DEF)CUAN+6DI4)D)NP+67<P)D.>4+6->B)D:LV+5PNH)DOW<+5:SF)DVIZ+4SM()D[A.+4?+:)E4W<+4.A4)EN1*+4)@,)F7<,+4.6T)F>,N+41P()FM;:+4-28)FPF6+3V>8)FC[@+3?+8)F-26+2W@L)EIA(+2>/<)E0@R+1[QT)E1EN+1=3@)E2CX+0T66)E,LT+0RW8)E6T0+0L92)E5*L+0E8()EC1.+0M9B)EXX@+0LK@)F:F>+0AAD)FF1.+07<:)FB22+0->6)F.QD+0/UF)EGV.+0*9V)EPY@+/Y=N)F),4+/NPT)F3?,+/J-F)F?U*", off);
+  }
+  nahole jodi chunk == 91 {
+    ferot rcv_map_decode5("+/MQ.)FL1H+/KDP)F[?,+/2:2)G6[:+/,(F)GCZX+.MR>)GL>0+.?9D)H88H+.3>.)HT3(+.6MJ)I(IT+./(B)I8ZL+.DYJ)I706+.RON)IEFT+/65T)I99N+/J0T)I?96+01?V)HB)>+0J0.)GRXH+19OJ)GH<X+2+-()G+[*+2X7()FSM0+3IFR)G1GX+42(B)G83F+4CLV)G1JR+4SA,)F88N+5I36)F3BN+6=D2)F+(R+7O-V)EST4+8O2:)EY)T+9W6P)EYMH+;3=T)F,K:+;O[H)EDBX+;[),)E)XH+<B.L)DTF6+=9B6)D51Z+=D>:)CZK:+=2IN)CM80+>.YT)BTAF+>I)4)BP+(+?JSV)C220+?R(P)BCE2+?QV*)AJOP+@(Y*)@O>R", off);
+  }
+  nahole jodi chunk == 92 {
+    ferot rcv_map_decode5("+@85F)?;P,+@YW()><ZX+A,7B)=YUF+A5@H)=+HF+AI.:)<<-,+AV,()<*G@+B05L);97T+BA;V):9BP+C0<T)9J[2+C?4F)9UGV+CKL6)::OP+D9=N):E4Z+D.0:):Q>R+D>[N);9ID+DR.N);;>H+DR7F)<F5X+E-Z<)=5<T+E,(@)=T,*+DX8,)>P1<+E/<H)?8<.+E@JV)?:9J+F-[2)?GFL+F@=T)?PLD+F@@N)@-M0+G19,)@EX(+GM.T)A)5,+HBC0)ATOF+ICNJ)B9J(+IWA2)BOCV+IU:R)C7:>+JNY<)C?)J+K4-J)C>E>+K9=*)CL+N+KGM,)CHO>+KR1L)CDMR+KWE8)CK?R+L37F)CCYR+L>W>)CXCR+L;DH)D3PL+M)GP)D27P", off);
+  }
+  nahole jodi chunk == 93 {
+    ferot rcv_map_decode5("+M9+4)CPP:+M@-<)C>ZF+MB40)C,.Z+MLQF)BLT@+N3*<)B.KR+NHK<)B)Y6+ND02)APH(+O-/L)@YZV+O4TT)@7:8+O(.0)?=C*+O?)L)?4T,+OSP:)?1DN+PIQN)?KWL+Q.0J)@*@.+Q>0<)??S>+QDSV)>E.(+QPVH)=LT@+R+W2)=9L.+R(W*)<E=.+R59F)</C4+R)Z>);G20+R-CR);+NJ+QVIJ):<6>+QRGT)9Y2H+QYH@)9DJ:+R+L*)9Z<N+R=GP)9HT>+RQ5L)93ZT+RWFD)8UJD+S22:)8G@@+S::<)87Q6+S67R)7PU,+SCI@)7<LH+SHNT)6R,.+T*.F)699P+T.?P)5ZB0+TZ2P)5=/R+UI22)4UO2+V/=T)4X3@+V0.F)50MJ", off);
+  }
+  nahole jodi chunk == 94 {
+    ferot rcv_map_decode5("+UUF4)5Q>4+UHDX)5[H4+UETD)6=B8+UB5>)6J3@+UF2*)6[*@+UD+T)7?Y@+U4E.)7XLP+TRM:)8;)X+TJ3*)8>AD+T7*L)8QKH+STIV)8U[,+S@(H)970>+S9;4)9W1*+S*:T):DX4+RF5Z):F,H+RCN*);,TD+ROO>);MC2+S/MB)<OD4+S2I>)=D34+SS3,)=D>F+SMQ0)<[;H+T9=Z)=(+F+TZHB)<K,B+U99();XV0+UH:X);EH*+V38N);@36+VNO@);+2P+VD:V):F0,+VQQ0):.>R+WKW*):PU<+X6+V);;L@+Y,>2);SBN+YK6*)<7U,+YP5T)=DX0+Y?8V)>U;(+Y(T4)??+>+X;7*)?UW8+WLLP)@R42+W0>()AE3.+W8D8)B*UD", off);
+  }
+  nahole jodi chunk == 95 {
+    ferot rcv_map_decode5("+WW;()BMR@+XTNB)C9?J+Y23D)C?@X+Z/SD)C3I0+Y[,0)BY98+Z0P<)B>AD+ZE60)B@J4+ZGKN)BHYP+ZQVL)C3M2+[E)B)C9<(,(DM()CKW6,(YHV)D*7*,)2=V)CR6R,)I)@)D.M4,*>LF)D2Z(,+>/<)DR,J,,=(()E@36,-+9P)F8:6,-I7@)G4V8,.07L)H(WT,.DZ8)H,4N,.N:P)HIDP,.T*:)I3K.,.>6>)I?0*,.5>4)IRUH,.LI:)J(ZR,.M4B)JD?6,.4.D)K,TF,-QGZ)KNNV,-C,F)L?.>,,O6P)LS?0,-.5V)M99.,-R4,)MKUX,./B:)N+T2,//U*)N618,/)UB)NIDH,.EYT)NJCZ,-Y.D)NXXH,-/KD)N>C:,,F>()NI9,", off);
+  }
+  ferot 0;
+}
+
+// chunks 96..111 of one resolution
+kaj rcv_map_high_6(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 96 {
+    ferot rcv_map_decode5(",,E1F)NYX:,+ZWD)O+[X,+G>6)OE(8,+Z7*)OV5H,,JE()OX*.,--:()P;WT,-W-0)PUHZ,.C9B)Q.KR,.VU6)PO88,.9FF)P6?H,.A8V)P(*P,.-JZ)OJWH,.UAN)OU(H,/<MB)P276,0<>0)P=*8,0MU@)P3.N,1/?Z)P/-.,11UN)P)*V,1(AT)OI-F,1+Q2)OB:4,0W+:)O>(@,0LXR)O-N.,0VUX)N[S<,1,@()NX?4,1-OV)NQA8,18GD)NTDX,1=+J)N[B@,1O)B)NT@8,24;F)N4RN,1LW.)N.FL,2)4X)M<,Z,1V<F)LT:J,1ZCF)L@3D,2GSV)LC<0,31=()LRMJ,3RV:)LYS,,4,S:)M:02,4,D0)N0OF,3W<2)NHN.,37@2)O@;0", off);
+  }
+  nahole jodi chunk == 97 {
+    ferot rcv_map_decode5(",2VBZ)OPFH,2GQP)OVG8,2L.2)OZKR,2M6<)P6L8,3)9()P@HT,3AYF)PFM(,3OVF)PQI@,3V@B)PX0L,45FN)Q,9L,442*)QFW*,4?46)QSA6,4O7,)R,(H,5)9T)R)Q4,5/-@)R6-*,6,NH)RQ0:,6CZL)R?1D,6[7<)R?JD,7XF,)RU;(,8<@2)S72Z,9:6F)T-W0,:8@Z)TXZF,:DU2)U>DP,;HGJ)V@+J,;Y70)WG26,<(=@)X?:H,<E8X)Y07Z,<D+N)YOP.,;BK2)ZD?L,:N-P)ZFTB,:6?2)Z4;X,9FC8)Z<G>,949N)ZSOJ,8.+N)ZX=Z,:SQD*(GID,=/G0*)[S2,?A4X**2Q2,AJ8X**,>H,BD/>**>G>,CIHJ**8[B,CFY>*)R4X", off);
+  }
+  nahole jodi chunk == 98 {
+    ferot rcv_map_decode5(",DL.L*)V+(,F6JR**+M.,EL.X**B<:,G@KH*+L<(,I80>*+XXV,IV?H*++@,,KL5B*+T,(,L.@.*,>D4,L[=**,AJD,L=K,*+AC<,K/24**X)0,IWCP**1[J,HI@F*)7>B,GD(.*)/08,GB+N*(QUJ,FVU4*(;QZ,FE,H)[<BT,FYN,)YR9F,G5ED)XP<(,GC4B)X6W(,HDD>)XY:D,HOHZ)YJX<,IROV)YSY>,J+G2)ZJ12,K86,)[)+B,K(V,)[8[<,K8G2)[WKX,K[*N)[Y7<,L,(>*([/(,K5V**)/=Z,K4EF*)>;,,L,XV**.04,L8T8**F@T,M68>**A=<,MYXX**Q54,N6ON**CBR,P/.8*+,D>,Q0),**FZ*,Q=H2**WOV,R?7D*+:@@", off);
+  }
+  nahole jodi chunk == 99 {
+    ferot rcv_map_decode5(",SCV**+T?H,T0OT*+XOJ,V0/**,@G:,WA+@*,8DB,WJGR*,B9N,WF8N*,QI8,W54,*,[G2,VS3@*-F+U,V1U4*-YO@,W-QD*-W*B,X)GL*.3AV()NGD*0BFF((((2*1*S4((((2)(F2J((/IB)(GWL((++*)(6.V((((2)(40(,1FGH).(ED,2,=:).)RD,27Z8)..>N,2EZF).)T6,28:V)-SS8,1ERT)-CI<,0ZTJ)-9)6,0BMJ),Q<X,/W+B),I6*,/RHN),MLR,/UZ(),Z6@,01TX)-<SD,0V>,)-KCF,0ZP4)-T54,1FGH).(ED(((((*1*S4()NGD*0BFF(+GE@*/QRT(+D<,*/:SJ(,)9(*/1I2(+TNT*/LBB(-Q/**/F[P(/1D**.X<0", off);
+  }
+  nahole jodi chunk == 100 {
+    ferot rcv_map_decode5("(.@U8*.H5V(-85(*.D?*(-798*-T7[(-(CB*-LGH(,9VD*-MM8(+QLZ*-ZGL(*TD**.1<@(*L6**.A>L()ZM0*.GA8()0J**.BKV((PE**.OHP((XFN*/);F((,7J*.TFJ((<[0*.C2*(((((*.3AV(((((*2U3.((,ND*2VOL((L,:*2VKJ()MEV*2L-@()J=6*2G*F((X8.*2>1H(((((*2;XB,X)GL*2;XB,W5*T*2:*>,W.@:*2EQ<,X)GL*2U3.,X)GL)(40(,WF,R)(+*N,W.?P([W5D,W)M4)(1*J,W<2<)(8I6,WGWR)(:JT,X)GL)(F2J)HAAD(C.U<)I9U4(CE+4)IY7T(C;R@)J;AL(CJGL)JY,0(C9Z8)JM[4(C-)4)IP+,(BUX8", off);
+  }
+  nahole jodi chunk == 101 {
+    ferot rcv_map_decode5(")I?=L(C.U<)HS[,(BR4()HAAD(C.U<+=*10(E>/8+=B)D(E2AD+>0ZT(E-U0+>260(DZSP+=[WL(DJ(P+<W/P(DGGP+<V3L(D[7R+<[K:(E6E,+=*10(E>/8,VL6V([E)T,VU@(([K.Z,W.28([@@0,W(,>([-0.,VE/X([(+V,V0OX([,IF,V-2D([<W0,V;@@([IGN,VL6V([E)T)H/N@);J94)HE(4);O/4)HLP,);MSX)HK70);274)H,=<);.3L)GYO4);1DP)H0@X);;MH)H/N@);J94(9AKJ)B6[N(9H52)B3Q((9N58)B.SB(9WK8)AUUJ(9VQ0)ASRX(9H9R)AKX:(9<B>)AF/P(97-J)A?Z*(9-WP)AE5>(9.ZP)AOFX(9(TL)B)+.", off);
+  }
+  nahole jodi chunk == 102 {
+    ferot rcv_map_decode5("(9*L@)B-10(91.8)B32H(9.EH)B:@V(90M0)B=X8(93C8)B=4N(9AKJ)B6[N(9+N8)BP7L(9(ID)BKTN(8P4X)BI34(8IUC)BQ(4(8EHH)BT(F(8E7B)BV8F(8HWZ)BYA<(8V+>)BUZL(9+N8)BP7L(8CCP)C+ED(8B;Z)B[EJ(8.E<)C(I>(819H)C-/J(8CCP)C+ED(7HK4)C?D2(7KP()C=0N(7V?<)C0XZ(7T?0)C.R((7QQ@)C/6H(7DX4)C0F8(7@3H)C8Z6(7>Q()C:?2(7HK4)C?D2(6K-D)CQYV(6KTX)CI:((6G@V)CEK>(6;)2)CL>2(6<XR)CO.<(6BF,)CRNJ(6K-D)CQYV)<=.X)EXN6)<H5<)EW4P)<U2@)E8DH)<U<T)DW,J", off);
+  }
+  nahole jodi chunk == 103 {
+    ferot rcv_map_decode5(")<L8X)DU5,)<BX@)E6DZ)<5,@)EA5L)<=.X)EXN6);SY4)G+00)<19,)G..()<IN8)G-(8)<JT()FW<8);VCT)FQ@H);SY4)G+00)<KYL)G4<X)=50X)FWOD)=.Q2)F=@>)<[[D)FB2Z)=(G,)FUD0)<L)D)G0/Z)<KYL)G4<X)FA<@)U?VP)FN:.)U-X0)G50N)U(Z,)GW@()U)ZF)GE6*)TNRB)G7EN)TL=.)F<J8)U(-@)F3=X)U4A8)FA<@)U?VP+-32X)SN/T+-WZ6)T@8T+.GRL)TF=P+.XK*)U(::+/G1,)U0->+0=[R)U@;2+1)>H)U79P+1N?*)U9.T+1U)D)TV5H+1N;<)T21@+1.+F)T7LF+0BH()T1L6+0A2:)SJJ8+/Q3<)SN1(", off);
+  }
+  nahole jodi chunk == 104 {
+    ferot rcv_map_decode5("+/R?R)SB.@+02UD)S8OX+0CE4)RKDR+1:>,)R>YH+1A@R)R2+H+18<.)QVJ6+1:@()QMI>+1F(<)Q5K6+1IPN)QPPB+23DR)QZ2V+2>/Z)QE+,+2Y,X)Q.TT+28G.)PW)@+1IMT)Q,-F+1AD6)P@XH+1Z-()P>P8+1PG0)OY?F+29>Z)OLXH+24+:)NZ56+2:Y*)N@-6+27<R)N7?@+11ID)N-JH+01+B)N4*0+/K;N)NFFZ+/(8@)NN7D+.PH()O5EH+.OHJ)OGUX+/)1T)OPCD+//DH)P)A(+/5[4)PF2J+/T?,)PI16+/I*P)PS/N+/7RR)PTUN+.Y(D)Q;-P+.EE2)QNF@+-Q1F)RF/6+-TRR)S+*J+-32X)SN/T)F.NJ)W@RD)F;CT)WCX6", off);
+  }
+  nahole jodi chunk == 105 {
+    ferot rcv_map_decode5(")G80L)W:J0)H)[>)W+2B)H++F)VX=H)GM+>)VWO2)FQ.X)W/:,)F.NJ)W@RD):VE:*,0@.);0SJ*,;E4);?ZP*,:O.);I;H*,30L);:V:*+SMX);*D:*+VUF):TS:*,-W4):VE:*,0@.)86CL*,>*@)8R(X*,O-<)9PR6*,NO.)9P)8*,GFH)8XNN*,31T)8>HT*,4*6)86CL*,>*@)>C/V*/ZI8)>+.,*/OM4)=5J8*/MTV)=,>8*0+YT)=</4*0@KN)>*)D*0ER@)>FVV*0;EZ)>G8>*0+N8)>C/V*/ZI8)/9VD*1E8X)/[D0*1000)/DD2*0W1X).FL,*1.<H).(EX*1*:>)-*+P*1:Z@)-JH,*1F>H).0@L*1V@6).WLL*1K[,)/9VD*1E8X", off);
+  }
+  nahole jodi chunk == 106 {
+    ferot rcv_map_decode5(")(5:V*3ZWL))*PX*3K[N))A[T*2[Z@))M@2*2AUN)*WER*2/E>),282*1R+*),.7:*1AQ,)*YF**1>R@)+=0P*10G4)+0LL*0W)T))UP8*1(T0)(J0H*12S<([S1**10F@(ZAN@*0X*0(XL)2*0RAL(W>3T*0N[Z(W*2.*1,?@(V+LX*16CL(U>U>*12<L(TE8(*1OK<(U)W>*1SH2(V.[V*1YXJ(W//**1X6.(X+=**2*LN(VKV2*23:0(U0TP*20=,(T0=T*21/N(SPW>*2>PP(U>K>*2MER(T9I,*2M*V(S-*R*2VQ>(SL,T*3>B<(T1SL*3M3Z(V,TD*4/N:(VRIN*4(G((V@1N*3K5J(X*A0*3V?F(Y)WF*3CPH(YSLJ*3VJN(ZAAZ*3JD:", off);
+  }
+  nahole jodi chunk == 107 {
+    ferot rcv_map_decode5("([+O>*2Z2X([>9F*35D4(ZX+4*3[=J([DGD*4,S2)(5:V*3ZWL);6BT*3PRB):AS,*40>.):C<4*4=N>):U0T*4@2B)<AR(*4<32)=MF0*3[VT)=PTD*3QKB)=)D8*3ROJ)<5LP*3SD4);A3P*3NEP);6BT*3PRB,;A5:*41PL,<09F*4@<L,=*F(*4CRF,>+.8*45K<,>/G(*4+Z(,=+C4*4+LD,;GMV*4/RZ,;A5:*41PL,A><D*5FTL,C328*5=14,B<?R*5.E>,A59P*51U:,?XH.*5@@2,@-@8*5L?,,A><D*5FTL,:O,D*60-J,<HNH*6.A4,?2=P*5NUH,>I9T*53=D,<))(*54>H,:SKP*5+L<,9>=Z*5CNP,9R7>*6)0V,:O,D*60-J", off);
+  }
+  nahole jodi chunk == 108 {
+    ferot rcv_map_decode5(")-W2L*6@RL)-Z*P*6EK<).B8Z*64D*).C@P*5UE8).2HH*5:+L)-)J**566<),5VX*5<1V),6JN*5QOR)+.*H*5NWX)++LB*67AV)+SA:*669V),W2,*6BYJ)-W2L*6@RL+U/ZT*8<<P+VYM,*7[<J+VNMX*7L:X+RN5**7>-(+T)R**8:IR+TH1J*8>R0+U/ZT*8<<P+NLW<*9HU@+P4W<*9Q3L+QHOX*9>G>+S5X<*8NT2+S,QF*8-FZ+QD-R*8([0+OE-6*83IZ+N;MD*8AP2+MS9P*9(7>+LTUX*9/GH+NLW<*9HU@)/MVX*995:)03CH*9DCL)0Y>P*9G.8)0I6<*9OG,)276L*9Q@Z)32B@*9=N4)5E<@*9.R@)6.GL*8J=4)6[2:*8>?V", off);
+  }
+  nahole jodi chunk == 109 {
+    ferot rcv_map_decode5(")6(=F*83?F)4L,.*7KI4)3>J2*7HZZ)1Z)(*7MM.)126J*8(Q0)12T6*862J)1P,@*8@*Z)0@?N*8?P0)/KL.*8L+P)/45J*9(R:)/MVX*995:)2UM(*:5)P)3XLH*:<,L)4OV<*:=72)60?@*:C6X)72RP*:Q+@)8,K<*:O/,)8TH8*:DPH)9<MT*:XO,):9D8*;*JP);GU0*;.O6)=PW4*;07,)>0DZ*;,7<)@396*;2DP)AO>6*;02J)C7C,*;-TN)E2:V*;*Z0)FMP8*:Z4()H)?D*:P2,)G[S8*:F8H)F5FH*:667)DD-X*:.PP)CVK6*9ZB<)E?22*9ZL2)COX8*9D5T)BGJ6*99Q4)A<=4*8OF@)?X.8*8I?>)?@DX*8AW.)=8F>*8=Y0", off);
+  }
+  nahole jodi chunk == 110 {
+    ferot rcv_map_decode5(")>7E<*898()=R(0*82LD)><FD*7T@,)=M?>*7GPJ)<H86*7=8>)<6PD*7.SN);7.2*6WPX);<74*6O=N)<GA<*6PT0)<H7.*6GRN):M@@*61I6)8TS6*6;ST)6P24*66-P)5M08*6:F@)4;4D*6<C*)46G2*6N5N)5FZF*6VHN)54O,*7=8H)5K80*7?WH)7F1V*7/YR)6GO<*7GK,)5?P:*7NOX)6)N**8)+P)7784*81V*)7AQR*8>P4)6AEJ*8M3P)61UB*9,6D)8.YT*9*KJ)8L0L*8ZK<)9QU@*9400)82G,*98>@)5M2>*96+P)4?S(*9BH@)3U(8*9QF0)3)RD*:(=R)2UM(*:5)P)RO;J*:P0N)U/D(*;252)WI7V*;0FJ)XD@F*;>4,", off);
+  }
+  nahole jodi chunk == 111 {
+    ferot rcv_map_decode5(")[+18*;APV*,NEL*;=/D*11VN*:SRD*/UGP*:EF0*-0.J*:CYD*)9+L*:@9T*)KL0*:9NF*,2G@*:=RB*.:(0*:1+>*/MQ4*:<<6*08D6*:/.@*/CXX*9MGR*1:-,*9[;(*4QJF*:5LP*6XCZ*:.D@*797Z*9RNN*4>CZ*98>@*4)J(*9/X0*1O?@*9)C@*3=-.*8[O:*2ESL*8@Q4*2(+R*8(QD*2)42*73IN*2UI4*6OB0*1OU(*6MZN*0G*L*6B66*1W7D*6.K4*2+[J*5C52*18?B*5?S8*24:@*4T),*0J2D*4Q;(*1A,N*4B8V*14Z:*456>*04S(*4/DN*/56R*4/?0*0/H**3J<@*00.2*39X8*.NXR*3I4,*.;W2*3?9@*/9S:*36,B", off);
+  }
+  ferot 0;
+}
+
+// chunks 112..127 of one resolution
+kaj rcv_map_high_7(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 112 {
+    ferot rcv_map_decode5("*066P*2SA.*0D82*25L@*/6<5*2.F,*.MUH*2<S4*-T/X*2R,**.,QR*28ZT*-5T:*1YCL*//84*1WZ0*0.7(*1UY0*.30P*15NX*,6IJ*0LFP**2=Z*0?RD*)=I(*0?J6*(K;P*01=8)[KXZ*/>;.)Z0<H*.X?>)YJSZ*.VX()XMGP*.MSV)WL?X*.E2@)W,P>*..9*)W,5L*-H=0)VMDR*-0.@)UE5**,FCR)UT/@*,)I.)UCC**+?*X)U0ET**NY>)T0@***LL.)S-U<*+6V8)QKXF*+7,8)Q(+(*+K:X)PC;N*,;@R)O774*-5@:)NXD>*-ME4)NSB.*.:PN)MT6@*/(W:)N-FP*/D0J)MHW.*/Q2:)N9@@*0H=J)O=.V*0V1*)OKN8*11I@", off);
+  }
+  nahole jodi chunk == 113 {
+    ferot rcv_map_decode5(")OS@H*1NCZ)O)3V*1A>R)NI,Z*1;XJ)M[U@*16JH)M.AJ*1BN8)M,)<*1[TJ)M:AL*2;CN)N(Q:*2<+>)O@6N*223V)N4LF*2IM4)MGGH*2V;B)LVPH*2Q1.)L7WH*2Z9T)M-2N*3HQP)LJM.*3VEX)L-:P*4<.Z)K4T0*5/:<)J9OV*5=M8)J:22*5M28)H>YH*6.SB)FX>X*61CL)E)G8*60*()C7:R*6-8T)B@?,*69,Z)A41:*6P:2)C-6Z*6[[2)DCMN*7)XN)AA@V*73DN)?V.,*7BIW)?[2V*7Q)*)BK3@*8.R4)E6K.*8@F6)EDZZ*8N)V)CI0F*8[8@)D5<X*96+()FM>H*9OUB)GO48*9SSJ)G?RZ*:0?L)I/>0*::1T)K9/H*:?[Z", off);
+  }
+  nahole jodi chunk == 114 {
+    ferot rcv_map_decode5(")MBQ4*:@9,)N7/L*:4R>)P14T*:I1,)QUBT*:;9T)RU>T*:8>.)T:4L*:,<N)RJ82*:@96)RO;J*:P0N)(2AT*4:7<))0*P*4;P8))L08*43I4))+H(*3O4(([YX(*45.0)(2AT*4:7<((((((+OBF((*.P(+O30((JR<(,0N<()Y?F(+Y/B(*PQH(,23L(*Z3H(,1CN(+[NV(+V.Z(,VEB(,1CN(-*ZR(,3I0(//HH(,:0<(/RR*(,1CN(001B(,-..(13YL(+TQD(34[*(+K;D(4T6F(+?PJ(7FZF(+7,:(9I?8(+A4*(<JHP(+9[.(>;M@(+.<4(@5B6(+95>(B4:N(+C=.(B<90(+TQD(?FN<(+V4X(=73F(,*Y*(<L+Z(,9>L(:PSP(,A=8", off);
+  }
+  nahole jodi chunk == 115 {
+    ferot rcv_map_decode5("(:W:R(,R+T(;1.F(--72(;>V0(-;+:(;7I>(-J6L(:.,,(-T>2(9ES*(.-@@(8@G@(.9+:(:2>*(.6V6(;SV@(.<KR(<UAP(.0;*(>/=6(.;4>(?85.(.I(<(?UY:(.U8Z(?HW@(/0D8(>M-B(/:L((=JPB(/EE((<2ML(/GN6(:X,B(/LQX(9D;J(/P><(9,@P(0*2:(80JR(05Q4(7GL6(0BSL(7<-F(18U,(7N38(154H(8;CR(1)IN(9D;J(1-62(:K*H(12:*(;5@D(0V=((<</B(0Z)6(=9<J(1-[V(>3O4(18/<(?)OT(1D?Z(@-CT(1H,>(@,,J(1UT<(?S*P(2/H:(@)WF(2<JH(@YMD(2C1T(A;?D(26U6(B?Y>(2>.((C6KN(2GD(", off);
+  }
+  nahole jodi chunk == 116 {
+    ferot rcv_map_decode5("(D7E0(2H5L(E5D2(2KUZ(F3BT(2TF6(F[:F(3(DL(GT5Z(30C8(H=4B(3.:4(HVFP(3+?@(IYI6(30C8(JVV>(3*(,(KUG0(3*MP(LR.H(3/QH(MP-@(3,10(NS00(3(DL(ORF<(3*(,(PT1B(3)6<(QW4((3(DL(RUXN(3*(,(SGG2(34U@(T@B<(3:JR(U:TZ(32L<(V3*J(393>(VZV2(3F5L(W>Q6(3:JR(WKS0(3-HD(X/N4(2U7Z(XV.<(3,10(YN7V(2R=2(ZL6N(2N+*([C)*(2CWD)(C0Z(2F,H))>54(2LGJ)*B)>(2K0@)+@(6(2F,H),>LR(2?E<),R5X(2OB>),::T(2[S(),(5.(34U@)+,?:(37P*)*K?*(3ED()*C@R(3S80", off);
+  }
+  nahole jodi chunk == 117 {
+    ferot rcv_map_decode5(")*6>X(4:SV)*RKP(45P4)+O34(43G0),K)2(45P4)-BA2(4/ZL).4/T(3Y-B).D,8(3L+4)/B+:(3IV0)0=U.(3NYR)1<EJ(3V2N)262D(3ZDV)2[U2(3QTF)3Y.:(3TO:)4D[J(4=(Z)5.KV(4,:>)5Y>2(3YS2)6SPP(4)?J)7>2L(3NYR)8:N:(3MBH)93ID(3I0@):+S*(3A2*):HQP(3NYR):W7*(4((6);H4((3MBH)<FXD(3Q/,)=8G2(3I0@)=QY@(3<SV)>O2H(3@@0)?AFP(3H>P)@35>(3QTF)A,0H(3VX>)B,8D(3[6F)B[<R(4,:>)CKH,(448T)D-:,(4?WN)D6*((4OTP)D1L*(5+,.)CZ-:(59EP)CM+@(5H+>)CA@P(5VE,", off);
+  }
+  nahole jodi chunk == 118 {
+    ferot rcv_map_decode5(")C8+0(6/G:)C5V,(6>-2)C9BD(6LFJ)CJV<(6Z:H)CY;T(75EZ)D+1((7D+H)CWX@(7T(J)CSFB(8.B8)D1L*(8?1*)DEZJ(8J*4)E)UD(8WR2)EC3R(9/=6)F,X4(9:66)F;=B(9J38)FOL.(9T;()G2UB(:)PR)GV;,(:+YV)H9D6(:7DP)HSH4(:>QL)I>*0(:C/J)IXSR(:LEJ)J9T.(:X0D)JVRJ(;(BL)K8DJ(:S,L)K*PV(:FP.)J9.>(:;VX)J)1P(:3X8)IAJ>(:9MT)HW4B(:6-<)H=V4(:-=6)GW,F(9W[@)GD[*(9M.,)G?W<(9>H>)GB,6(90T@)GS@8(8XCV)G:.*(8OSF)FK:0(8LY()F7+:(8@H4)EU9D(85)D)E>00(7Y,8", off);
+  }
+  nahole jodi chunk == 119 {
+    ferot rcv_map_decode5(")E8;((7K8D)EE<V(7<-2)EXYR(70B.)FC;N(6[R2)G+HP(6P3.)G:SN(6AM@)GBQZ(63YB)GMJZ(5Y?T)H++((5M/6)H5WR(5?;8)H:[@(4Q80)HETJ(4CD2)HHO4(45*D)HT9X(3ZDV)HO66(3F[<)H:[@(37P*)GY5J(3+?@)G((8(2Z;R)FK:0(2M9:)F4V@(2A(P)E1.6(234R)D3TX(2-?6)C9BD(1Y@T)B;CB(1QB>)AQS6(1B7,)@J>R(1@SL)?=4R(1B7,)>6F*(1?<8)=,6R(1?<8)=7UB(10V@)><;<(1*;H)?1J8(0T3X)?HSB(0G1J)>SDF(0;FP)=GQZ(0?34)<FXD(05Q4)<DO@(/ZEV)<C86(/L,4)=:P,(/?OJ)=BN8(/1[L", off);
+  }
+  nahole jodi chunk == 120 {
+    ferot rcv_map_decode5(")>=RP(.X3N)?X*@(.R>2)A2KJ(.H6L)B3E6(.<KR)CBX0(.1,X)E6WH(.+7<)G)?L(-U/V)H4@H(-J6L)IE6L(-=YX)J5AZ(-,EB)JGGL(,RQD)K@BV(-+T()LI:X(-6M2)MUS*(-B8,)O:GD(-KMV)PHC*(-UUF)R<BB(-VG6)T/*F(-QC>)UEJ2(-HS.)V)E,(-XP0)W([8(./ID)XR>0(.0;*)Z3F<(.89J)[E.:(.@86*))VT(.E;X**GO((.KW0*+LZ<(.U8Z*+2V>(/.;>**VYP(/;=B**VYP(/I1@*)C4X(/GN6*(+2.(/AXN)ZJOF(/AXN)Z@H6(/OLL)ZEKX(074H)ZV:6(0?34)[W3V(0GW:*)-C.(0PG@*)Z>8(0[@J**S9B(12:*", off);
+  }
+  nahole jodi chunk == 121 {
+    ferot rcv_map_decode5("*+@J2(1@SL*,?:N(1G:N*-=9F(1L>F*-VKT(1O90*.[W>(1PPN*0*4>(1UT<*0WU8(2)-8*1PPB(21Q>*2E9N(2:AD*3DOZ(2F,H*41:Z(2R=2*4T.T(3)6<*5*[J(37P**47UR(3@@0*4DWV(3OKB*5)D@(3[6F*5OXH(4.CB*6DB*(473H*760B(4BRB*7S/4(4Q80*814P(5.LF*8L*>(58T,*9D3X(56K(*9V9J(5*:>*:NC0(5(W**:OZD(56K(*;.QP(5E0J*;VIB(5AD<*<,+.(53P4*<X4H(51G:*=T*F(58.<*>N=0(5<@D*?D=P(5:7@*?T:4(5+,.*@HW6(57<L*A:EX(5=WX*B0FD(5B[F*BYU@(5H+>*CKD.(5PON*D@S*(5VE,", off);
+  }
+  nahole jodi chunk == 122 {
+    ferot rcv_map_decode5("*E,L:(6*CB*EC/T(67EZ*F*K2(6./Z*FQ+:(633R*G7U((5US<*GLU8(5HQ.*HBUX(5P***HSD,(6*CB*IE2N(64K2*JAN2(62B.*JP3J(5XN0*K:IF(62B.*L.A.(66T6*LYY.(687J*MM*Z(67EZ*NB9V(633R*O61>(61*N*OGE@(5XN0*P+@D(5MTZ*PT)F(5T<(*QKAF(5US<*RAB2(5US<*S6Q.(5VE,*S[MV(5[HX*TNSX(6+[,*U;>N(66.F*V*2R(6<IH*VOU6(6@6,*W8.8(6J=P*WL<X(7*LP*X-=4(77):*XSQ<(714(*Y.6T(6X1D*YN00(6OA>*Z@D8(6R<2*ZZH6(6E9X*[B/H(6;WX+(3R,(6DH4+(@T0(6TE6+).0J(6[,8", off);
+  }
+  nahole jodi chunk == 123 {
+    ferot rcv_map_decode5("+)TE((73<V+*DP6(78@N++<4,(7?M@++Y2H(7GL,+,CHN(7P<2+-,G6(7X:R+-O;0(7T(J+.<KT(8-*X+.TFN(872>+/C:H(86@N+0-PD(8?1*+05)6(8L38+0T0V(8V:R+1>FR(9)GN+2/CP(9/=6+2QEZ(927T+3>0Z(90.P+4,XT(9,BB+4JI,(8V:R+4N5:(8F=P+5:T:(8:-2+5Q8*(8/YL+6IAN(8+GD+7..8(7U@*+7LD4(7K8D+8<)H(7I/@+8YMT(7P<2+9EG:(8+GD+:4;4(7WI.+:XFB(7S6Z+;G:<(7NXR+<7EJ(7L**+=(BH(7L**+=FXD(6YI.+=EA0(6P3.+=A/2(6?D<+<QIH(66.F+<4JV(6(:H+<9ND(5MTZ+=/)J(5NFJ", off);
+  }
+  nahole jodi chunk == 124 {
+    ferot rcv_map_decode5("+=)YR(5@-(+<K.F(529*+<9ND(4W-L+<U[F(4KBH+=LMV(4GV:+>C@((4N=<+>WNH(5(W*+?0+((56K(+?D9H(5B5V+?[C((5M/6+@0XH(5Z1D+@DAD(687J+@[JN(6;WX+AQK:(6=;8+BBH8(6AM@+C46Z(6GC(+CF<B(6V(J+CQ5B(7/PH+D6GP(7=D<+DZS*(7FZ2+EEZJ(7N3.+EZ56(7ZCV+F;5F(8-*X+FV+4(82T@+GG(2(8/4(+H48L(82T@+HXCZ(872>+IM-2(85)D+J3VT(8?1*+JFN,(8WR2+JTAT(8MJL+K1UL(8<66+KQ)8(85)D+L@BV(82.P+M0(@(86@N+MUK.(83F0+ND?((82T@+N[H<(86@N+OFOR(847J+P/(T(8,94", off);
+  }
+  nahole jodi chunk == 125 {
+    ferot rcv_map_decode5("+PP9:(81<V+QD1,(81<V+R23@(86@N+RXG>(81<V+S=42(8=MJ+SP+>(8J*4+T5=L(8T1X+U/P@(9;MT+UGK0(96J(+V/X2(9,BB+VHDP(8S@*+WCI*(8<[Z+X3T8(8<66+XUVB(8<66+YIN4(8@H4+Z=EP(8EL,+Z[[L(8OSF+[A9Z(8ZLZ,(6HV(9(0:,(R04(90.P,);.P(9(V*,)MZ2(8Q70,*4)Z(8EL,,+(G2(8G/@,+AYJ(8=MJ,,:/0(847J,-4AN(80K<,-ZUV(83F0,.CTH(8?1*,/(A2(8JOX,/IQL(8MJL,07.<(8HFT,1)BD(8DZF,1L6>(8JOX,29G8(8JOX,2Z2.(8G/@,3H48(8CC(,45E((8J*4,5)<D(8OSF,5O+2(8Q70", off);
+  }
+  nahole jodi chunk == 126 {
+    ferot rcv_map_decode5(",6E+H(8Q70,73.((8TW>,7T>B(8WR2,8*ER(95X8,8,)2(9E/J,8C2<(9;(0,8IMH(9*9>,8V)R(8O.,,914P(8BQB,9P<<(8<66,:F=((8>?:,;BX@(8?1*,<050(8A:.,=,PH(8A:.,=ODL(8B+R,>L,0(8@H4,?A;,(8=MJ,?[?*(82.P,?T28(7X:R,@8-<(7MA>,A+XX(7DQ8,AU3T(7;;8,BQ)R(74T@,CO(J(7/*N,D@K8(7)5<,E6KN(7(CB,ENFR(74T@,F;1H(7*LP,FW>J(6S-L,GD)J(6J=P,H<Y*(6FQ8,I3K0(6B?0,IEPL(63YB,J;Q8(6+5<,JX*0(5R2X,KM9,(5L=F,LD+<(5M/6,M7VX(5JZ2,N0,H(5KKV,O(5X(5HQ.", off);
+  }
+  nahole jodi chunk == 127 {
+    ferot rcv_map_decode5(",OQE4(5CM@,PCY2(5;)0,Q69D(53P4,QP=B(5(W*,QL+D(4N=<,Q8BH(4A;.,P[T6(40L<,PNR2(3WJ.,P=>:(3H>P,O@VV(3BI4,O+0L(35G0,N/:X(3-HD,MRLF(2S.V,M9:8(2E:X,LRDJ(29OT,LC9B(2*DB,L9X,(1PPN,L67H(1@-R,L7)8(12:*,LL)H(0WT<,LT(*(0J,>,M1<,(0=)Z,NB2:(07Z8,NPK>(0()6,MB*4(/V3X,L=DD(/N58,K+6V(/LQX,J@/6(/7Q4,J9H4(.Z<R,J)KF(.LHT,IJ.T(.>TV,JG<((.2D.,JZ34(-W8P,KF,:(-IE(,L>[N(-=44,M>=Z(-1I:,NB2:(,Z*@,P.Y,(,N?F,PAP.(,<9@,RD5*(,4:T", off);
+  }
+  ferot 0;
+}
+
+// chunks 128..128 of one resolution
+kaj rcv_map_high_8(chunk: songkhya, off: songkhya) -> songkhya {
+  jodi chunk == 128 {
+    ferot rcv_map_decode5(",RK<<(,1CN,S3(X(+ZFV,U1/L(,0(V,VQVH(+X=R,X)GL(+OBF", off);
+  }
+  ferot 0;
+}
+
+// scaled+offset coordinate: which 0 = x, 1 = y.
+// Caller guarantees 0 <= i < rcv_map_count(resolution).
+kaj rcv_map_scaled(resolution: songkhya, i: songkhya,
+    which: songkhya) -> songkhya {
+  dhoro chunk: songkhya = i / 40;
+  dhoro off: songkhya = (i % 40) * 10 + which * 5;
+  jodi resolution == 0 {
+    jodi chunk < 16 { ferot rcv_map_low_0(chunk, off); }
+    ferot rcv_map_low_1(chunk, off);
+  }
+  jodi resolution == 1 {
+    jodi chunk < 16 { ferot rcv_map_high_0(chunk, off); }
+    jodi chunk < 32 { ferot rcv_map_high_1(chunk, off); }
+    jodi chunk < 48 { ferot rcv_map_high_2(chunk, off); }
+    jodi chunk < 64 { ferot rcv_map_high_3(chunk, off); }
+    jodi chunk < 80 { ferot rcv_map_high_4(chunk, off); }
+    jodi chunk < 96 { ferot rcv_map_high_5(chunk, off); }
+    jodi chunk < 112 { ferot rcv_map_high_6(chunk, off); }
+    jodi chunk < 128 { ferot rcv_map_high_7(chunk, off); }
+    ferot rcv_map_high_8(chunk, off);
+  }
+  ferot 0;
+}
+
+kaj rcv_map_x(resolution: songkhya, i: songkhya) -> doshomik64 {
+  dhoro n: songkhya = rcv_map_count(resolution);
+  jodi i < 0 { ferot 0.0; }
+  jodi i >= n { ferot 0.0; }
+  dhoro scaled: songkhya = rcv_map_scaled(resolution, i, 0) - 18000000;
+  dhoro value: doshomik64 = rupantor::<doshomik64>(scaled) / 100000.0;
+  ferot value;
+}
+
+kaj rcv_map_y(resolution: songkhya, i: songkhya) -> doshomik64 {
+  dhoro n: songkhya = rcv_map_count(resolution);
+  jodi i < 0 { ferot 0.0; }
+  jodi i >= n { ferot 0.0; }
+  dhoro scaled: songkhya = rcv_map_scaled(resolution, i, 1) - 9000000;
+  dhoro value: doshomik64 = rupantor::<doshomik64>(scaled) / 100000.0;
+  ferot value;
+}
+
+// ================= Canvas =================
+// Canvas slice: following upstream ratatui-widgets
+// 0.3.2 (= ratatui 0.30.2) canvas.rs and
+// canvas/{points,line,rectangle,circle,map}.rs, no Rust
+// source copied. Handle structs, word-buffer storage,
+// rcv_ internal prefix. Layouts are at the kathamo
+// declarations in types_impl.prr.txt.
+//
+// Recorded commands instead of a paint closure: draw_*,
+// layer, paint_marker and print* append a command
+// record (stride 12 words: 0 kind 1..4 doshomik64 bits
+// a b c d 5 color/resolution/marker 6 fill_to_y bits
+// 7 has_fill_to_y 8 aux_p / custom cp 9 aux_n
+// 10..11 reserved; kinds 1 points 2 line 3 filled line
+// 4 rectangle 5 circle 6 map 7 layer 8 marker switch
+// 9 label). Shape data is copied at record time.
+// Replay at render builds a Context (rcv_ctx_*) sized
+// to the block inner area, so one Canvas renders
+// correctly at any area, as upstream's closure does.
+//
+// Context layout (24 words): 0 width 1 height (cells)
+//   2 x_left bits 3 x_right bits 4 y_bottom bits
+//   5 y_top bits 6 marker_kind 7 marker_custom_cp
+//   8 dirty 9 grid_p 10 layers_p 11 layers_n
+//   12 layers_cap (record stride 1 word: layer buffer)
+//   13 labels_p 14 labels_n 15 labels_cap
+//   (label record stride 4: x bits, y bits, Line
+//   handle, reserved)
+// Grid cell (stride 4): 0 pattern/present 1 fg
+//   (-1 none) 2 bg (-1 none) 3 reserved. Pattern grids
+//   (Braille/Octant 2x4, Quadrant 2x2, Sextant 2x3)
+//   store the row-major pattern (bit = dx + W * dy,
+//   dy 0 at the top, upstream PatternGrid) and the last
+//   painted fg. Char grids (Dot/Block/Bar/Custom 1x1)
+//   store present + fg, plus bg = color for Block only
+//   (upstream apply_color_to_bg). HalfBlock (1x2)
+//   stores pattern bit 1 = upper, 2 = lower, fg = upper
+//   color, bg = lower color.
+// Layer cell (stride 5): 0 symbol kind (0 none,
+//   1 pattern, 2 codepoint) 1 pattern/codepoint
+//   2 marker kind (pattern only) 3 fg (-1 none)
+//   4 bg (-1 none). Compositing applies symbol, fg and
+//   bg independently in layer order, upstream LayerCell
+//   semantics: a Braille layer over a Block layer keeps
+//   the Block bg under the Braille symbol/fg.
+//
+// Pattern glyphs reuse rsp_put_pixel / rsp_put_cp from
+// the Sparkline slice (lib.prr ~7037-7137: rsp_jog_cp,
+// rsp_put_cp, rsp_put_table, rsp_put_pixel with the
+// quadrant/sextant/braille/octant tables in the same
+// row-major pattern order). No table is duplicated.
+//
+// f64 storage is the bit pattern in a word
+// (doshomik64_bit / bit_doshomik64 in onirapod, the
+// Gauge precedent). Every intermediate doshomik64 is
+// bound to a named local before use (RT5).
+
+// a shape/background color: negative (the Style unset
+// sentinel -1) reads as RESET, so -1 stays free as the
+// layer/grid "none" marker
+kaj rcv_color(color: songkhya) -> songkhya {
+  jodi color < 0 { ferot RAT_COLOR_RESET; }
+  ferot color;
+}
+
+kaj rcv_f64_at(st: songkhya, idx: songkhya) -> doshomik64 {
+  dhoro bits: songkhya = rtw_w(st, idx);
+  onirapod { ferot bit_doshomik64(bits); }
+  ferot 0.0;
+}
+
+kaj rcv_set_f64(st: songkhya, idx: songkhya,
+    value: doshomik64) -> songkhya {
+  dhoro bodlano bits: songkhya = 0;
+  onirapod { bits = doshomik64_bit(value); }
+  ferot rtw_wset(st, idx, bits);
+}
+
+kaj rcv_set_bounds(st: songkhya, off: songkhya,
+    lo: doshomik64, hi: doshomik64) -> songkhya {
+  dhoro a: songkhya = rcv_set_f64(st, off, lo);
+  dhoro b: songkhya = rcv_set_f64(st, off + 1, hi);
+  ferot 1;
+}
+
+kaj rcv_valid_cp(cp: songkhya) -> bul {
+  jodi cp < 0 { ferot mittha; }
+  jodi cp > 1114111 { ferot mittha; }
+  jodi cp >= 55296 {
+    jodi cp <= 57343 { ferot mittha; }
+  }
+  ferot sotto;
+}
+
+kaj rcv_marker_ok(kind: songkhya) -> bul {
+  jodi kind < 0 { ferot mittha; }
+  jodi kind > RAT_MARKER_CUSTOM { ferot mittha; }
+  ferot sotto;
+}
+
+// Canvas initial marker (words 6/7); unknown kinds
+// return 0 and change nothing
+kaj rcv_set_marker(st: songkhya, kind: songkhya) -> songkhya {
+  jodi rcv_marker_ok(kind) == mittha { ferot 0; }
+  ferot rtw_wset(st, 6, kind);
+}
+
+kaj rcv_set_marker_custom(st: songkhya, cp: songkhya) -> songkhya {
+  jodi rcv_valid_cp(cp) == mittha { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 7, cp);
+  ferot rtw_wset(st, 6, RAT_MARKER_CUSTOM);
+}
+
+kaj rcv_set_resolution(st: songkhya,
+    resolution: songkhya) -> songkhya {
+  jodi resolution == RAT_MAP_LOW {
+    ferot rtw_wset(st, 0, resolution);
+  }
+  jodi resolution == RAT_MAP_HIGH {
+    ferot rtw_wset(st, 0, resolution);
+  }
+  ferot 0;
+}
+
+kaj rcv_set_fill(st: songkhya, y: doshomik64) -> songkhya {
+  dhoro a: songkhya = rcv_set_f64(st, 5, y);
+  ferot rtw_wset(st, 6, 1);
+}
+
+// growable record array in a handle: words poff/noff/
+// capoff are records_p/count/capacity, stride in words.
+// Returns the new record address, zeroed.
+kaj rcv_push_rec(st: songkhya, poff: songkhya, noff: songkhya,
+    capoff: songkhya, stride: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, noff);
+  dhoro cap: songkhya = rtw_w(st, capoff);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap * stride);
+    dhoro op: songkhya = rtw_w(st, poff);
+    jodi op != 0 {
+      jodi n > 0 {
+        onirapod {
+          dhoro c: songkhya = memkopi(np, op, n * stride * 8);
+        }
+      }
+    }
+    dhoro z1: songkhya = rtw_wset(st, poff, np);
+    dhoro z2: songkhya = rtw_wset(st, capoff, ncap);
+  }
+  dhoro rec: songkhya = rtw_w(st, poff) + n * stride * 8;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < stride {
+    dhoro z3: songkhya = rtw_wset(rec, i, 0);
+    i = i + 1;
+  }
+  dhoro z4: songkhya = rtw_wset(st, noff, n + 1);
+  ferot rec;
+}
+
+kaj rcv_points_push(st: songkhya, x: doshomik64,
+    y: doshomik64) -> songkhya {
+  dhoro rec: songkhya = rcv_push_rec(st, 0, 1, 2, 2);
+  dhoro a: songkhya = rcv_set_f64(rec, 0, x);
+  dhoro b: songkhya = rcv_set_f64(rec, 1, y);
+  ferot rtw_w(st, 1);
+}
+
+// ---- constructors (upstream defaults) ----
+
+// upstream Canvas::default: bounds [0,0]/[0,0], Braille
+// marker, Reset background, no block, no paint
+kaj rat_canvas_new() -> Canvas {
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_wset(st, 6, RAT_MARKER_BRAILLE);
+  dhoro b: songkhya = rtw_wset(st, 7, 42);
+  dhoro c: songkhya = rtw_wset(st, 8, RAT_COLOR_RESET);
+  ferot Canvas { st: st };
+}
+
+kaj rat_points_new(color: songkhya) -> Points {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 3, rcv_color(color));
+  ferot Points { st: st };
+}
+
+// shared 8-word shape buffer: a b c d bits + color
+kaj rcv_shape_buf(a: doshomik64, b: doshomik64, c: doshomik64,
+    d: doshomik64, color: songkhya) -> songkhya {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro z1: songkhya = rcv_set_f64(st, 0, a);
+  dhoro z2: songkhya = rcv_set_f64(st, 1, b);
+  dhoro z3: songkhya = rcv_set_f64(st, 2, c);
+  dhoro z4: songkhya = rcv_set_f64(st, 3, d);
+  dhoro z5: songkhya = rtw_wset(st, 4, rcv_color(color));
+  ferot st;
+}
+
+kaj rat_canvas_line_new(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> CanvasLine {
+  ferot CanvasLine { st: rcv_shape_buf(x1, y1, x2, y2, color) };
+}
+
+// upstream FilledLine::new(x1, y1, x2, y2, fill_to_y,
+// color); the contract constructor omits fill_to_y, so
+// has_fill_to_y starts 0 = fill to the canvas y_bottom
+// bound at draw time. FilledLine.fill_to_y(y) sets the
+// upstream value explicitly.
+kaj rat_filled_line_new(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> FilledLine {
+  ferot FilledLine { st: rcv_shape_buf(x1, y1, x2, y2, color) };
+}
+
+kaj rat_rectangle_new(x: doshomik64, y: doshomik64,
+    width: doshomik64, height: doshomik64,
+    color: songkhya) -> Rectangle {
+  ferot Rectangle { st: rcv_shape_buf(x, y, width, height, color) };
+}
+
+kaj rat_circle_new(x: doshomik64, y: doshomik64,
+    radius: doshomik64, color: songkhya) -> Circle {
+  dhoro zero: doshomik64 = 0.0;
+  ferot Circle { st: rcv_shape_buf(x, y, radius, zero, color) };
+}
+
+// an unknown resolution reads as LOW (the upstream
+// default); Map.set_resolution rejects unknowns instead
+kaj rat_map_new(resolution: songkhya, color: songkhya) -> Map {
+  dhoro st: songkhya = rtw_buf(4);
+  dhoro bodlano res: songkhya = RAT_MAP_LOW;
+  jodi resolution == RAT_MAP_HIGH { res = RAT_MAP_HIGH; }
+  dhoro a: songkhya = rtw_wset(st, 0, res);
+  dhoro b: songkhya = rtw_wset(st, 1, rcv_color(color));
+  ferot Map { st: st };
+}
+
+// ---- recorded commands ----
+
+kaj rcv_cmd_new(st: songkhya, kind: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_push_rec(st, 9, 10, 11, 12);
+  dhoro a: songkhya = rtw_wset(rec, 0, kind);
+  ferot rec;
+}
+
+// copy the four scalar words + color (+ fill words) of
+// a shape handle into a command record
+kaj rcv_cmd_shape(st: songkhya, kind: songkhya,
+    shape_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_cmd_new(st, kind);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < 4 {
+    dhoro a: songkhya = rtw_wset(rec, 1 + i, rtw_w(shape_st, i));
+    i = i + 1;
+  }
+  dhoro b: songkhya = rtw_wset(rec, 5, rtw_w(shape_st, 4));
+  dhoro c: songkhya = rtw_wset(rec, 6, rtw_w(shape_st, 5));
+  dhoro d: songkhya = rtw_wset(rec, 7, rtw_w(shape_st, 6));
+  ferot rtw_w(st, 10);
+}
+
+kaj rcv_cmd_points(st: songkhya, pts_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_cmd_new(st, 1);
+  dhoro n: songkhya = rtw_w(pts_st, 1);
+  dhoro bodlano coords: songkhya = 0;
+  jodi n > 0 {
+    coords = rtw_buf(n * 2);
+    onirapod {
+      dhoro c: songkhya = memkopi(coords, rtw_w(pts_st, 0), n * 16);
+    }
+  }
+  dhoro a: songkhya = rtw_wset(rec, 5, rtw_w(pts_st, 3));
+  dhoro b: songkhya = rtw_wset(rec, 8, coords);
+  dhoro d: songkhya = rtw_wset(rec, 9, n);
+  ferot rtw_w(st, 10);
+}
+
+kaj rcv_cmd_map(st: songkhya, map_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_cmd_new(st, 6);
+  dhoro a: songkhya = rtw_wset(rec, 5, rtw_w(map_st, 1));
+  dhoro b: songkhya = rtw_wset(rec, 9, rtw_w(map_st, 0));
+  ferot rtw_w(st, 10);
+}
+
+kaj rcv_cmd_simple(st: songkhya, kind: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_cmd_new(st, kind);
+  ferot rtw_w(st, 10);
+}
+
+// cp < 0 means "the canvas marker_custom codepoint at
+// record time" (paint_marker(CUSTOM)); an explicit cp
+// (paint_marker_custom) is validated. Rejected switches
+// record nothing and return 0.
+kaj rcv_cmd_marker(st: songkhya, kind: songkhya,
+    cp: songkhya) -> songkhya {
+  jodi rcv_marker_ok(kind) == mittha { ferot 0; }
+  dhoro bodlano use_cp: songkhya = cp;
+  jodi use_cp < 0 { use_cp = rtw_w(st, 7); }
+  jodi kind == RAT_MARKER_CUSTOM {
+    jodi rcv_valid_cp(use_cp) == mittha { ferot 0; }
+  }
+  dhoro rec: songkhya = rcv_cmd_new(st, 8);
+  dhoro a: songkhya = rtw_wset(rec, 5, kind);
+  dhoro b: songkhya = rtw_wset(rec, 8, use_cp);
+  ferot rtw_w(st, 10);
+}
+
+kaj rcv_cmd_print_line(st: songkhya, x: doshomik64,
+    y: doshomik64, line_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_cmd_new(st, 9);
+  dhoro a: songkhya = rcv_set_f64(rec, 1, x);
+  dhoro b: songkhya = rcv_set_f64(rec, 2, y);
+  dhoro c: songkhya = rtw_wset(rec, 8, rt_line_copy(line_st));
+  ferot rtw_w(st, 10);
+}
+
+kaj rcv_cmd_print_text(st: songkhya, x: doshomik64,
+    y: doshomik64, text: &lekha) -> songkhya {
+  dhoro line: Line = rat_line_from(text);
+  ferot rcv_cmd_print_line(st, x, y, line.st);
+}
+
+// ---- Context (upstream canvas::Context + Painter) ----
+
+// sub-cell resolution factors per marker kind:
+// Dot/Block/Bar/Custom 1x1, HalfBlock 1x2,
+// Quadrant 2x2, Sextant 2x3, Braille/Octant 2x4
+kaj rcv_sub_w(marker: songkhya) -> songkhya {
+  jodi marker == RAT_MARKER_BRAILLE { ferot 2; }
+  jodi marker == RAT_MARKER_OCTANT { ferot 2; }
+  jodi marker == RAT_MARKER_QUADRANT { ferot 2; }
+  jodi marker == RAT_MARKER_SEXTANT { ferot 2; }
+  ferot 1;
+}
+kaj rcv_sub_h(marker: songkhya) -> songkhya {
+  jodi marker == RAT_MARKER_BRAILLE { ferot 4; }
+  jodi marker == RAT_MARKER_OCTANT { ferot 4; }
+  jodi marker == RAT_MARKER_SEXTANT { ferot 3; }
+  jodi marker == RAT_MARKER_QUADRANT { ferot 2; }
+  jodi marker == RAT_MARKER_HALF_BLOCK { ferot 2; }
+  ferot 1;
+}
+kaj rcv_is_pattern(marker: songkhya) -> bul {
+  jodi marker == RAT_MARKER_BRAILLE { ferot sotto; }
+  jodi marker == RAT_MARKER_OCTANT { ferot sotto; }
+  jodi marker == RAT_MARKER_QUADRANT { ferot sotto; }
+  jodi marker == RAT_MARKER_SEXTANT { ferot sotto; }
+  ferot mittha;
+}
+
+// fresh zeroed grid for the ctx marker/size; fg/bg
+// start at -1 (none), pattern/present at 0
+kaj rcv_grid_reset(ctx: songkhya) -> songkhya {
+  dhoro w: songkhya = rtw_w(ctx, 0);
+  dhoro h: songkhya = rtw_w(ctx, 1);
+  dhoro grid: songkhya = rtw_buf(w * h * 4);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < w * h {
+    dhoro rec: songkhya = grid + i * 32;
+    dhoro a: songkhya = rtw_wset(rec, 1, 0 - 1);
+    dhoro b: songkhya = rtw_wset(rec, 2, 0 - 1);
+    i = i + 1;
+  }
+  ferot rtw_wset(ctx, 9, grid);
+}
+
+// upstream Context::new. An unknown marker kind reads
+// as Dot (upstream marker_to_grid's Dot | _ arm); an
+// invalid custom codepoint reads as '*'. Sizes clamp
+// at 0 (a zero-size ctx paints nothing; upstream
+// HalfBlockGrid::paint would panic there).
+kaj rcv_ctx_new(w: songkhya, h: songkhya, x0: doshomik64,
+    x1: doshomik64, y0: doshomik64, y1: doshomik64,
+    marker: songkhya, custom_cp: songkhya) -> songkhya {
+  dhoro ctx: songkhya = rtw_buf(24);
+  dhoro bodlano cw: songkhya = w;
+  jodi cw < 0 { cw = 0; }
+  dhoro bodlano ch: songkhya = h;
+  jodi ch < 0 { ch = 0; }
+  dhoro bodlano kind: songkhya = marker;
+  jodi rcv_marker_ok(kind) == mittha { kind = RAT_MARKER_DOT; }
+  dhoro bodlano cp: songkhya = custom_cp;
+  jodi rcv_valid_cp(cp) == mittha { cp = 42; }
+  dhoro z1: songkhya = rtw_wset(ctx, 0, cw);
+  dhoro z2: songkhya = rtw_wset(ctx, 1, ch);
+  dhoro z3: songkhya = rcv_set_f64(ctx, 2, x0);
+  dhoro z4: songkhya = rcv_set_f64(ctx, 3, x1);
+  dhoro z5: songkhya = rcv_set_f64(ctx, 4, y0);
+  dhoro z6: songkhya = rcv_set_f64(ctx, 5, y1);
+  dhoro z7: songkhya = rtw_wset(ctx, 6, kind);
+  dhoro z8: songkhya = rtw_wset(ctx, 7, cp);
+  dhoro z9: songkhya = rcv_grid_reset(ctx);
+  ferot ctx;
+}
+
+// upstream Painter::get_point: outside the bounds (or
+// equal/inverted bounds) is None; otherwise
+// round((x - left) * (res_x - 1) / width) with
+// f64::round (halves away from zero), y flipped.
+// A NaN coordinate passes every comparison upstream
+// and its NaN round casts to 0, painting at that edge;
+// pinned here (value NaN reads as 0). Writes px/py to
+// pt words 0/1 and returns 1, or returns 0 for None.
+kaj rcv_get_point(ctx: songkhya, x: doshomik64,
+    y: doshomik64, pt: songkhya) -> songkhya {
+  dhoro w: songkhya = rtw_w(ctx, 0);
+  dhoro h: songkhya = rtw_w(ctx, 1);
+  jodi w <= 0 { ferot 0; }
+  jodi h <= 0 { ferot 0; }
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  jodi x < left { ferot 0; }
+  jodi x > right { ferot 0; }
+  jodi y < bottom { ferot 0; }
+  jodi y > top { ferot 0; }
+  dhoro width: doshomik64 = right - left;
+  dhoro height: doshomik64 = top - bottom;
+  jodi width <= 0.0 { ferot 0; }
+  jodi height <= 0.0 { ferot 0; }
+  dhoro marker: songkhya = rtw_w(ctx, 6);
+  dhoro res_x: songkhya = w * rcv_sub_w(marker);
+  dhoro res_y: songkhya = h * rcv_sub_h(marker);
+  dhoro res_xm1: doshomik64 = rupantor::<doshomik64>(res_x - 1);
+  dhoro dx: doshomik64 = x - left;
+  dhoro num_x: doshomik64 = dx * res_xm1;
+  dhoro val_x: doshomik64 = num_x / width;
+  dhoro bodlano px: songkhya = 0;
+  jodi val_x == val_x { px = rtg_round(val_x); }
+  jodi px < 0 { px = 0; }
+  jodi px >= res_x { px = res_x - 1; }
+  dhoro res_ym1: doshomik64 = rupantor::<doshomik64>(res_y - 1);
+  dhoro dy: doshomik64 = top - y;
+  dhoro num_y: doshomik64 = dy * res_ym1;
+  dhoro val_y: doshomik64 = num_y / height;
+  dhoro bodlano py: songkhya = 0;
+  jodi val_y == val_y { py = rtg_round(val_y); }
+  jodi py < 0 { py = 0; }
+  jodi py >= res_y { py = res_y - 1; }
+  dhoro a: songkhya = rtw_wset(pt, 0, px);
+  dhoro b: songkhya = rtw_wset(pt, 1, py);
+  ferot 1;
+}
+
+// 2^n for n in 0..8 (pattern bits; no shift operator
+// is used anywhere in this slice)
+kaj rcv_pow2(n: songkhya) -> songkhya {
+  dhoro bodlano v: songkhya = 1;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n { v = v * 2; i = i + 1; }
+  ferot v;
+}
+
+// upstream Grid::paint at grid-dot (px, py), origin
+// top-left. Out-of-resolution dots are dropped
+// (PatternGrid/CharGrid get_mut upstream; HalfBlock
+// would panic, here it drops too).
+kaj rcv_paint(ctx: songkhya, px: songkhya, py: songkhya,
+    color: songkhya) -> songkhya {
+  dhoro w: songkhya = rtw_w(ctx, 0);
+  dhoro h: songkhya = rtw_w(ctx, 1);
+  dhoro marker: songkhya = rtw_w(ctx, 6);
+  dhoro res_x: songkhya = w * rcv_sub_w(marker);
+  dhoro res_y: songkhya = h * rcv_sub_h(marker);
+  jodi px < 0 { ferot 0; }
+  jodi py < 0 { ferot 0; }
+  jodi px >= res_x { ferot 0; }
+  jodi py >= res_y { ferot 0; }
+  dhoro grid: songkhya = rtw_w(ctx, 9);
+  dhoro use_color: songkhya = rcv_color(color);
+  jodi rcv_is_pattern(marker) {
+    dhoro sw: songkhya = rcv_sub_w(marker);
+    dhoro sh: songkhya = rcv_sub_h(marker);
+    dhoro cx: songkhya = px / sw;
+    dhoro cy: songkhya = py / sh;
+    dhoro rec: songkhya = grid + (cy * w + cx) * 32;
+    dhoro bit: songkhya = rcv_pow2((px % sw) + sw * (py % sh));
+    dhoro pattern: songkhya = rt_or(rtw_w(rec, 0), bit);
+    dhoro a: songkhya = rtw_wset(rec, 0, pattern);
+    dhoro b: songkhya = rtw_wset(rec, 1, use_color);
+    ferot 1;
+  }
+  jodi marker == RAT_MARKER_HALF_BLOCK {
+    dhoro cy2: songkhya = py / 2;
+    dhoro rec2: songkhya = grid + (cy2 * w + px) * 32;
+    jodi py % 2 == 0 {
+      dhoro p2: songkhya = rt_or(rtw_w(rec2, 0), 1);
+      dhoro a2: songkhya = rtw_wset(rec2, 0, p2);
+      dhoro b2: songkhya = rtw_wset(rec2, 1, use_color);
+    } nahole {
+      dhoro p3: songkhya = rt_or(rtw_w(rec2, 0), 2);
+      dhoro a3: songkhya = rtw_wset(rec2, 0, p3);
+      dhoro b3: songkhya = rtw_wset(rec2, 2, use_color);
+    }
+    ferot 1;
+  }
+  // char grid: Dot / Block / Bar / Custom
+  dhoro rec4: songkhya = grid + (py * w + px) * 32;
+  dhoro a4: songkhya = rtw_wset(rec4, 0, 1);
+  dhoro b4: songkhya = rtw_wset(rec4, 1, use_color);
+  jodi marker == RAT_MARKER_BLOCK {
+    dhoro c4: songkhya = rtw_wset(rec4, 2, use_color);
+  } nahole {
+    dhoro c5: songkhya = rtw_wset(rec4, 2, 0 - 1);
+  }
+  ferot 1;
+}
+
+// char-grid glyph codepoint per marker kind
+kaj rcv_char_cp(ctx: songkhya) -> songkhya {
+  dhoro marker: songkhya = rtw_w(ctx, 6);
+  jodi marker == RAT_MARKER_BLOCK { ferot 9608; }
+  jodi marker == RAT_MARKER_BAR { ferot 2584; }
+  jodi marker == RAT_MARKER_CUSTOM { ferot rtw_w(ctx, 7); }
+  ferot 8226;
+}
+
+// upstream Grid::save + Context::layer: convert the
+// grid to a layer, push it, reset the grid, clear
+// dirty. Always pushes, even an empty layer.
+kaj rcv_ctx_layer(ctx: songkhya) -> songkhya {
+  dhoro w: songkhya = rtw_w(ctx, 0);
+  dhoro h: songkhya = rtw_w(ctx, 1);
+  dhoro marker: songkhya = rtw_w(ctx, 6);
+  dhoro grid: songkhya = rtw_w(ctx, 9);
+  dhoro layer: songkhya = rtw_buf(w * h * 5);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < w * h {
+    dhoro cell: songkhya = grid + i * 32;
+    dhoro out: songkhya = layer + i * 40;
+    dhoro a0: songkhya = rtw_wset(out, 3, 0 - 1);
+    dhoro a1: songkhya = rtw_wset(out, 4, 0 - 1);
+    dhoro pattern: songkhya = rtw_w(cell, 0);
+    jodi rcv_is_pattern(marker) {
+      jodi pattern != 0 {
+        dhoro b1: songkhya = rtw_wset(out, 0, 1);
+        dhoro b2: songkhya = rtw_wset(out, 1, pattern);
+        dhoro b3: songkhya = rtw_wset(out, 2, marker);
+        dhoro b4: songkhya = rtw_wset(out, 3, rtw_w(cell, 1));
+      }
+    } nahole jodi marker == RAT_MARKER_HALF_BLOCK {
+      // upstream HalfBlockGrid::save table: upper only
+      // '▀' fg upper; lower only '▄' fg lower; both
+      // equal '█' fg+bg; both different '▀' fg upper
+      // bg lower; neither is an empty layer cell
+      jodi pattern == 1 {
+        dhoro c1: songkhya = rtw_wset(out, 0, 2);
+        dhoro c2: songkhya = rtw_wset(out, 1, 9600);
+        dhoro c3: songkhya = rtw_wset(out, 3, rtw_w(cell, 1));
+      }
+      jodi pattern == 2 {
+        dhoro d1: songkhya = rtw_wset(out, 0, 2);
+        dhoro d2: songkhya = rtw_wset(out, 1, 2584);
+        dhoro d3: songkhya = rtw_wset(out, 3, rtw_w(cell, 2));
+      }
+      jodi pattern == 3 {
+        dhoro upper: songkhya = rtw_w(cell, 1);
+        dhoro lower: songkhya = rtw_w(cell, 2);
+        dhoro e1: songkhya = rtw_wset(out, 0, 2);
+        jodi upper == lower {
+          dhoro e2: songkhya = rtw_wset(out, 1, 9608);
+        } nahole {
+          dhoro e3: songkhya = rtw_wset(out, 1, 9600);
+        }
+        dhoro e4: songkhya = rtw_wset(out, 3, upper);
+        dhoro e5: songkhya = rtw_wset(out, 4, lower);
+      }
+    } nahole {
+      jodi pattern != 0 {
+        dhoro f1: songkhya = rtw_wset(out, 0, 2);
+        dhoro f2: songkhya = rtw_wset(out, 1, rcv_char_cp(ctx));
+        dhoro f3: songkhya = rtw_wset(out, 3, rtw_w(cell, 1));
+        dhoro f4: songkhya = rtw_wset(out, 4, rtw_w(cell, 2));
+      }
+    }
+    i = i + 1;
+  }
+  dhoro rec: songkhya = rcv_push_rec(ctx, 10, 11, 12, 1);
+  dhoro g: songkhya = rtw_wset(rec, 0, layer);
+  dhoro z1: songkhya = rcv_grid_reset(ctx);
+  dhoro z2: songkhya = rtw_wset(ctx, 8, 0);
+  ferot rtw_w(ctx, 11);
+}
+
+// upstream Context::finish: save only when a shape was
+// drawn since the last layer
+kaj rcv_ctx_finish(ctx: songkhya) -> songkhya {
+  jodi rtw_w(ctx, 8) == 1 { ferot rcv_ctx_layer(ctx); }
+  ferot rtw_w(ctx, 11);
+}
+
+// upstream Context::marker: finish, then switch grid.
+// Unknown kind / invalid custom cp returns 0 and
+// changes nothing (no finish either).
+kaj rcv_ctx_marker(ctx: songkhya, marker: songkhya,
+    custom_cp: songkhya) -> songkhya {
+  jodi rcv_marker_ok(marker) == mittha { ferot 0; }
+  jodi marker == RAT_MARKER_CUSTOM {
+    jodi rcv_valid_cp(custom_cp) == mittha { ferot 0; }
+  }
+  dhoro a: songkhya = rcv_ctx_finish(ctx);
+  dhoro b: songkhya = rtw_wset(ctx, 6, marker);
+  jodi marker == RAT_MARKER_CUSTOM {
+    dhoro c: songkhya = rtw_wset(ctx, 7, custom_cp);
+  }
+  dhoro d: songkhya = rcv_grid_reset(ctx);
+  ferot 1;
+}
+
+// ---- shapes (upstream Shape::draw per shape) ----
+
+// upstream Points/Map point: get_point, then paint.
+// Marks the ctx dirty even when the point is outside,
+// as upstream Context::draw sets dirty before drawing.
+kaj rcv_ctx_draw_point(ctx: songkhya, x: doshomik64,
+    y: doshomik64, color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro pt: songkhya = rtw_buf(2);
+  dhoro ok: songkhya = rcv_get_point(ctx, x, y, pt);
+  jodi ok == 0 { ferot 0; }
+  ferot rcv_paint(ctx, rtw_w(pt, 0), rtw_w(pt, 1), color);
+}
+
+// Cohen-Sutherland outcode against the ctx bounds:
+// bit 1 left, 2 right, 4 below bottom, 8 above top.
+// NaN comparisons are false, so a NaN endpoint has
+// code 0 and is accepted, as in the upstream
+// line-clipping crate; get_point then maps it to 0.
+kaj rcv_outcode(ctx: songkhya, x: doshomik64,
+    y: doshomik64) -> songkhya {
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  dhoro bodlano code: songkhya = 0;
+  jodi x < left { code = rt_or(code, 1); }
+  jodi x > right { code = rt_or(code, 2); }
+  jodi y < bottom { code = rt_or(code, 4); }
+  jodi y > top { code = rt_or(code, 8); }
+  ferot code;
+}
+
+// clip (x1,y1)-(x2,y2) to the ctx bounds in place in
+// seg words 0..3 (bits); returns 1 when a segment
+// remains, 0 when fully outside. Standard
+// Cohen-Sutherland, one endpoint moved per pass; the
+// pass cap only guards non-finite endpoints, where
+// upstream arithmetic can also fail to converge.
+kaj rcv_clip_line(ctx: songkhya, seg: songkhya) -> songkhya {
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  dhoro bodlano passes: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done == 0 {
+    dhoro x1: doshomik64 = rcv_f64_at(seg, 0);
+    dhoro y1: doshomik64 = rcv_f64_at(seg, 1);
+    dhoro x2: doshomik64 = rcv_f64_at(seg, 2);
+    dhoro y2: doshomik64 = rcv_f64_at(seg, 3);
+    dhoro code1: songkhya = rcv_outcode(ctx, x1, y1);
+    dhoro code2: songkhya = rcv_outcode(ctx, x2, y2);
+    jodi code1 == 0 {
+      jodi code2 == 0 { ferot 1; }
+    }
+    jodi (code1 & code2) != 0 { ferot 0; }
+    passes = passes + 1;
+    jodi passes > 16 { ferot 0; }
+    dhoro bodlano code: songkhya = code1;
+    jodi code == 0 { code = code2; }
+    dhoro dx: doshomik64 = x2 - x1;
+    dhoro dy: doshomik64 = y2 - y1;
+    dhoro bodlano nx: doshomik64 = 0.0;
+    dhoro bodlano ny: doshomik64 = 0.0;
+    jodi (code & 8) != 0 {
+      dhoro t_num: doshomik64 = top - y1;
+      dhoro t: doshomik64 = t_num / dy;
+      dhoro step_x: doshomik64 = dx * t;
+      nx = x1 + step_x;
+      ny = top;
+    } nahole jodi (code & 4) != 0 {
+      dhoro b_num: doshomik64 = bottom - y1;
+      dhoro bt: doshomik64 = b_num / dy;
+      dhoro bstep_x: doshomik64 = dx * bt;
+      nx = x1 + bstep_x;
+      ny = bottom;
+    } nahole jodi (code & 2) != 0 {
+      dhoro r_num: doshomik64 = right - x1;
+      dhoro rt: doshomik64 = r_num / dx;
+      dhoro rstep_y: doshomik64 = dy * rt;
+      nx = right;
+      ny = y1 + rstep_y;
+    } nahole {
+      dhoro l_num: doshomik64 = left - x1;
+      dhoro lt: doshomik64 = l_num / dx;
+      dhoro lstep_y: doshomik64 = dy * lt;
+      nx = left;
+      ny = y1 + lstep_y;
+    }
+    jodi code == code1 {
+      dhoro a1: songkhya = rcv_set_f64(seg, 0, nx);
+      dhoro a2: songkhya = rcv_set_f64(seg, 1, ny);
+    } nahole {
+      dhoro a3: songkhya = rcv_set_f64(seg, 2, nx);
+      dhoro a4: songkhya = rcv_set_f64(seg, 3, ny);
+    }
+  }
+  ferot 0;
+}
+
+// paint one Bresenham column run for FilledLine, or a
+// single dot when fill_py < 0 (plain Line)
+kaj rcv_line_dot(ctx: songkhya, px: songkhya, py: songkhya,
+    fill_py: songkhya, color: songkhya) -> songkhya {
+  jodi fill_py < 0 { ferot rcv_paint(ctx, px, py, color); }
+  dhoro bodlano lo: songkhya = py;
+  dhoro bodlano hi: songkhya = fill_py;
+  jodi lo > hi { lo = fill_py; hi = py; }
+  dhoro bodlano y: songkhya = lo;
+  jotokkhon y <= hi {
+    dhoro a: songkhya = rcv_paint(ctx, px, y, color);
+    y = y + 1;
+  }
+  ferot 1;
+}
+
+// upstream for_each_line_point, exact: vertical and
+// horizontal runs, else low (dy < dx, walked in x,
+// endpoints swapped so x ascends) or high (walked in
+// y, endpoints swapped so y ascends), decision
+// d = 2*minor - major, step the minor axis only when
+// d > 0 (strictly), d += 2*minor every step.
+kaj rcv_bresenham(ctx: songkhya, x1: songkhya, y1: songkhya,
+    x2: songkhya, y2: songkhya, fill_py: songkhya,
+    color: songkhya) -> songkhya {
+  dhoro bodlano dx: songkhya = x2 - x1;
+  jodi dx < 0 { dx = 0 - dx; }
+  dhoro bodlano dy: songkhya = y2 - y1;
+  jodi dy < 0 { dy = 0 - dy; }
+  jodi dx == 0 {
+    dhoro bodlano lo_y: songkhya = y1;
+    dhoro bodlano hi_y: songkhya = y2;
+    jodi lo_y > hi_y { lo_y = y2; hi_y = y1; }
+    dhoro bodlano y: songkhya = lo_y;
+    jotokkhon y <= hi_y {
+      dhoro a: songkhya = rcv_line_dot(ctx, x1, y, fill_py, color);
+      y = y + 1;
+    }
+    ferot 1;
+  }
+  jodi dy == 0 {
+    dhoro bodlano lo_x: songkhya = x1;
+    dhoro bodlano hi_x: songkhya = x2;
+    jodi lo_x > hi_x { lo_x = x2; hi_x = x1; }
+    dhoro bodlano x: songkhya = lo_x;
+    jotokkhon x <= hi_x {
+      dhoro b: songkhya = rcv_line_dot(ctx, x, y1, fill_py, color);
+      x = x + 1;
+    }
+    ferot 1;
+  }
+  jodi dy < dx {
+    dhoro bodlano ax: songkhya = x1;
+    dhoro bodlano ay: songkhya = y1;
+    dhoro bodlano bx: songkhya = x2;
+    dhoro bodlano by: songkhya = y2;
+    jodi ax > bx { ax = x2; ay = y2; bx = x1; by = y1; }
+    dhoro major: songkhya = bx - ax;
+    dhoro bodlano minor: songkhya = by - ay;
+    jodi minor < 0 { minor = 0 - minor; }
+    dhoro bodlano d: songkhya = 2 * minor - major;
+    dhoro bodlano cy: songkhya = ay;
+    dhoro bodlano cx: songkhya = ax;
+    jotokkhon cx <= bx {
+      dhoro c: songkhya = rcv_line_dot(ctx, cx, cy, fill_py, color);
+      jodi d > 0 {
+        jodi ay > by { cy = cy - 1; } nahole { cy = cy + 1; }
+        d = d - 2 * major;
+      }
+      d = d + 2 * minor;
+      cx = cx + 1;
+    }
+    ferot 1;
+  }
+  dhoro bodlano hx1: songkhya = x1;
+  dhoro bodlano hy1: songkhya = y1;
+  dhoro bodlano hx2: songkhya = x2;
+  dhoro bodlano hy2: songkhya = y2;
+  jodi hy1 > hy2 { hx1 = x2; hy1 = y2; hx2 = x1; hy2 = y1; }
+  dhoro hmajor: songkhya = hy2 - hy1;
+  dhoro bodlano hminor: songkhya = hx2 - hx1;
+  jodi hminor < 0 { hminor = 0 - hminor; }
+  dhoro bodlano hd: songkhya = 2 * hminor - hmajor;
+  dhoro bodlano hcx: songkhya = hx1;
+  dhoro bodlano hcy: songkhya = hy1;
+  jotokkhon hcy <= hy2 {
+    dhoro e: songkhya = rcv_line_dot(ctx, hcx, hcy, fill_py, color);
+    jodi hd > 0 {
+      jodi hx1 > hx2 { hcx = hcx - 1; } nahole { hcx = hcx + 1; }
+      hd = hd - 2 * hmajor;
+    }
+    hd = hd + 2 * hminor;
+    hcy = hcy + 1;
+  }
+  ferot 1;
+}
+
+// shared Line/FilledLine draw: clip to the bounds,
+// map both clipped endpoints through get_point, then
+// Bresenham. fill_py >= 0 fills each column to that
+// grid row. Equal/inverted bounds draw nothing (both
+// get_point calls would be None upstream).
+kaj rcv_draw_segment(ctx: songkhya, seg: songkhya,
+    fill_py: songkhya, color: songkhya) -> songkhya {
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  dhoro width: doshomik64 = right - left;
+  dhoro height: doshomik64 = top - bottom;
+  jodi width <= 0.0 { ferot 0; }
+  jodi height <= 0.0 { ferot 0; }
+  dhoro clipped: songkhya = rcv_clip_line(ctx, seg);
+  jodi clipped == 0 { ferot 0; }
+  dhoro wx1: doshomik64 = rcv_f64_at(seg, 0);
+  dhoro wy1: doshomik64 = rcv_f64_at(seg, 1);
+  dhoro wx2: doshomik64 = rcv_f64_at(seg, 2);
+  dhoro wy2: doshomik64 = rcv_f64_at(seg, 3);
+  dhoro pt1: songkhya = rtw_buf(2);
+  dhoro ok1: songkhya = rcv_get_point(ctx, wx1, wy1, pt1);
+  jodi ok1 == 0 { ferot 0; }
+  dhoro pt2: songkhya = rtw_buf(2);
+  dhoro ok2: songkhya = rcv_get_point(ctx, wx2, wy2, pt2);
+  jodi ok2 == 0 { ferot 0; }
+  ferot rcv_bresenham(ctx, rtw_w(pt1, 0), rtw_w(pt1, 1),
+    rtw_w(pt2, 0), rtw_w(pt2, 1), fill_py, color);
+}
+
+kaj rcv_seg_buf(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64) -> songkhya {
+  dhoro seg: songkhya = rtw_buf(4);
+  dhoro a: songkhya = rcv_set_f64(seg, 0, x1);
+  dhoro b: songkhya = rcv_set_f64(seg, 1, y1);
+  dhoro c: songkhya = rcv_set_f64(seg, 2, x2);
+  dhoro d: songkhya = rcv_set_f64(seg, 3, y2);
+  ferot seg;
+}
+
+// upstream canvas::Line::draw
+kaj rcv_ctx_draw_line(ctx: songkhya, x1: doshomik64,
+    y1: doshomik64, x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro seg: songkhya = rcv_seg_buf(x1, y1, x2, y2);
+  ferot rcv_draw_segment(ctx, seg, 0 - 1, color);
+}
+
+// upstream FilledLine::draw with an explicit fill_to_y
+// (clamped to the y bounds, then mapped through
+// get_point at the clipped x1, exactly upstream; the
+// clamp is manual so a NaN fill stays NaN and maps to
+// grid row 0 through get_point, as upstream). The
+// contract entry below supplies the default fill.
+kaj rcv_draw_filled_to(ctx: songkhya, x1: doshomik64,
+    y1: doshomik64, x2: doshomik64, y2: doshomik64,
+    fill_to_y: doshomik64, color: songkhya) -> songkhya {
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  dhoro width: doshomik64 = right - left;
+  dhoro height: doshomik64 = top - bottom;
+  jodi width <= 0.0 { ferot 0; }
+  jodi height <= 0.0 { ferot 0; }
+  dhoro seg: songkhya = rcv_seg_buf(x1, y1, x2, y2);
+  dhoro clipped: songkhya = rcv_clip_line(ctx, seg);
+  jodi clipped == 0 { ferot 0; }
+  dhoro wx1: doshomik64 = rcv_f64_at(seg, 0);
+  dhoro bodlano y_fill: doshomik64 = fill_to_y;
+  jodi y_fill < bottom { y_fill = bottom; }
+  jodi y_fill > top { y_fill = top; }
+  dhoro ptf: songkhya = rtw_buf(2);
+  dhoro okf: songkhya = rcv_get_point(ctx, wx1, y_fill, ptf);
+  jodi okf == 0 { ferot 0; }
+  ferot rcv_draw_segment(ctx, seg, rtw_w(ptf, 1), color);
+}
+
+// contract FilledLine: fills to the canvas y_bottom
+// bound (the constructor carries no fill_to_y)
+kaj rcv_ctx_draw_filled_line(ctx: songkhya, x1: doshomik64,
+    y1: doshomik64, x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  ferot rcv_draw_filled_to(ctx, x1, y1, x2, y2, bottom, color);
+}
+
+// upstream Rectangle::draw: four Lines in order (left
+// edge up, top edge right, right edge up, bottom edge
+// right), each clipped on its own
+kaj rcv_draw_rectangle(ctx: songkhya, x: doshomik64,
+    y: doshomik64, width: doshomik64, height: doshomik64,
+    color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro xw: doshomik64 = x + width;
+  dhoro yh: doshomik64 = y + height;
+  dhoro l1: songkhya = rcv_ctx_draw_line(ctx, x, y, x, yh, color);
+  dhoro l2: songkhya = rcv_ctx_draw_line(ctx, x, yh, xw, yh, color);
+  dhoro l3: songkhya = rcv_ctx_draw_line(ctx, xw, y, xw, yh, color);
+  dhoro l4: songkhya = rcv_ctx_draw_line(ctx, x, y, xw, y, color);
+  ferot 1;
+}
+
+// Pirbaba 0.13.1 std has no sin/cos (checked lib.prr
+// and the LANGUAGE docs): Taylor series on the
+// quadrant-reduced angle in [0, pi/2], terms through
+// x^19 (sin) / x^18 (cos), absolute error below 1e-12,
+// far under one grid dot at any canvas resolution.
+// Upstream uses f64::sin/cos + mul_add; the only
+// visible difference could be a point landing exactly
+// on a get_point rounding boundary.
+kaj rcv_sin_rad(x: doshomik64) -> doshomik64 {
+  dhoro x2: doshomik64 = x * x;
+  dhoro bodlano term: doshomik64 = x;
+  dhoro bodlano sum: doshomik64 = x;
+  dhoro bodlano k: songkhya = 1;
+  jotokkhon k <= 9 {
+    dhoro denom_i: songkhya = (2 * k) * (2 * k + 1);
+    dhoro denom: doshomik64 = rupantor::<doshomik64>(denom_i);
+    dhoro scaled: doshomik64 = term * x2;
+    dhoro divided: doshomik64 = scaled / denom;
+    term = 0.0 - divided;
+    sum = sum + term;
+    k = k + 1;
+  }
+  ferot sum;
+}
+kaj rcv_cos_rad(x: doshomik64) -> doshomik64 {
+  dhoro x2: doshomik64 = x * x;
+  dhoro bodlano term: doshomik64 = 1.0;
+  dhoro bodlano sum: doshomik64 = 1.0;
+  dhoro bodlano k: songkhya = 1;
+  jotokkhon k <= 9 {
+    dhoro denom_i: songkhya = (2 * k - 1) * (2 * k);
+    dhoro denom: doshomik64 = rupantor::<doshomik64>(denom_i);
+    dhoro scaled: doshomik64 = term * x2;
+    dhoro divided: doshomik64 = scaled / denom;
+    term = 0.0 - divided;
+    sum = sum + term;
+    k = k + 1;
+  }
+  ferot sum;
+}
+
+// sin/cos of an integer degree in 0..359, quadrant
+// reduced so the Taylor argument stays in [0, pi/2]
+kaj rcv_sin_deg(deg: songkhya) -> doshomik64 {
+  dhoro bodlano d: songkhya = deg % 360;
+  jodi d < 0 { d = d + 360; }
+  dhoro bodlano quad: songkhya = d / 90;
+  dhoro bodlano rem: songkhya = d % 90;
+  jodi quad == 1 { rem = 90 - rem; }
+  jodi quad == 3 { rem = 90 - rem; }
+  dhoro rem_f: doshomik64 = rupantor::<doshomik64>(rem);
+  dhoro scaled: doshomik64 = rem_f * 3.141592653589793;
+  dhoro rad: doshomik64 = scaled / 180.0;
+  dhoro bodlano v: doshomik64 = 0.0;
+  jodi quad == 0 { v = rcv_sin_rad(rad); }
+  jodi quad == 1 { v = rcv_sin_rad(rad); }
+  jodi quad == 2 {
+    dhoro s2: doshomik64 = rcv_sin_rad(rad);
+    v = 0.0 - s2;
+  }
+  jodi quad == 3 {
+    dhoro s3: doshomik64 = rcv_sin_rad(rad);
+    v = 0.0 - s3;
+  }
+  ferot v;
+}
+kaj rcv_cos_deg(deg: songkhya) -> doshomik64 {
+  dhoro bodlano d: songkhya = deg % 360;
+  jodi d < 0 { d = d + 360; }
+  dhoro bodlano quad: songkhya = d / 90;
+  dhoro bodlano rem: songkhya = d % 90;
+  jodi quad == 1 { rem = 90 - rem; }
+  jodi quad == 3 { rem = 90 - rem; }
+  dhoro rem_f: doshomik64 = rupantor::<doshomik64>(rem);
+  dhoro scaled: doshomik64 = rem_f * 3.141592653589793;
+  dhoro rad: doshomik64 = scaled / 180.0;
+  dhoro bodlano v: doshomik64 = 0.0;
+  jodi quad == 0 { v = rcv_cos_rad(rad); }
+  jodi quad == 1 {
+    dhoro c1: doshomik64 = rcv_cos_rad(rad);
+    v = 0.0 - c1;
+  }
+  jodi quad == 2 {
+    dhoro c2: doshomik64 = rcv_cos_rad(rad);
+    v = 0.0 - c2;
+  }
+  jodi quad == 3 { v = rcv_cos_rad(rad); }
+  ferot v;
+}
+
+// upstream Circle::draw: 360 one-degree steps,
+// x + radius*cos, y + radius*sin, each through
+// get_point (a negative radius mirrors the circle,
+// exactly as upstream's arithmetic does)
+kaj rcv_draw_circle(ctx: songkhya, x: doshomik64,
+    y: doshomik64, radius: doshomik64,
+    color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro bodlano angle: songkhya = 0;
+  jotokkhon angle < 360 {
+    dhoro cos_v: doshomik64 = rcv_cos_deg(angle);
+    dhoro sin_v: doshomik64 = rcv_sin_deg(angle);
+    dhoro dx: doshomik64 = radius * cos_v;
+    dhoro dy: doshomik64 = radius * sin_v;
+    dhoro cx: doshomik64 = x + dx;
+    dhoro cy: doshomik64 = y + dy;
+    dhoro p: songkhya = rcv_ctx_draw_point(ctx, cx, cy, color);
+    angle = angle + 1;
+  }
+  ferot 1;
+}
+
+// upstream Map::draw over the world data slice
+// (rcv_map_count / rcv_map_x / rcv_map_y, another
+// slice; resolution is RAT_MAP_LOW / RAT_MAP_HIGH)
+kaj rcv_draw_map(ctx: songkhya, resolution: songkhya,
+    color: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(ctx, 8, 1);
+  dhoro n: songkhya = rcv_map_count(resolution);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro mx: doshomik64 = rcv_map_x(resolution, i);
+    dhoro my: doshomik64 = rcv_map_y(resolution, i);
+    dhoro p: songkhya = rcv_ctx_draw_point(ctx, mx, my, color);
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// ---- labels + compositing ----
+
+// upstream Context::print: the Line is copied in;
+// labels render on top of every layer, in record
+// order, unaffected by layer()/marker()
+kaj rcv_ctx_print_line(ctx: songkhya, x: doshomik64,
+    y: doshomik64, line_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rcv_push_rec(ctx, 13, 14, 15, 4);
+  dhoro a: songkhya = rcv_set_f64(rec, 0, x);
+  dhoro b: songkhya = rcv_set_f64(rec, 1, y);
+  dhoro c: songkhya = rtw_wset(rec, 2, rt_line_copy(line_st));
+  ferot rtw_w(ctx, 14);
+}
+
+// upstream label placement: only labels inside the
+// bounds (inclusive) print; the cell is
+// trunc((x - left) * (area_w - 1) / abs(right - left))
+// (truncation, not get_point's rounding, and the
+// resolution is cells, not marker dots), y flipped
+// the same way. Equal bounds make the division 0/0:
+// upstream's NaN as u16 is 0, so a label exactly on
+// the bound prints at the inner top-left; pinned.
+// Inverted bounds filter every label out upstream.
+kaj rcv_label_cell(value: doshomik64,
+    limit: songkhya) -> songkhya {
+  jodi value != value { ferot 0; }
+  jodi value <= 0.0 { ferot 0; }
+  dhoro limit_f: doshomik64 = rupantor::<doshomik64>(limit);
+  jodi value >= limit_f { ferot limit; }
+  ferot rupantor::<songkhya>(value);
+}
+
+kaj rcv_render_labels(ctx: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro left: doshomik64 = rcv_f64_at(ctx, 2);
+  dhoro right: doshomik64 = rcv_f64_at(ctx, 3);
+  dhoro bottom: doshomik64 = rcv_f64_at(ctx, 4);
+  dhoro top: doshomik64 = rcv_f64_at(ctx, 5);
+  dhoro bodlano width: doshomik64 = right - left;
+  jodi width < 0.0 { width = 0.0 - width; }
+  dhoro bodlano height: doshomik64 = top - bottom;
+  jodi height < 0.0 { height = 0.0 - height; }
+  dhoro res_x: doshomik64 = rupantor::<doshomik64>(area.width() - 1);
+  dhoro res_y: doshomik64 = rupantor::<doshomik64>(area.height() - 1);
+  dhoro blank: Style = rat_style_new();
+  dhoro n: songkhya = rtw_w(ctx, 14);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rtw_w(ctx, 13) + i * 32;
+    dhoro lx: doshomik64 = rcv_f64_at(rec, 0);
+    dhoro ly: doshomik64 = rcv_f64_at(rec, 1);
+    dhoro bodlano inside: songkhya = 1;
+    jodi lx < left { inside = 0; }
+    jodi lx > right { inside = 0; }
+    jodi ly > top { inside = 0; }
+    jodi ly < bottom { inside = 0; }
+    jodi inside == 1 {
+      dhoro dx: doshomik64 = lx - left;
+      dhoro num_x: doshomik64 = dx * res_x;
+      dhoro val_x: doshomik64 = num_x / width;
+      dhoro cell_x: songkhya = rcv_label_cell(val_x,
+        area.width() - 1);
+      dhoro dy: doshomik64 = top - ly;
+      dhoro num_y: doshomik64 = dy * res_y;
+      dhoro val_y: doshomik64 = num_y / height;
+      dhoro cell_y: songkhya = rcv_label_cell(val_y,
+        area.height() - 1);
+      dhoro abs_x: songkhya = area.x() + cell_x;
+      dhoro abs_y: songkhya = area.y() + cell_y;
+      dhoro clip_w: songkhya = area.right() - abs_x;
+      dhoro written: songkhya = rtg_render_label_line(buf,
+        abs_x, abs_y, rtw_w(rec, 2), clip_w, &blank, 0);
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// finish, composite every layer in order (symbol, fg
+// and bg independently per cell), then labels on top.
+// Area width/height are expected to match the ctx
+// size; a smaller area clips the composite, a larger
+// one leaves the extra cells untouched.
+kaj rcv_ctx_render(ctx: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro a: songkhya = rcv_ctx_finish(ctx);
+  dhoro w: songkhya = rtw_w(ctx, 0);
+  dhoro h: songkhya = rtw_w(ctx, 1);
+  dhoro bodlano draw_w: songkhya = w;
+  jodi draw_w > area.width() { draw_w = area.width(); }
+  dhoro bodlano draw_h: songkhya = h;
+  jodi draw_h > area.height() { draw_h = area.height(); }
+  dhoro blank: Style = rat_style_new();
+  dhoro layers_n: songkhya = rtw_w(ctx, 11);
+  dhoro bodlano li: songkhya = 0;
+  jotokkhon li < layers_n {
+    dhoro layer: songkhya = rtw_w(rtw_w(ctx, 10) + li * 8, 0);
+    dhoro bodlano cy: songkhya = 0;
+    jotokkhon cy < draw_h {
+      dhoro bodlano cx: songkhya = 0;
+      jotokkhon cx < draw_w {
+        dhoro cell: songkhya = layer + (cy * w + cx) * 40;
+        dhoro abs_x: songkhya = area.x() + cx;
+        dhoro abs_y: songkhya = area.y() + cy;
+        dhoro sym_kind: songkhya = rtw_w(cell, 0);
+        jodi sym_kind == 1 {
+          dhoro z1: songkhya = rsp_put_pixel(buf, abs_x, abs_y,
+            rtw_w(cell, 2), rtw_w(cell, 1), &blank);
+        }
+        jodi sym_kind == 2 {
+          dhoro z2: songkhya = rsp_put_cp(buf, abs_x, abs_y,
+            rtw_w(cell, 1), &blank);
+        }
+        dhoro fg: songkhya = rtw_w(cell, 3);
+        jodi fg != 0 - 1 {
+          dhoro fg_style: Style = rtw_style_from(fg, 0 - 1, 0);
+          dhoro cell_rect: Rect = rat_rect_new(abs_x, abs_y, 1, 1);
+          dhoro z3: songkhya = buf.set_style(&cell_rect, &fg_style);
+        }
+        dhoro bg: songkhya = rtw_w(cell, 4);
+        jodi bg != 0 - 1 {
+          dhoro bg_style: Style = rtw_style_from(0 - 1, bg, 0);
+          dhoro cell_rect2: Rect = rat_rect_new(abs_x, abs_y, 1, 1);
+          dhoro z4: songkhya = buf.set_style(&cell_rect2, &bg_style);
+        }
+        cx = cx + 1;
+      }
+      cy = cy + 1;
+    }
+    li = li + 1;
+  }
+  jodi area.width() > 0 {
+    jodi area.height() > 0 {
+      dhoro z5: songkhya = rcv_render_labels(ctx, buf, area);
+    }
+  }
+  ferot 1;
+}
+
+// ---- Canvas render (upstream Widget::render) ----
+
+// replay one recorded command against a fresh ctx
+kaj rcv_replay(ctx: songkhya, rec: songkhya) -> songkhya {
+  dhoro kind: songkhya = rtw_w(rec, 0);
+  dhoro a: doshomik64 = rcv_f64_at(rec, 1);
+  dhoro b: doshomik64 = rcv_f64_at(rec, 2);
+  dhoro c: doshomik64 = rcv_f64_at(rec, 3);
+  dhoro d: doshomik64 = rcv_f64_at(rec, 4);
+  dhoro color: songkhya = rtw_w(rec, 5);
+  jodi kind == 1 {
+    dhoro z0: songkhya = rtw_wset(ctx, 8, 1);
+    dhoro coords: songkhya = rtw_w(rec, 8);
+    dhoro n: songkhya = rtw_w(rec, 9);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro px: doshomik64 = rcv_f64_at(coords + i * 16, 0);
+      dhoro py: doshomik64 = rcv_f64_at(coords + i * 16, 1);
+      dhoro p: songkhya = rcv_ctx_draw_point(ctx, px, py, color);
+      i = i + 1;
+    }
+    ferot 1;
+  }
+  jodi kind == 2 {
+    ferot rcv_ctx_draw_line(ctx, a, b, c, d, color);
+  }
+  jodi kind == 3 {
+    jodi rtw_w(rec, 7) == 1 {
+      dhoro z1: songkhya = rtw_wset(ctx, 8, 1);
+      dhoro fill_y: doshomik64 = rcv_f64_at(rec, 6);
+      ferot rcv_draw_filled_to(ctx, a, b, c, d, fill_y, color);
+    }
+    ferot rcv_ctx_draw_filled_line(ctx, a, b, c, d, color);
+  }
+  jodi kind == 4 {
+    ferot rcv_draw_rectangle(ctx, a, b, c, d, color);
+  }
+  jodi kind == 5 {
+    ferot rcv_draw_circle(ctx, a, b, c, color);
+  }
+  jodi kind == 6 {
+    ferot rcv_draw_map(ctx, rtw_w(rec, 9), color);
+  }
+  jodi kind == 7 {
+    ferot rcv_ctx_layer(ctx);
+  }
+  jodi kind == 8 {
+    ferot rcv_ctx_marker(ctx, color, rtw_w(rec, 8));
+  }
+  jodi kind == 9 {
+    ferot rcv_ctx_print_line(ctx, a, b, rtw_w(rec, 8));
+  }
+  ferot 0;
+}
+
+// upstream order: block first, background style on the
+// block inner area, paint, layers, labels. The area is
+// intersected with the buffer first (the other widgets'
+// pattern; upstream would panic indexing a buffer
+// smaller than the area). Returns 0 when the clipped
+// area is empty, else 1, including an empty inner area
+// or no recorded commands (background still applies).
+kaj rcv_canvas_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro bodlano inner: Rect = rat_rect_new(clipped.x(), clipped.y(),
+    clipped.width(), clipped.height());
+  jodi rtw_w(st, 1) == 1 {
+    dhoro br: songkhya = rtw_block_render(rtw_w(st, 0), buf,
+      &clipped);
+    inner = rtw_block_inner(rtw_w(st, 0), &clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro bg_style: Style = rtw_style_from(0 - 1, rtw_w(st, 8), 0);
+  dhoro ss: songkhya = buf.set_style(&inner, &bg_style);
+  dhoro x0: doshomik64 = rcv_f64_at(st, 2);
+  dhoro x1: doshomik64 = rcv_f64_at(st, 3);
+  dhoro y0: doshomik64 = rcv_f64_at(st, 4);
+  dhoro y1: doshomik64 = rcv_f64_at(st, 5);
+  dhoro ctx: songkhya = rcv_ctx_new(inner.width(), inner.height(),
+    x0, x1, y0, y1, rtw_w(st, 6), rtw_w(st, 7));
+  dhoro n: songkhya = rtw_w(st, 10);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rtw_w(st, 9) + i * 96;
+    dhoro r: songkhya = rcv_replay(ctx, rec);
+    i = i + 1;
+  }
+  dhoro done: songkhya = rcv_ctx_render(ctx, buf, &inner);
+  ferot 1;
+}
+
+kaj rat_canvas_render(cv: &Canvas, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rcv_canvas_render(cv.st, buf, area);
+}
+
+// ---- canvas aliases (Banglish + Bangla, 1:1:1) ----
+// Coordinator: place directly after the canvas body
+// section, as the gauge/barchart alias blocks sit after
+// theirs. Type and method names stay English.
+kaj rat_canvas_notun() -> Canvas { ferot rat_canvas_new(); }
+কাজ রাট_ক্যানভাস_নতুন() -> Canvas { ferot rat_canvas_new(); }
+kaj rat_canvas_anko(cv: &Canvas, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_canvas_render(cv, buf, area);
+}
+কাজ রাট_ক্যানভাস_লেখা_করো(cv: &Canvas, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_canvas_render(cv, buf, area);
+}
+kaj rat_points_notun(color: songkhya) -> Points {
+  ferot rat_points_new(color);
+}
+কাজ রাট_বিন্দুগুলো_নতুন(color: songkhya) -> Points {
+  ferot rat_points_new(color);
+}
+kaj rat_canvas_line_notun(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> CanvasLine {
+  ferot rat_canvas_line_new(x1, y1, x2, y2, color);
+}
+কাজ রাট_ক্যানভাস_লাইন_নতুন(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> CanvasLine {
+  ferot rat_canvas_line_new(x1, y1, x2, y2, color);
+}
+kaj rat_bhora_line_notun(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> FilledLine {
+  ferot rat_filled_line_new(x1, y1, x2, y2, color);
+}
+কাজ রাট_ভরা_লাইন_নতুন(x1: doshomik64, y1: doshomik64,
+    x2: doshomik64, y2: doshomik64,
+    color: songkhya) -> FilledLine {
+  ferot rat_filled_line_new(x1, y1, x2, y2, color);
+}
+kaj rat_ayat_notun(x: doshomik64, y: doshomik64,
+    width: doshomik64, height: doshomik64,
+    color: songkhya) -> Rectangle {
+  ferot rat_rectangle_new(x, y, width, height, color);
+}
+কাজ রাট_আয়ত_নতুন(x: doshomik64, y: doshomik64,
+    width: doshomik64, height: doshomik64,
+    color: songkhya) -> Rectangle {
+  ferot rat_rectangle_new(x, y, width, height, color);
+}
+kaj rat_britto_notun(x: doshomik64, y: doshomik64,
+    radius: doshomik64, color: songkhya) -> Circle {
+  ferot rat_circle_new(x, y, radius, color);
+}
+কাজ রাট_বৃত্ত_নতুন(x: doshomik64, y: doshomik64,
+    radius: doshomik64, color: songkhya) -> Circle {
+  ferot rat_circle_new(x, y, radius, color);
+}
+kaj rat_map_notun(resolution: songkhya, color: songkhya) -> Map {
+  ferot rat_map_new(resolution, color);
+}
+কাজ রাট_মানচিত্র_নতুন(resolution: songkhya,
+    color: songkhya) -> Map {
+  ferot rat_map_new(resolution, color);
+}
+
+// ================= Chart =================
+// Chart, Dataset and Axis, following upstream ratatui
+// 0.30.2 ratatui-widgets/src/chart.rs (Chart::layout,
+// render_x_labels / render_y_labels, LegendPosition::
+// layout and the Widget render), no Rust source copied.
+// Handle structs, word-buffer storage, rch_ internal
+// prefix (layouts at the kathamo declarations). Setters
+// mutate in place and return 1 (0 for an unknown kind,
+// widget unchanged); push_* return the new count.
+//
+// Rendering follows upstream exactly: the chart style
+// paints the clipped area, the block renders and the
+// chart area is its inner area; x labels reserve the
+// bottom row and the axis row above it, y labels
+// reserve a left column (at most a third of the width,
+// shared with the first x label) and the axis column;
+// the remaining graph area is painted by an internal
+// canvas (the rcv_ctx_* contract from the Canvas
+// slice) with the axis bounds, each dataset switching
+// the canvas marker, drawing its points, then its
+// Line/Bar/Area segments in dataset order. Axis lines
+// are drawn before the canvas (the canvas area excludes
+// them, so they survive), axis titles and the legend
+// after it. The legend is a bordered block of dataset
+// names (no marker glyph, upstream), each name patched
+// with its dataset style, positioned by the upstream
+// LegendPosition arithmetic and hidden by the
+// hidden-legend constraints or RAT_LEGEND_NONE.
+//
+// Pinned upstream quirks: fewer than two labels on an
+// axis render no labels but still reserve their layout
+// space; more than three x labels place the middle
+// labels by equal ticks, not by value (upstream issue
+// 334); Bar draws a plain canvas line from y = 0 to
+// each point (not a filled line); every graph type
+// draws the points first; an empty dataset name still
+// takes a legend row, but a legend whose widest name
+// is empty never shows; axis titles show only when
+// they fit (x: width < graph width, y: width + 1 <
+// graph width) and the graph is taller than 2.
+//
+// Divergences: coordinates clamp through the buffer
+// clip like the other widgets; a legend larger than
+// the graph area (only reachable with an oversized
+// hidden-legend constraint, where upstream u16
+// arithmetic wraps) is hidden instead of wrapping;
+// hidden-legend constraint sizes are computed directly
+// (Length/Max = a, Percentage = floor(avail*a/100),
+// Ratio = floor(avail*a/b), Min/Fill = avail, the
+// upstream flex-start single-constraint result and the
+// documented Min always-show rule) rather than through
+// rat_layout, whose solver gives a lone constraint the
+// whole extent. Style storage keeps the effective
+// modifier mask only, as everywhere in this library.
+
+// ---- doshomik64 storage (the rtg ratio pattern) ----
+
+kaj rch_f64_store(st: songkhya, idx: songkhya,
+    value: doshomik64) -> songkhya {
+  dhoro bodlano bits: songkhya = 0;
+  onirapod { bits = doshomik64_bit(value); }
+  ferot rtw_wset(st, idx, bits);
+}
+
+kaj rch_f64_at(st: songkhya, idx: songkhya) -> doshomik64 {
+  dhoro bits: songkhya = rtw_w(st, idx);
+  onirapod { ferot bit_doshomik64(bits); }
+  ferot 0.0;
+}
+
+// ---- Line helpers (copied Line handles) ----
+
+kaj rch_line_from_text(text: &lekha) -> songkhya {
+  dhoro line: Line = rat_line_from(text);
+  ferot line.st;
+}
+
+// deep copy of a Line handle: spans (text + style),
+// line style and alignment
+kaj rch_line_copy(src: songkhya) -> songkhya {
+  dhoro bodlano dst: Line = rat_line_new();
+  jodi src == 0 { ferot dst.st; }
+  dhoro src_line: Line = Line { st: src };
+  dhoro line_style: Style = src_line.style();
+  dhoro a: songkhya = dst.set_style(&line_style);
+  dhoro b: songkhya = dst.set_alignment(src_line.alignment());
+  dhoro n: songkhya = src_line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro span: Span = src_line.span_at(i);
+    dhoro span_style: Style = span.style();
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro ok: bul = span.content(&bodlano tmp);
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro bodlano copy: Span = rat_span_styled(view, &span_style);
+    dhoro c: songkhya = dst.push_span(&copy);
+    dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+    i = i + 1;
+  }
+  ferot dst.st;
+}
+
+kaj rch_line_width(line_st: songkhya) -> songkhya {
+  jodi line_st == 0 { ferot 0; }
+  dhoro line: Line = Line { st: line_st };
+  ferot line.width();
+}
+
+// render a Line into the one-row area (x, y, w) with
+// the given alignment, upstream Line::render: the line
+// style (patched with extra when extra_ptr != 0, the
+// legend name rule) fills the area when fill is 1, then
+// spans paint clipped to the area, each span style
+// patched under extra so the dataset style wins over a
+// styled name, exactly upstream patch_style. Titles
+// pass fill 0 (upstream buf.set_line after the
+// original-style reset). extra_ptr points at a stored
+// fg/bg/modifier triple.
+kaj rch_render_line(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, w: songkhya, line_st: songkhya,
+    align: songkhya, extra_ptr: songkhya,
+    fill: songkhya) -> songkhya {
+  jodi w <= 0 { ferot 0; }
+  jodi line_st == 0 { ferot 0; }
+  dhoro line: Line = Line { st: line_st };
+  dhoro line_style: Style = line.style();
+  dhoro bodlano base: Style = line_style;
+  jodi extra_ptr != 0 {
+    dhoro extra: Style = rtw_style_at(extra_ptr, 0);
+    base = line_style.patch(&extra);
+  }
+  jodi fill == 1 {
+    dhoro area: Rect = rat_rect_new(x, y, w, 1);
+    dhoro ss: songkhya = buf.set_style(&area, &base);
+  }
+  dhoro lw: songkhya = line.width();
+  dhoro bodlano cx: songkhya = x;
+  jodi align == RAT_ALIGN_CENTER {
+    jodi lw < w { cx = x + (w - lw) / 2; }
+  }
+  jodi align == RAT_ALIGN_RIGHT {
+    jodi lw < w { cx = x + w - lw; }
+  }
+  dhoro n: songkhya = line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jotokkhon cholbe == 1 {
+    jodi i >= n { cholbe = 0; }
+    jodi cx - x >= w { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro span: Span = line.span_at(i);
+      dhoro span_style: Style = span.style();
+      dhoro bodlano eff: Style = base.patch(&span_style);
+      jodi extra_ptr != 0 {
+        dhoro extra2: Style = rtw_style_at(extra_ptr, 0);
+        eff = eff.patch(&extra2);
+      }
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro ok: bul = span.content(&bodlano tmp);
+      dhoro len: songkhya = nijlekha_doirgho(&tmp);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+      dhoro owned: songkhya = rtw_dup(ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro used: songkhya = rtw_render_clip(buf, cx, y, owned, len,
+        0, w - (cx - x), &eff);
+      cx = cx + used;
+      i = i + 1;
+    }
+  }
+  ferot cx - x;
+}
+
+// ---- vec pushes (the rbc_push1 shape) ----
+
+kaj rch_push1(base: songkhya, poff: songkhya, noff: songkhya,
+    coff: songkhya, value: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(base, noff);
+  dhoro cap: songkhya = rtw_w(base, coff);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(base, poff);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(base, poff, np);
+    dhoro z2: songkhya = rtw_wset(base, coff, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(rtw_w(base, poff) + n * 8, 0, value);
+  dhoro z4: songkhya = rtw_wset(base, noff, n + 1);
+  ferot n + 1;
+}
+
+kaj rch_at(base: songkhya, poff: songkhya, i: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(base, poff) + i * 8, 0);
+}
+
+// ---- Axis ----
+
+// upstream Axis::default: no title, bounds [0, 0], no
+// labels, blank style, labels alignment LEFT
+kaj rch_axis_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(11);
+  dhoro a: songkhya = rtw_wset(st, 7, RAT_ALIGN_LEFT);
+  dhoro b: songkhya = rtw_style_blank(st, 8);
+  ferot st;
+}
+
+kaj rat_axis_new() -> Axis {
+  ferot Axis { st: rch_axis_make() };
+}
+
+kaj rch_axis_set_title_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_from_text(text));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_axis_set_title_line(st: songkhya, line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_copy(line.st));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_axis_set_bounds(st: songkhya, left: doshomik64,
+    right: doshomik64) -> songkhya {
+  dhoro a: songkhya = rch_f64_store(st, 2, left);
+  ferot rch_f64_store(st, 3, right);
+}
+
+kaj rch_axis_push_label_text(st: songkhya, text: &lekha) -> songkhya {
+  ferot rch_push1(st, 4, 5, 6, rch_line_from_text(text));
+}
+
+kaj rch_axis_push_label_line(st: songkhya, line: &Line) -> songkhya {
+  ferot rch_push1(st, 4, 5, 6, rch_line_copy(line.st));
+}
+
+kaj rch_axis_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rch_axis_make();
+  jodi src == 0 { ferot st; }
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(src, 1));
+  jodi rtw_w(src, 1) != 0 {
+    dhoro b: songkhya = rtw_wset(st, 0, rch_line_copy(rtw_w(src, 0)));
+  }
+  dhoro c: songkhya = rtw_wset(st, 2, rtw_w(src, 2));
+  dhoro d: songkhya = rtw_wset(st, 3, rtw_w(src, 3));
+  dhoro e: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro f: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro g: songkhya = rtw_wset(st, 9, rtw_w(src, 9));
+  dhoro h: songkhya = rtw_wset(st, 10, rtw_w(src, 10));
+  dhoro n: songkhya = rtw_w(src, 5);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro label: songkhya = rch_line_copy(rch_at(src, 4, i));
+    dhoro p: songkhya = rch_push1(st, 4, 5, 6, label);
+    i = i + 1;
+  }
+  ferot st;
+}
+
+// widest y label, and the first x label's claim left of
+// the y axis, capped at a third of the chart width:
+// upstream max_width_of_labels_left_of_y_axis. has_y is
+// 1 when the y axis has any labels at all.
+kaj rch_left_label_width(x_st: songkhya, y_st: songkhya,
+    chart_w: songkhya, has_y: songkhya) -> songkhya {
+  dhoro bodlano best: songkhya = 0;
+  dhoro yn: songkhya = rtw_w(y_st, 5);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < yn {
+    dhoro lw: songkhya = rch_line_width(rch_at(y_st, 4, i));
+    jodi lw > best { best = lw; }
+    i = i + 1;
+  }
+  jodi rtw_w(x_st, 5) > 0 {
+    dhoro first_w: songkhya = rch_line_width(rch_at(x_st, 4, 0));
+    dhoro align: songkhya = rtw_w(x_st, 7);
+    dhoro bodlano claim: songkhya = 0;
+    jodi align == RAT_ALIGN_LEFT {
+      // the label's last column sits below the y axis
+      claim = rtw_sub(first_w, has_y);
+    }
+    jodi align == RAT_ALIGN_CENTER { claim = first_w / 2; }
+    jodi claim > best { best = claim; }
+  }
+  ferot rtw_min(best, chart_w / 3);
+}
+
+// ---- Dataset ----
+
+// upstream Dataset::default: no name, no data, marker
+// DOT, graph SCATTER, blank style, fill_to_y 0.0
+kaj rch_dataset_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(12);
+  dhoro a: songkhya = rtw_wset(st, 5, RAT_MARKER_DOT);
+  dhoro b: songkhya = rtw_wset(st, 7, RAT_GRAPH_SCATTER);
+  dhoro c: songkhya = rtw_style_blank(st, 8);
+  ferot st;
+}
+
+kaj rat_dataset_new() -> Dataset {
+  ferot Dataset { st: rch_dataset_make() };
+}
+
+kaj rch_dataset_set_name_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_from_text(text));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_dataset_set_name_line(st: songkhya, line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_copy(line.st));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_dataset_push_point(st: songkhya, x: doshomik64,
+    y: doshomik64) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, 3);
+  dhoro cap: songkhya = rtw_w(st, 4);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap * 2);
+    dhoro op: songkhya = rtw_w(st, 2);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 16); } }
+    }
+    dhoro z: songkhya = rtw_wset(st, 2, np);
+    dhoro z2: songkhya = rtw_wset(st, 4, ncap);
+  }
+  dhoro rec: songkhya = rtw_w(st, 2) + n * 16;
+  dhoro a: songkhya = rch_f64_store(rec, 0, x);
+  dhoro b: songkhya = rch_f64_store(rec, 1, y);
+  ferot rtw_wset(st, 3, n + 1);
+}
+
+kaj rch_point_x(ds_st: songkhya, i: songkhya) -> doshomik64 {
+  dhoro rec: songkhya = rtw_w(ds_st, 2) + i * 16;
+  ferot rch_f64_at(rec, 0);
+}
+
+kaj rch_point_y(ds_st: songkhya, i: songkhya) -> doshomik64 {
+  dhoro rec: songkhya = rtw_w(ds_st, 2) + i * 16;
+  ferot rch_f64_at(rec, 1);
+}
+
+kaj rch_dataset_set_marker(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_MARKER_CUSTOM { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 5, kind);
+  ferot 1;
+}
+
+kaj rch_dataset_set_marker_custom(st: songkhya,
+    cp: songkhya) -> songkhya {
+  jodi cp < 0 { ferot 0; }
+  jodi cp > 1114111 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 6, cp);
+  dhoro b: songkhya = rtw_wset(st, 5, RAT_MARKER_CUSTOM);
+  ferot 1;
+}
+
+kaj rch_dataset_set_graph_type(st: songkhya,
+    kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_GRAPH_AREA { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 7, kind);
+  ferot 1;
+}
+
+kaj rch_dataset_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rch_dataset_make();
+  jodi src == 0 { ferot st; }
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(src, 1));
+  jodi rtw_w(src, 1) != 0 {
+    dhoro b: songkhya = rtw_wset(st, 0, rch_line_copy(rtw_w(src, 0)));
+  }
+  dhoro c: songkhya = rtw_wset(st, 5, rtw_w(src, 5));
+  dhoro d: songkhya = rtw_wset(st, 6, rtw_w(src, 6));
+  dhoro e: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro f: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro g: songkhya = rtw_wset(st, 9, rtw_w(src, 9));
+  dhoro h: songkhya = rtw_wset(st, 10, rtw_w(src, 10));
+  dhoro k: songkhya = rtw_wset(st, 11, rtw_w(src, 11));
+  dhoro n: songkhya = rtw_w(src, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro px: doshomik64 = rch_point_x(src, i);
+    dhoro py: doshomik64 = rch_point_y(src, i);
+    dhoro p: songkhya = rch_dataset_push_point(st, px, py);
+    i = i + 1;
+  }
+  ferot st;
+}
+
+// ---- Chart construction ----
+
+// upstream Chart::new(vec![]): no block, default axes,
+// blank style, hidden-legend Ratio(1, 4) both ways,
+// legend position TopRight. (Chart::default upstream
+// differs -- no legend, zero constraints -- and is not
+// modelled; rat_chart_new is the Chart::new shape.)
+kaj rch_chart_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(17);
+  dhoro a: songkhya = rtw_wset(st, 3, rch_axis_make());
+  dhoro b: songkhya = rtw_wset(st, 4, rch_axis_make());
+  dhoro c: songkhya = rtw_style_blank(st, 7);
+  dhoro d: songkhya = rtw_wset(st, 10, RAT_LEGEND_TOP_RIGHT);
+  dhoro e: songkhya = rtw_wset(st, 11, RAT_CON_RATIO);
+  dhoro f: songkhya = rtw_wset(st, 12, 1);
+  dhoro g: songkhya = rtw_wset(st, 13, 4);
+  dhoro h: songkhya = rtw_wset(st, 14, RAT_CON_RATIO);
+  dhoro k: songkhya = rtw_wset(st, 15, 1);
+  dhoro m: songkhya = rtw_wset(st, 16, 4);
+  ferot st;
+}
+
+kaj rat_chart_new() -> Chart {
+  ferot Chart { st: rch_chart_make() };
+}
+
+kaj rch_chart_push_dataset(st: songkhya, ds_st: songkhya) -> songkhya {
+  ferot rch_push1(st, 0, 1, 2, rch_dataset_copy(ds_st));
+}
+
+kaj rch_chart_set_x_axis(st: songkhya, axis_st: songkhya) -> songkhya {
+  ferot rtw_wset(st, 3, rch_axis_copy(axis_st));
+}
+
+kaj rch_chart_set_y_axis(st: songkhya, axis_st: songkhya) -> songkhya {
+  ferot rtw_wset(st, 4, rch_axis_copy(axis_st));
+}
+
+kaj rch_chart_set_legend_position(st: songkhya,
+    kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_LEGEND_NONE { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 10, kind);
+  ferot 1;
+}
+
+kaj rch_con_kind_ok(kind: songkhya) -> songkhya {
+  jodi kind < RAT_CON_LENGTH { ferot 0; }
+  jodi kind > RAT_CON_FILL { ferot 0; }
+  ferot 1;
+}
+
+kaj rch_chart_set_hidden(st: songkhya, w_kind: songkhya,
+    w_a: songkhya, w_b: songkhya, h_kind: songkhya,
+    h_a: songkhya, h_b: songkhya) -> songkhya {
+  jodi rch_con_kind_ok(w_kind) == 0 { ferot 0; }
+  jodi rch_con_kind_ok(h_kind) == 0 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 11, w_kind);
+  dhoro b: songkhya = rtw_wset(st, 12, rtw_max(w_a, 0));
+  dhoro c: songkhya = rtw_wset(st, 13, rtw_max(w_b, 0));
+  dhoro d: songkhya = rtw_wset(st, 14, h_kind);
+  dhoro e: songkhya = rtw_wset(st, 15, rtw_max(h_a, 0));
+  dhoro f: songkhya = rtw_wset(st, 16, rtw_max(h_b, 0));
+  ferot 1;
+}
+
+// size one hidden-legend constraint allows in avail
+// cells: the upstream Layout flex-start result for a
+// lone constraint (Min and Fill grow to the whole
+// extent, which is why Min always shows the legend)
+kaj rch_con_size(kind: songkhya, a: songkhya, b: songkhya,
+    avail: songkhya) -> songkhya {
+  jodi avail <= 0 { ferot 0; }
+  jodi kind == RAT_CON_LENGTH { ferot a; }
+  jodi kind == RAT_CON_MAX { ferot a; }
+  jodi kind == RAT_CON_PERCENTAGE { ferot avail * a / 100; }
+  jodi kind == RAT_CON_RATIO {
+    jodi b <= 0 { ferot 0; }
+    ferot avail * a / b;
+  }
+  ferot avail;
+}
+
+// ---- legend layout ----
+
+// upstream Chart::layout legend part +
+// LegendPosition::layout. Writes into lay (5 words):
+// 0 has_legend 1 x 2 y 3 width 4 height. x_title_w /
+// y_title_w are the shown axis title widths (0 when a
+// title is absent or did not fit), as upstream passes
+// them. A legend wider or taller than the graph area
+// is hidden (upstream u16 subtraction wraps there).
+kaj rch_legend_layout(lay: songkhya, st: songkhya,
+    gx: songkhya, gy: songkhya, gw: songkhya, gh: songkhya,
+    x_title_w: songkhya, y_title_w: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(lay, 0, 0);
+  dhoro pos: songkhya = rtw_w(st, 10);
+  jodi pos == RAT_LEGEND_NONE { ferot 0; }
+  dhoro bodlano inner_w: songkhya = 0;
+  dhoro bodlano named: songkhya = 0;
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro ds: songkhya = rch_at(st, 0, i);
+    jodi rtw_w(ds, 1) != 0 {
+      named = named + 1;
+      dhoro nw: songkhya = rch_line_width(rtw_w(ds, 0));
+      jodi nw > inner_w { inner_w = nw; }
+    }
+    i = i + 1;
+  }
+  jodi named == 0 { ferot 0; }
+  jodi inner_w == 0 { ferot 0; }
+  dhoro legend_w: songkhya = inner_w + 2;
+  dhoro legend_h: songkhya = named + 2;
+  dhoro max_w: songkhya = rch_con_size(rtw_w(st, 11),
+    rtw_w(st, 12), rtw_w(st, 13), gw);
+  dhoro max_h: songkhya = rch_con_size(rtw_w(st, 14),
+    rtw_w(st, 15), rtw_w(st, 16), gh);
+  jodi legend_w > max_w { ferot 0; }
+  jodi legend_h > max_h { ferot 0; }
+  jodi legend_w > gw { ferot 0; }
+  jodi legend_h > gh { ferot 0; }
+  dhoro bodlano margin: songkhya = gh - legend_h;
+  jodi x_title_w != 0 { margin = margin - 1; }
+  jodi y_title_w != 0 { margin = margin - 1; }
+  jodi margin < 0 { ferot 0; }
+  dhoro right: songkhya = gx + gw;
+  dhoro bottom: songkhya = gy + gh;
+  dhoro bodlano lx: songkhya = gx;
+  dhoro bodlano ly: songkhya = gy;
+  jodi pos == RAT_LEGEND_TOP_RIGHT {
+    lx = right - legend_w;
+    jodi legend_w + y_title_w > gw { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_TOP_LEFT {
+    jodi y_title_w != 0 { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_TOP {
+    dhoro off: songkhya = (gw - legend_w) / 2;
+    lx = gx + off;
+    jodi gx + y_title_w > off { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_LEFT {
+    dhoro bodlano off2: songkhya = (gh - legend_h) / 2;
+    jodi y_title_w != 0 { off2 = off2 + 1; }
+    jodi x_title_w != 0 { off2 = rtw_sub(off2, 1); }
+    ly = gy + off2;
+  }
+  jodi pos == RAT_LEGEND_RIGHT {
+    dhoro bodlano off3: songkhya = (gh - legend_h) / 2;
+    jodi y_title_w != 0 { off3 = off3 + 1; }
+    jodi x_title_w != 0 { off3 = rtw_sub(off3, 1); }
+    lx = right - legend_w;
+    ly = gy + off3;
+  }
+  jodi pos == RAT_LEGEND_BOTTOM_LEFT {
+    ly = bottom - legend_h;
+    jodi x_title_w + legend_w > gw { ly = ly - 1; }
+  }
+  jodi pos == RAT_LEGEND_BOTTOM_RIGHT {
+    lx = right - legend_w;
+    ly = bottom - legend_h;
+    jodi x_title_w != 0 { ly = ly - 1; }
+  }
+  jodi pos == RAT_LEGEND_BOTTOM {
+    lx = gx + (gw - legend_w) / 2;
+    ly = bottom - legend_h;
+    jodi lx + legend_w > right - x_title_w { ly = ly - 1; }
+  }
+  dhoro a: songkhya = rtw_wset(lay, 0, 1);
+  dhoro b: songkhya = rtw_wset(lay, 1, lx);
+  dhoro c: songkhya = rtw_wset(lay, 2, ly);
+  dhoro d: songkhya = rtw_wset(lay, 3, legend_w);
+  dhoro e: songkhya = rtw_wset(lay, 4, legend_h);
+  ferot 1;
+}
+
+// ---- axis labels ----
+
+// upstream render_x_labels: first label in its
+// alignment-dependent area, middle labels centred in
+// equal ticks (the >3 labels quirk), last label right
+// aligned at the graph edge. Fewer than two labels
+// render nothing.
+kaj rch_render_x_labels(buf: &bodlano Buffer, x_st: songkhya,
+    label_y: songkhya, chart_x: songkhya, gx: songkhya,
+    gw: songkhya) -> songkhya {
+  jodi label_y < 0 { ferot 0; }
+  dhoro n: songkhya = rtw_w(x_st, 5);
+  jodi n < 2 { ferot 0; }
+  dhoro tick: songkhya = gw / n;
+  dhoro align: songkhya = rtw_w(x_st, 7);
+  dhoro first: songkhya = rch_at(x_st, 4, 0);
+  dhoro first_w: songkhya = rch_line_width(first);
+  dhoro bodlano min_x: songkhya = chart_x;
+  dhoro bodlano max_x: songkhya = gx;
+  dhoro bodlano first_align: songkhya = RAT_ALIGN_RIGHT;
+  jodi align == RAT_ALIGN_CENTER {
+    max_x = gx + rtw_min(tick, first_w);
+    first_align = RAT_ALIGN_CENTER;
+  }
+  jodi align == RAT_ALIGN_RIGHT {
+    min_x = rtw_sub(gx, 1);
+    max_x = gx + tick;
+    first_align = RAT_ALIGN_LEFT;
+  }
+  dhoro r0: songkhya = rch_render_line(buf, min_x, label_y,
+    rtw_sub(max_x, min_x), first, first_align, 0, 1);
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon i + 1 < n {
+    dhoro lx: songkhya = gx + i * tick + 1;
+    dhoro label: songkhya = rch_at(x_st, 4, i);
+    dhoro r: songkhya = rch_render_line(buf, lx, label_y,
+      rtw_sub(tick, 1), label, RAT_ALIGN_CENTER, 0, 1);
+    i = i + 1;
+  }
+  dhoro last: songkhya = rch_at(x_st, 4, n - 1);
+  dhoro r1: songkhya = rch_render_line(buf, gx + gw - tick,
+    label_y, tick, last, RAT_ALIGN_RIGHT, 0, 1);
+  ferot 1;
+}
+
+// upstream render_y_labels: labels bottom to top,
+// spaced by graph height, in the column left of the
+// axis with the axis labels_alignment. Fewer than two
+// labels render nothing.
+kaj rch_render_y_labels(buf: &bodlano Buffer, y_st: songkhya,
+    label_x: songkhya, chart_x: songkhya, gx: songkhya,
+    gy: songkhya, gh: songkhya) -> songkhya {
+  jodi label_x < 0 { ferot 0; }
+  dhoro n: songkhya = rtw_w(y_st, 5);
+  jodi n < 2 { ferot 0; }
+  dhoro w: songkhya = rtw_sub(rtw_sub(gx, chart_x), 1);
+  dhoro align: songkhya = rtw_w(y_st, 7);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro dy: songkhya = i * (gh - 1) / (n - 1);
+    dhoro row: songkhya = gy + gh - 1 - dy;
+    dhoro label: songkhya = rch_at(y_st, 4, i);
+    dhoro r: songkhya = rch_render_line(buf, label_x, row, w,
+      label, align, 0, 1);
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// one axis line cell: symbol with the axis style
+// patched over the cell, upstream set_symbol+set_style
+kaj rch_axis_cell(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, glyph: &lekha, axis_st: songkhya) -> songkhya {
+  dhoro style: Style = rtw_style_at(axis_st, 8);
+  ferot buf.set_string(x, y, glyph, &style);
+}
+
+// ---- dataset painting through the canvas contract ----
+
+// upstream paint closure per dataset: switch marker,
+// draw all points, then the graph-type segments, in
+// the dataset fg (Reset when unset). Bar lines run
+// from y = 0; Area segments are filled lines.
+kaj rch_paint_dataset(ctx: songkhya, ds: songkhya) -> songkhya {
+  dhoro m: songkhya = rcv_ctx_marker(ctx, rtw_w(ds, 5),
+    rtw_w(ds, 6));
+  dhoro bodlano color: songkhya = rtw_w(ds, 8);
+  jodi color == 0 - 1 { color = RAT_COLOR_RESET; }
+  dhoro n: songkhya = rtw_w(ds, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro px: doshomik64 = rch_point_x(ds, i);
+    dhoro py: doshomik64 = rch_point_y(ds, i);
+    dhoro d: songkhya = rcv_ctx_draw_point(ctx, px, py, color);
+    i = i + 1;
+  }
+  dhoro graph: songkhya = rtw_w(ds, 7);
+  jodi graph == RAT_GRAPH_LINE {
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j + 1 < n {
+      dhoro x1: doshomik64 = rch_point_x(ds, j);
+      dhoro y1: doshomik64 = rch_point_y(ds, j);
+      dhoro x2: doshomik64 = rch_point_x(ds, j + 1);
+      dhoro y2: doshomik64 = rch_point_y(ds, j + 1);
+      dhoro d2: songkhya = rcv_ctx_draw_line(ctx, x1, y1, x2, y2,
+        color);
+      j = j + 1;
+    }
+  }
+  jodi graph == RAT_GRAPH_BAR {
+    dhoro bodlano j2: songkhya = 0;
+    jotokkhon j2 < n {
+      dhoro bx: doshomik64 = rch_point_x(ds, j2);
+      dhoro by: doshomik64 = rch_point_y(ds, j2);
+      dhoro zero: doshomik64 = 0.0;
+      dhoro d3: songkhya = rcv_ctx_draw_line(ctx, bx, zero, bx, by,
+        color);
+      j2 = j2 + 1;
+    }
+  }
+  jodi graph == RAT_GRAPH_AREA {
+    dhoro bodlano j3: songkhya = 0;
+    jotokkhon j3 + 1 < n {
+      dhoro ax1: doshomik64 = rch_point_x(ds, j3);
+      dhoro ay1: doshomik64 = rch_point_y(ds, j3);
+      dhoro ax2: doshomik64 = rch_point_x(ds, j3 + 1);
+      dhoro ay2: doshomik64 = rch_point_y(ds, j3 + 1);
+      dhoro fill_y: doshomik64 = rch_f64_at(ds, 11);
+      dhoro d4: songkhya = rcv_draw_filled_to(ctx, ax1, ay1,
+        ax2, ay2, fill_y, color);
+      j3 = j3 + 1;
+    }
+  }
+  ferot 1;
+}
+
+// ---- render ----
+
+// upstream Widget::render for &Chart. Returns 0 when
+// the area clipped to the buffer is empty, else 1
+// (style and block paint even when nothing else does),
+// the other widgets' convention.
+kaj rch_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro chart_style: Style = rtw_style_at(st, 7);
+  dhoro ss: songkhya = buf.set_style(&clipped, &chart_style);
+  dhoro bodlano inner: Rect = rat_rect_new(clipped.x(), clipped.y(),
+    clipped.width(), clipped.height());
+  jodi rtw_w(st, 6) != 0 {
+    dhoro br: songkhya = rtw_block_render(rtw_w(st, 5), buf,
+      &clipped);
+    inner = rtw_block_inner(rtw_w(st, 5), &clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro x_st: songkhya = rtw_w(st, 3);
+  dhoro y_st: songkhya = rtw_w(st, 4);
+  // style sampled at the area corner after the block,
+  // upstream original_style: titles and the legend
+  // reset to it over the canvas. Unset (-1) reads as
+  // Reset, the upstream cell default.
+  dhoro bodlano orig_fg: songkhya = buf.cell_fg(clipped.x(),
+    clipped.y());
+  jodi orig_fg == 0 - 1 { orig_fg = RAT_COLOR_RESET; }
+  dhoro bodlano orig_bg: songkhya = buf.cell_bg(clipped.x(),
+    clipped.y());
+  jodi orig_bg == 0 - 1 { orig_bg = RAT_COLOR_RESET; }
+  dhoro orig_mod: songkhya = buf.cell_modifier(clipped.x(),
+    clipped.y());
+  dhoro original: Style = rtw_style_from(orig_fg, orig_bg, orig_mod);
+  // ---- layout (upstream Chart::layout) ----
+  dhoro chart_x: songkhya = inner.x();
+  dhoro chart_y: songkhya = inner.y();
+  dhoro chart_w: songkhya = inner.width();
+  dhoro chart_h: songkhya = inner.height();
+  dhoro bodlano cx: songkhya = chart_x;
+  dhoro bodlano cy: songkhya = chart_y + chart_h - 1;
+  dhoro bodlano label_x_row: songkhya = 0 - 1;
+  jodi rtw_w(x_st, 5) > 0 {
+    jodi cy > chart_y {
+      label_x_row = cy;
+      cy = cy - 1;
+    }
+  }
+  dhoro bodlano label_y_col: songkhya = 0 - 1;
+  dhoro bodlano has_y: songkhya = 0;
+  jodi rtw_w(y_st, 5) > 0 {
+    label_y_col = cx;
+    has_y = 1;
+  }
+  cx = cx + rch_left_label_width(x_st, y_st, chart_w, has_y);
+  dhoro bodlano axis_x_row: songkhya = 0 - 1;
+  jodi rtw_w(x_st, 5) > 0 {
+    jodi cy > chart_y {
+      axis_x_row = cy;
+      cy = cy - 1;
+    }
+  }
+  dhoro bodlano axis_y_col: songkhya = 0 - 1;
+  jodi rtw_w(y_st, 5) > 0 {
+    jodi cx + 1 < chart_x + chart_w {
+      axis_y_col = cx;
+      cx = cx + 1;
+    }
+  }
+  dhoro gx: songkhya = cx;
+  dhoro gy: songkhya = chart_y;
+  dhoro gw: songkhya = rtw_sub(chart_x + chart_w, cx);
+  dhoro gh: songkhya = cy - chart_y + 1;
+  // axis titles, only when they fit
+  dhoro bodlano title_x_col: songkhya = 0 - 1;
+  dhoro bodlano title_x_w: songkhya = 0;
+  jodi rtw_w(x_st, 1) != 0 {
+    dhoro tw: songkhya = rch_line_width(rtw_w(x_st, 0));
+    jodi tw < gw {
+      jodi gh > 2 {
+        title_x_col = gx + gw - tw;
+        title_x_w = tw;
+      }
+    }
+  }
+  dhoro bodlano title_y_col: songkhya = 0 - 1;
+  dhoro bodlano title_y_w: songkhya = 0;
+  jodi rtw_w(y_st, 1) != 0 {
+    dhoro tw2: songkhya = rch_line_width(rtw_w(y_st, 0));
+    jodi tw2 + 1 < gw {
+      jodi gh > 2 {
+        title_y_col = gx;
+        title_y_w = tw2;
+      }
+    }
+  }
+  dhoro lay: songkhya = rtw_buf(5);
+  dhoro lg: songkhya = rch_legend_layout(lay, st, gx, gy, gw, gh,
+    title_x_w, title_y_w);
+  // ---- labels, then axis lines ----
+  dhoro xl: songkhya = rch_render_x_labels(buf, x_st, label_x_row,
+    chart_x, gx, gw);
+  dhoro yl: songkhya = rch_render_y_labels(buf, y_st, label_y_col,
+    chart_x, gx, gy, gh);
+  jodi axis_x_row >= 0 {
+    dhoro bodlano ax: songkhya = gx;
+    jotokkhon ax < gx + gw {
+      dhoro c1: songkhya = rch_axis_cell(buf, ax, axis_x_row, "─",
+        x_st);
+      ax = ax + 1;
+    }
+  }
+  jodi axis_y_col >= 0 {
+    dhoro bodlano ay: songkhya = gy;
+    jotokkhon ay < gy + gh {
+      dhoro c2: songkhya = rch_axis_cell(buf, axis_y_col, ay, "│",
+        y_st);
+      ay = ay + 1;
+    }
+  }
+  jodi axis_x_row >= 0 {
+    jodi axis_y_col >= 0 {
+      dhoro c3: songkhya = rch_axis_cell(buf, axis_y_col,
+        axis_x_row, "└", x_st);
+    }
+  }
+  // ---- datasets through the internal canvas ----
+  // Canvas::default marker is Braille upstream; every
+  // dataset switches the marker before drawing, so the
+  // initial marker only matters with no datasets.
+  dhoro bx0: doshomik64 = rch_f64_at(x_st, 2);
+  dhoro bx1: doshomik64 = rch_f64_at(x_st, 3);
+  dhoro by0: doshomik64 = rch_f64_at(y_st, 2);
+  dhoro by1: doshomik64 = rch_f64_at(y_st, 3);
+  dhoro ctx: songkhya = rcv_ctx_new(gw, gh, bx0, bx1, by0, by1,
+    RAT_MARKER_BRAILLE, 0);
+  dhoro dn: songkhya = rtw_w(st, 1);
+  dhoro bodlano di: songkhya = 0;
+  jotokkhon di < dn {
+    dhoro ds: songkhya = rch_at(st, 0, di);
+    dhoro pd: songkhya = rch_paint_dataset(ctx, ds);
+    di = di + 1;
+  }
+  dhoro graph_area: Rect = rat_rect_new(gx, gy, gw, gh);
+  dhoro cr: songkhya = rcv_ctx_render(ctx, buf, &graph_area);
+  // ---- axis titles over the canvas ----
+  jodi title_x_col >= 0 {
+    dhoro trow: songkhya = gy + gh - 1;
+    dhoro tarea: Rect = rat_rect_new(title_x_col, trow, title_x_w, 1);
+    dhoro ts: songkhya = buf.set_style(&tarea, &original);
+    dhoro tr: songkhya = rch_render_line(buf, title_x_col, trow,
+      title_x_w, rtw_w(x_st, 0), RAT_ALIGN_LEFT, 0, 0);
+  }
+  jodi title_y_col >= 0 {
+    dhoro tarea2: Rect = rat_rect_new(title_y_col, gy, title_y_w, 1);
+    dhoro ts2: songkhya = buf.set_style(&tarea2, &original);
+    dhoro tr2: songkhya = rch_render_line(buf, title_y_col, gy,
+      title_y_w, rtw_w(y_st, 0), RAT_ALIGN_LEFT, 0, 0);
+  }
+  // ---- legend over the canvas ----
+  jodi rtw_w(lay, 0) != 0 {
+    dhoro lx: songkhya = rtw_w(lay, 1);
+    dhoro ly: songkhya = rtw_w(lay, 2);
+    dhoro lw: songkhya = rtw_w(lay, 3);
+    dhoro lh: songkhya = rtw_w(lay, 4);
+    dhoro larea: Rect = rat_rect_new(lx, ly, lw, lh);
+    dhoro ls: songkhya = buf.set_style(&larea, &original);
+    dhoro bodlano lblock: Block = rat_block_bordered();
+    dhoro lb: songkhya = rtw_block_render(lblock.st, buf, &larea);
+    dhoro bodlano row: songkhya = 0;
+    dhoro bodlano li: songkhya = 0;
+    jotokkhon li < dn {
+      dhoro lds: songkhya = rch_at(st, 0, li);
+      jodi rtw_w(lds, 1) != 0 {
+        dhoro name_line: Line = Line { st: rtw_w(lds, 0) };
+        dhoro nr: songkhya = rch_render_line(buf, lx + 1,
+          ly + 1 + row, lw - 2, rtw_w(lds, 0),
+          name_line.alignment(), lds + 64, 1);
+        row = row + 1;
+      }
+      li = li + 1;
+    }
+  }
+  ferot 1;
+}
+
+kaj rat_chart_render(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rch_render(chart.st, buf, area);
+}
+
+// ---- chart aliases (Banglish + Bangla, 1:1:1) ----
+// Type and method names stay English, as in Step 1.
+kaj rat_axis_notun() -> Axis {
+  ferot rat_axis_new();
+}
+কাজ রাট_অক্ষ_নতুন() -> Axis {
+  ferot rat_axis_new();
+}
+kaj rat_dataset_notun() -> Dataset {
+  ferot rat_dataset_new();
+}
+কাজ রাট_ডেটাসেট_নতুন() -> Dataset {
+  ferot rat_dataset_new();
+}
+kaj rat_chart_notun() -> Chart {
+  ferot rat_chart_new();
+}
+কাজ রাট_চার্ট_নতুন() -> Chart {
+  ferot rat_chart_new();
+}
+kaj rat_chart_anko(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_chart_render(chart, buf, area);
+}
+কাজ রাট_চার্ট_লেখা_করো(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_chart_render(chart, buf, area);
 }

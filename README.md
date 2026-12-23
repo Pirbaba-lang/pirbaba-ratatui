@@ -9,12 +9,12 @@ docs/PIRBABA_PROBLEMS.md).
 Against ratatui **0.30.2** on released Pirbaba
 **0.13.1**: layout, style, text, buffer, symbols, the
 Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/
-LineGauge/Sparkline/BarChart widgets (with
+LineGauge/Sparkline/BarChart/Canvas/Chart widgets (with
 ListState/TableState/ScrollbarState), Terminal/Frame
 over a test backend, and an ANSI diff emitter.
-Everything else (Chart, Canvas, calendar, macros,
-crossterm and events) is missing and listed honestly
-in [docs/PARITY.md](docs/PARITY.md).
+Everything else (calendar, macros, crossterm and
+events) is missing and listed honestly in
+[docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
 
@@ -53,8 +53,10 @@ keep their upstream English names (Rect, Layout,
 Style, Span, Line, Text, Buffer, Cell, Block,
 Paragraph, List, ListItem, ListState, Table, Row,
 TableState, Tabs, Scrollbar, ScrollbarState, Gauge,
-LineGauge, Sparkline, BarChart, BarGroup, Bar,
-Terminal, Frame; the table cell is TableCell because
+LineGauge, Sparkline, BarChart, BarGroup, Bar, Canvas,
+Points, CanvasLine, FilledLine, Rectangle, Circle, Map,
+Chart, Axis, Dataset, Terminal, Frame; the table cell
+is TableCell because
 Cell is the
 buffer cell and Pirbaba has no type aliases);
 constructors and entry points are `rat_*` free
@@ -64,14 +66,15 @@ functions with Banglish and Bangla aliases.
 
 - `examples/demo` — dashboard scene (layout split,
   bordered blocks, Tabs, List, Table, styled
-  paragraph, Scrollbar, Gauge, Sparkline, BarChart)
-  through Terminal/Frame, printed as a snapshot.
+  paragraph, Scrollbar, Gauge, Sparkline, BarChart,
+  Canvas world map, Chart) through Terminal/Frame,
+  printed as a snapshot.
 - `examples/consumer` — small downstream consumer
   proof; prints one deterministic line.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 39 fixed scenes rendered by this package
+  harness: 51 fixed scenes rendered by this package
   and by real ratatui 0.30.2, compared byte for byte.
 
 ```sh
@@ -85,23 +88,21 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/cases/scenes and runs the
 counted cases, the other builds the real-ratatui oracle
-and diffs the 39 scenes.
+and diffs the 51 scenes.
 
 ## Status
 
-0.3.0, Step 3 widgets breadth. Proven in CI run
-51227654300 (commit 76925ed, Pirbaba 0.13.1, both jobs
-green): in-binary cases PASS 689/689 (413 Steps 1-2 +
-95 Gauge/LineGauge + 95 Sparkline + 86 BarChart),
-run_tests 20/20, differential scenes exact 39/39 vs
-real ratatui 0.30.2 (25 earlier + 14 new).
-Free-function aliases: 66 English / 66 Banglish / 66
+0.4.0, Step 4 Chart + Canvas. Cases PASS 861/861
+(689 Steps 1-3 + 90 Canvas + 82 Chart), run_tests
+22/22, differential scenes exact 51/51 vs real
+ratatui 0.30.2 (39 earlier + 7 Canvas + 5 Chart) —
+CI verdict recorded in CHANGELOG.md.
+Free-function aliases: 78 English / 78 Banglish / 78
 Bangla (type names English-only, CL1; method names
-English-only). Parity vs 0.30.2: 17 have / 18 partial /
-10 missing (docs/PARITY.md). Compiler problems RT1-RT5
-in docs/PIRBABA_PROBLEMS.md; Step 3 found RT4 (12
-argument-word cap) and RT5 (inline doshomik64
-expression miscompile).
+English-only). Parity vs 0.30.2: 17 have / 20 partial /
+8 missing (docs/PARITY.md). Compiler problems RT1-RT6
+in docs/PIRBABA_PROBLEMS.md; Step 4 found RT6 (no
+sin/cos in std; Circle uses a Taylor workaround).
 The layout solver is a documented deterministic
 approximation, not upstream's cassowary solver; it
 matches on unambiguous constraint sets (the

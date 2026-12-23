@@ -781,6 +781,314 @@ kaj scene_barchart_labels() -> songkhya {
   ferot print_scene("barchart-labels", &buf);
 }
 
+// Canvas scenes for tools/scenes/main.prr. Coordinator:
+// add the scene fns before mul and call them in order
+// after scene_barchart_labels (r40..r46). print_scene
+// already exists there. Snapshots are symbols only, so
+// colors are exercised in the cases, not here; the
+// oracle fragment (oracle.rs.txt) renders the identical
+// scenes with real ratatui 0.30.2. The map scene needs
+// the world-data slice; drop it on both sides together
+// if that slice does not land.
+kaj scene_canvas_points_braille() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a1: songkhya = cv.x_bounds(0.0, 10.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0, 10.0);
+  dhoro bodlano pts: Points = rat_points_new(RAT_COLOR_RED);
+  dhoro p1: songkhya = pts.push(0.0, 0.0);
+  dhoro p2: songkhya = pts.push(1.0, 3.0);
+  dhoro p3: songkhya = pts.push(2.0, 5.0);
+  dhoro p4: songkhya = pts.push(3.0, 6.0);
+  dhoro p5: songkhya = pts.push(4.0, 6.5);
+  dhoro p6: songkhya = pts.push(5.0, 6.0);
+  dhoro p7: songkhya = pts.push(6.0, 5.0);
+  dhoro p8: songkhya = pts.push(7.0, 3.0);
+  dhoro p9: songkhya = pts.push(8.0, 1.0);
+  dhoro pa: songkhya = pts.push(10.0, 10.0);
+  dhoro d: songkhya = cv.draw_points(&pts);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-points-braille", &buf);
+}
+kaj scene_canvas_line() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a1: songkhya = cv.x_bounds(0.0, 20.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0, 10.0);
+  dhoro bodlano l1: CanvasLine = rat_canvas_line_new(0.0, 0.0, 20.0, 10.0, RAT_COLOR_RED);
+  dhoro d1: songkhya = cv.draw_line(&l1);
+  dhoro bodlano l2: CanvasLine = rat_canvas_line_new(0.0, 10.0, 20.0, 0.0, RAT_COLOR_GREEN);
+  dhoro d2: songkhya = cv.draw_line(&l2);
+  dhoro bodlano fl: FilledLine = rat_filled_line_new(2.0, 2.0, 18.0, 6.0, RAT_COLOR_BLUE);
+  dhoro d3: songkhya = cv.layer();
+  dhoro d4: songkhya = cv.draw_filled_line(&fl);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-line", &buf);
+}
+kaj scene_canvas_rectangle() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a1: songkhya = cv.x_bounds(0.0, 20.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0, 10.0);
+  dhoro bodlano outer: Rectangle = rat_rectangle_new(2.0, 1.0, 16.0, 8.0, RAT_COLOR_RED);
+  dhoro d1: songkhya = cv.draw_rectangle(&outer);
+  dhoro bodlano inner: Rectangle = rat_rectangle_new(6.0, 3.0, 8.0, 4.0, RAT_COLOR_GREEN);
+  dhoro d2: songkhya = cv.draw_rectangle(&inner);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-rectangle", &buf);
+}
+kaj scene_canvas_circle() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 10);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 10);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a1: songkhya = cv.x_bounds(0.0 - 10.0, 10.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0 - 10.0, 10.0);
+  dhoro bodlano ci: Circle = rat_circle_new(0.0, 0.0, 8.0, RAT_COLOR_RED);
+  dhoro d: songkhya = cv.draw_circle(&ci);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-circle", &buf);
+}
+kaj scene_canvas_labels() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 8);
+  dhoro bodlano blk: Block = rat_block_bordered();
+  dhoro b1: songkhya = blk.title("Canvas");
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a0: songkhya = cv.block(&blk);
+  dhoro a1: songkhya = cv.x_bounds(0.0, 10.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0, 10.0);
+  dhoro bodlano ln: CanvasLine = rat_canvas_line_new(0.0, 0.0, 10.0, 10.0, RAT_COLOR_RED);
+  dhoro d: songkhya = cv.draw_line(&ln);
+  dhoro t1: songkhya = cv.print(0.0, 10.0, "top-left");
+  dhoro t2: songkhya = cv.print(5.0, 5.0, "mid");
+  dhoro t3: songkhya = cv.print(8.0, 0.0, "end");
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-labels", &buf);
+}
+kaj scene_canvas_halfblock() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a0: songkhya = cv.marker(RAT_MARKER_HALF_BLOCK);
+  dhoro a1: songkhya = cv.x_bounds(0.0, 20.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0, 10.0);
+  dhoro bodlano rc: Rectangle = rat_rectangle_new(2.0, 1.0, 16.0, 8.0, RAT_COLOR_RED);
+  dhoro d1: songkhya = cv.draw_rectangle(&rc);
+  dhoro bodlano ln: CanvasLine = rat_canvas_line_new(2.0, 1.0, 18.0, 9.0, RAT_COLOR_GREEN);
+  dhoro d2: songkhya = cv.draw_line(&ln);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-halfblock", &buf);
+}
+kaj scene_canvas_map_low() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(40, 15);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 40, 15);
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a0: songkhya = cv.marker(RAT_MARKER_DOT);
+  dhoro a1: songkhya = cv.x_bounds(0.0 - 180.0, 180.0);
+  dhoro a2: songkhya = cv.y_bounds(0.0 - 90.0, 90.0);
+  dhoro bodlano mp: Map = rat_map_new(RAT_MAP_LOW, RAT_COLOR_WHITE);
+  dhoro d: songkhya = cv.draw_map(&mp);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot print_scene("canvas-map-low", &buf);
+}
+
+// Chart scenes for tools/scenes/main.prr. Coordinator:
+// insert these fns before mul and add the five calls in
+// mul, in this order, matching the oracle:
+//   dhoro r40: songkhya = scene_chart_line();
+//   dhoro r41: songkhya = scene_chart_scatter();
+//   dhoro r42: songkhya = scene_chart_legend();
+//   dhoro r43: songkhya = scene_chart_two_datasets();
+//   dhoro r44: songkhya = scene_chart_bar();
+// (renumber to wherever the scene list ends when
+// integrating). print_scene already exists there.
+// print_scene prints snapshot rows only, so styles are
+// not visible here; the cases cover the style cells.
+// The scenes pin axis labels/titles with a block and
+// Braille line, scatter points, a bottom-left legend
+// under explicit hidden-legend constraints, two layered
+// datasets with different markers, and the bar graph.
+kaj scene_chart_line() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(40, 16);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 40, 16);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Line");
+  dhoro bodlano ds: Dataset = rat_dataset_new();
+  dhoro d1: songkhya = ds.name("sin");
+  dhoro d2: songkhya = ds.marker(RAT_MARKER_BRAILLE);
+  dhoro d3: songkhya = ds.graph_type(RAT_GRAPH_LINE);
+  dhoro bodlano cyan: Style = rat_style_new();
+  dhoro d4: songkhya = cyan.fg(rat_color_named(RAT_COLOR_CYAN));
+  dhoro d5: songkhya = ds.style(&cyan);
+  dhoro p1: songkhya = ds.push_point(0.0, 0.0);
+  dhoro p2: songkhya = ds.push_point(2.0, 3.0);
+  dhoro p3: songkhya = ds.push_point(4.0, 5.0);
+  dhoro p4: songkhya = ds.push_point(6.0, 4.0);
+  dhoro p5: songkhya = ds.push_point(8.0, 7.0);
+  dhoro p6: songkhya = ds.push_point(10.0, 10.0);
+  dhoro bodlano xa: Axis = rat_axis_new();
+  dhoro x1: songkhya = xa.title("X");
+  dhoro x2: songkhya = xa.bounds(0.0, 10.0);
+  dhoro x3: songkhya = xa.push_label("0");
+  dhoro x4: songkhya = xa.push_label("5");
+  dhoro x5: songkhya = xa.push_label("10");
+  dhoro bodlano ya: Axis = rat_axis_new();
+  dhoro y1: songkhya = ya.title("Y");
+  dhoro y2: songkhya = ya.bounds(0.0, 10.0);
+  dhoro y3: songkhya = ya.push_label("0");
+  dhoro y4: songkhya = ya.push_label("5");
+  dhoro y5: songkhya = ya.push_label("10");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro c1: songkhya = chart.block(&block);
+  dhoro c2: songkhya = chart.push_dataset(&ds);
+  dhoro c3: songkhya = chart.x_axis(&xa);
+  dhoro c4: songkhya = chart.y_axis(&ya);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("chart-line", &buf);
+}
+kaj scene_chart_scatter() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(36, 14);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 36, 14);
+  dhoro bodlano ds: Dataset = rat_dataset_new();
+  dhoro d1: songkhya = ds.name("pts");
+  dhoro d2: songkhya = ds.marker(RAT_MARKER_DOT);
+  dhoro d3: songkhya = ds.graph_type(RAT_GRAPH_SCATTER);
+  dhoro p1: songkhya = ds.push_point(1.0, 2.0);
+  dhoro p2: songkhya = ds.push_point(3.0, 6.0);
+  dhoro p3: songkhya = ds.push_point(5.0, 4.0);
+  dhoro p4: songkhya = ds.push_point(7.0, 9.0);
+  dhoro p5: songkhya = ds.push_point(9.0, 7.0);
+  dhoro bodlano xa: Axis = rat_axis_new();
+  dhoro x1: songkhya = xa.bounds(0.0, 10.0);
+  dhoro x2: songkhya = xa.push_label("0");
+  dhoro x3: songkhya = xa.push_label("5");
+  dhoro x4: songkhya = xa.push_label("10");
+  dhoro bodlano ya: Axis = rat_axis_new();
+  dhoro y1: songkhya = ya.bounds(0.0, 10.0);
+  dhoro y2: songkhya = ya.push_label("0");
+  dhoro y3: songkhya = ya.push_label("5");
+  dhoro y4: songkhya = ya.push_label("10");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro c1: songkhya = chart.push_dataset(&ds);
+  dhoro c2: songkhya = chart.x_axis(&xa);
+  dhoro c3: songkhya = chart.y_axis(&ya);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("chart-scatter", &buf);
+}
+kaj scene_chart_legend() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(40, 16);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 40, 16);
+  dhoro bodlano ds1: Dataset = rat_dataset_new();
+  dhoro d1: songkhya = ds1.name("alpha");
+  dhoro d2: songkhya = ds1.graph_type(RAT_GRAPH_LINE);
+  dhoro p1: songkhya = ds1.push_point(0.0, 1.0);
+  dhoro p2: songkhya = ds1.push_point(5.0, 6.0);
+  dhoro p3: songkhya = ds1.push_point(10.0, 3.0);
+  dhoro bodlano ds2: Dataset = rat_dataset_new();
+  dhoro e1: songkhya = ds2.name("beta");
+  dhoro e2: songkhya = ds2.graph_type(RAT_GRAPH_LINE);
+  dhoro q1: songkhya = ds2.push_point(0.0, 8.0);
+  dhoro q2: songkhya = ds2.push_point(5.0, 4.0);
+  dhoro q3: songkhya = ds2.push_point(10.0, 9.0);
+  dhoro bodlano xa: Axis = rat_axis_new();
+  dhoro x1: songkhya = xa.title("time");
+  dhoro x2: songkhya = xa.bounds(0.0, 10.0);
+  dhoro x3: songkhya = xa.push_label("0");
+  dhoro x4: songkhya = xa.push_label("5");
+  dhoro x5: songkhya = xa.push_label("10");
+  dhoro bodlano ya: Axis = rat_axis_new();
+  dhoro y1: songkhya = ya.bounds(0.0, 10.0);
+  dhoro y2: songkhya = ya.push_label("0");
+  dhoro y3: songkhya = ya.push_label("5");
+  dhoro y4: songkhya = ya.push_label("10");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro c1: songkhya = chart.push_dataset(&ds1);
+  dhoro c2: songkhya = chart.push_dataset(&ds2);
+  dhoro c3: songkhya = chart.x_axis(&xa);
+  dhoro c4: songkhya = chart.y_axis(&ya);
+  dhoro c5: songkhya = chart.legend_position(RAT_LEGEND_BOTTOM_LEFT);
+  dhoro c6: songkhya = chart.hidden_legend_constraints(
+    RAT_CON_RATIO, 1, 3, RAT_CON_RATIO, 1, 3);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("chart-legend", &buf);
+}
+kaj scene_chart_two_datasets() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(40, 20);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 40, 20);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Two");
+  dhoro bodlano ds1: Dataset = rat_dataset_new();
+  dhoro d1: songkhya = ds1.name("up");
+  dhoro d2: songkhya = ds1.marker(RAT_MARKER_BLOCK);
+  dhoro d3: songkhya = ds1.graph_type(RAT_GRAPH_LINE);
+  dhoro bodlano blue: Style = rat_style_new();
+  dhoro d4: songkhya = blue.fg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro d5: songkhya = ds1.style(&blue);
+  dhoro p1: songkhya = ds1.push_point(0.0, 0.0);
+  dhoro p2: songkhya = ds1.push_point(10.0, 10.0);
+  dhoro bodlano ds2: Dataset = rat_dataset_new();
+  dhoro e1: songkhya = ds2.name("down");
+  dhoro e2: songkhya = ds2.marker(RAT_MARKER_DOT);
+  dhoro e3: songkhya = ds2.graph_type(RAT_GRAPH_LINE);
+  dhoro bodlano red: Style = rat_style_new();
+  dhoro e4: songkhya = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro e5: songkhya = ds2.style(&red);
+  dhoro q1: songkhya = ds2.push_point(0.0, 10.0);
+  dhoro q2: songkhya = ds2.push_point(10.0, 0.0);
+  dhoro bodlano xa: Axis = rat_axis_new();
+  dhoro x1: songkhya = xa.bounds(0.0, 10.0);
+  dhoro x2: songkhya = xa.push_label("0");
+  dhoro x3: songkhya = xa.push_label("5");
+  dhoro x4: songkhya = xa.push_label("10");
+  dhoro bodlano ya: Axis = rat_axis_new();
+  dhoro y1: songkhya = ya.bounds(0.0, 10.0);
+  dhoro y2: songkhya = ya.push_label("0");
+  dhoro y3: songkhya = ya.push_label("5");
+  dhoro y4: songkhya = ya.push_label("10");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro c1: songkhya = chart.block(&block);
+  dhoro c2: songkhya = chart.push_dataset(&ds1);
+  dhoro c3: songkhya = chart.push_dataset(&ds2);
+  dhoro c4: songkhya = chart.x_axis(&xa);
+  dhoro c5: songkhya = chart.y_axis(&ya);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("chart-two-datasets", &buf);
+}
+kaj scene_chart_bar() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(36, 15);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 36, 15);
+  dhoro bodlano ds: Dataset = rat_dataset_new();
+  dhoro d1: songkhya = ds.name("bars");
+  dhoro d2: songkhya = ds.marker(RAT_MARKER_DOT);
+  dhoro d3: songkhya = ds.graph_type(RAT_GRAPH_BAR);
+  dhoro p1: songkhya = ds.push_point(1.0, 3.0);
+  dhoro p2: songkhya = ds.push_point(3.0, 7.0);
+  dhoro p3: songkhya = ds.push_point(5.0, 5.0);
+  dhoro p4: songkhya = ds.push_point(7.0, 9.0);
+  dhoro p5: songkhya = ds.push_point(9.0, 4.0);
+  dhoro bodlano xa: Axis = rat_axis_new();
+  dhoro x1: songkhya = xa.bounds(0.0, 10.0);
+  dhoro x2: songkhya = xa.push_label("0");
+  dhoro x3: songkhya = xa.push_label("5");
+  dhoro x4: songkhya = xa.push_label("10");
+  dhoro bodlano ya: Axis = rat_axis_new();
+  dhoro y1: songkhya = ya.bounds(0.0, 10.0);
+  dhoro y2: songkhya = ya.push_label("0");
+  dhoro y3: songkhya = ya.push_label("5");
+  dhoro y4: songkhya = ya.push_label("10");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro c1: songkhya = chart.push_dataset(&ds);
+  dhoro c2: songkhya = chart.x_axis(&xa);
+  dhoro c3: songkhya = chart.y_axis(&ya);
+  dhoro r: songkhya = chart.render(&bodlano buf, &area);
+  ferot print_scene("chart-bar", &buf);
+}
+
 kaj mul() -> songkhya {
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
@@ -821,5 +1129,17 @@ kaj mul() -> songkhya {
   dhoro r37: songkhya = scene_barchart_groups();
   dhoro r38: songkhya = scene_barchart_horizontal();
   dhoro r39: songkhya = scene_barchart_labels();
+  dhoro r40: songkhya = scene_canvas_points_braille();
+  dhoro r41: songkhya = scene_canvas_line();
+  dhoro r42: songkhya = scene_canvas_rectangle();
+  dhoro r43: songkhya = scene_canvas_circle();
+  dhoro r44: songkhya = scene_canvas_labels();
+  dhoro r45: songkhya = scene_canvas_halfblock();
+  dhoro r46: songkhya = scene_canvas_map_low();
+  dhoro r47: songkhya = scene_chart_line();
+  dhoro r48: songkhya = scene_chart_scatter();
+  dhoro r49: songkhya = scene_chart_legend();
+  dhoro r50: songkhya = scene_chart_two_datasets();
+  dhoro r51: songkhya = scene_chart_bar();
   ferot 0;
 }

@@ -1,5 +1,40 @@
 # Changelog
 
+## 0.4.0
+
+Step 4: Chart and Canvas, on released Pirbaba 0.13.1.
+
+- Canvas: x/y bounds, all markers (dot/block/bar/
+  half-block/braille/quadrant/sextant/octant/custom),
+  background color, block, layering with independent
+  symbol/fg/bg compositing, text labels, and the
+  Points/CanvasLine/FilledLine/Rectangle/Circle/Map
+  shapes (world-map data adapted from upstream,
+  MIT, re-encoded packed; low 1166 + high 5125 points
+  exact). The upstream paint closure becomes recorded
+  draw commands replayed at render; shape data is
+  copied at draw time. Circle trig is a Taylor-series
+  workaround (RT6: no sin/cos in std).
+- Chart/Axis/Dataset: scatter/line/bar/area graph
+  types with fill_to_y, per-dataset markers and
+  layering, axis titles/labels/alignment, legend at
+  all eight positions with hidden-legend constraints,
+  block and base style. Exact 0.30.2 layout, label and
+  legend arithmetic, quirks pinned.
+- Frame gains render_canvas/render_chart. Demo shows
+  a world map and a line chart; consumer extended.
+- Cases grow 689 -> 861; differential scenes 39 -> 51
+  vs real ratatui 0.30.2. Free-function aliases
+  66 -> 78 per language.
+- One new Pirbaba problem. RT6: std has no sin/cos
+  (or wider math surface), so Circle hand-rolls
+  Taylor trig. RT1-RT5 remain open with workarounds.
+
+Not yet: calendar, macros, Fill/Logo/Mascot, Flex
+layout, serde, and crossterm/event backends (the
+interactive backend waits on RT3). See
+docs/PARITY.md.
+
 ## 0.3.0
 
 Step 3: Gauge/LineGauge, Sparkline and BarChart, on

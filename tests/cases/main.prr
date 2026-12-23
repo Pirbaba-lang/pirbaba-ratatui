@@ -4088,6 +4088,999 @@ kaj barchart_cases(out: &bodlano nijlekha) -> songkhya {
   ferot p * 1000 + t;
 }
 
+// Canvas cases for tests/cases/main.prr. Coordinator:
+// call canvas_cases from mul like the other sections:
+//   r = canvas_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Returns pass * 1000 + total, counted by construction.
+// Expected snapshots are derived from the upstream
+// 0.3.2 canvas.rs / canvas/*.rs semantics by hand
+// (get_point rounding, marker resolutions, Bresenham,
+// layer compositing, label truncation; derivations in
+// the comments), cross-checked against upstream's own
+// canvas tests where they overlap (the marker
+// horizontal+vertical set, the circle, off-grid lines).
+// Snapshot literals keep trailing spaces. The map case
+// needs the world-data slice (rcv_map_*); drop it if
+// that slice does not land.
+kaj canvas_case_mk(marker: songkhya, x0: doshomik64,
+    x1: doshomik64, y0: doshomik64,
+    y1: doshomik64) -> Canvas {
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro a: songkhya = cv.marker(marker);
+  dhoro b: songkhya = cv.x_bounds(x0, x1);
+  dhoro c: songkhya = cv.y_bounds(y0, y1);
+  ferot cv;
+}
+kaj canvas_case_buf(cv: &Canvas, w: songkhya,
+    h: songkhya) -> Buffer {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(w, h);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, w, h);
+  dhoro r: songkhya = cv.render(&bodlano buf, &area);
+  ferot buf;
+}
+kaj canvas_case_snap(cv: &Canvas, w: songkhya, h: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano buf: Buffer = canvas_case_buf(cv, w, h);
+  ferot snap(&buf, out);
+}
+
+kaj canvas_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano cv: Canvas = rat_canvas_new();
+  dhoro bodlano buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano pts: Points = rat_points_new(RAT_COLOR_RED);
+  // ---- constants and defaults ----
+  t = t + 1; p = p + eq_num("canvas map low const", RAT_MAP_LOW, 0);
+  t = t + 1; p = p + eq_num("canvas map high const", RAT_MAP_HIGH, 1);
+  t = t + 1; p = p + eq_num("canvas default marker braille", cv.marker_kind(), RAT_MARKER_BRAILLE);
+  t = t + 1; p = p + eq_num("canvas default background reset", cv.background(), RAT_COLOR_RESET);
+  t = t + 1; p = p + eq_num("canvas default bounds zero", bul_num(cv.x_left() == 0.0), 1);
+  t = t + 1; p = p + eq_num("canvas default command count", cv.command_count(), 0);
+  z = cv.x_bounds(0.0 - 1.5, 2.5);
+  z = cv.y_bounds(0.0 - 3.0, 4.0);
+  t = t + 1; p = p + eq_num("canvas x left getter", bul_num(cv.x_left() == 0.0 - 1.5), 1);
+  t = t + 1; p = p + eq_num("canvas x right getter", bul_num(cv.x_right() == 2.5), 1);
+  t = t + 1; p = p + eq_num("canvas y bottom getter", bul_num(cv.y_bottom() == 0.0 - 3.0), 1);
+  t = t + 1; p = p + eq_num("canvas marker unknown rejected", cv.marker(99), 0);
+  t = t + 1; p = p + eq_num("canvas marker custom bad cp", cv.marker_custom(0 - 1), 0);
+  // ---- shape getters ----
+  t = t + 1; p = p + eq_num("points push count one", pts.push(1.0, 2.0), 1);
+  t = t + 1; p = p + eq_num("points push count two", pts.push(3.0, 4.0), 2);
+  t = t + 1; p = p + eq_num("points color getter", pts.get_color(), RAT_COLOR_RED);
+  dhoro bodlano ln: CanvasLine = rat_canvas_line_new(1.0, 2.0, 3.0, 4.0, RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("canvas line x1 getter", bul_num(ln.x1() == 1.0), 1);
+  t = t + 1; p = p + eq_num("canvas line y2 getter", bul_num(ln.y2() == 4.0), 1);
+  dhoro bodlano fl: FilledLine = rat_filled_line_new(0.0, 1.0, 2.0, 3.0, RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("filled line no fill by default", bul_num(fl.has_fill_to_y()), 0);
+  z = fl.fill_to_y(0.5);
+  t = t + 1; p = p + eq_num("filled line fill set", bul_num(fl.has_fill_to_y()), 1);
+  t = t + 1; p = p + eq_num("filled line fill getter", bul_num(fl.get_fill_to_y() == 0.5), 1);
+  dhoro bodlano rc: Rectangle = rat_rectangle_new(1.0, 1.0, 3.0, 2.0, RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("rectangle width getter", bul_num(rc.width() == 3.0), 1);
+  dhoro bodlano ci: Circle = rat_circle_new(5.0, 2.0, 5.0, RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("circle radius getter", bul_num(ci.radius() == 5.0), 1);
+  dhoro bodlano mp: Map = rat_map_new(RAT_MAP_HIGH, RAT_COLOR_WHITE);
+  t = t + 1; p = p + eq_num("map resolution getter", mp.resolution(), RAT_MAP_HIGH);
+  t = t + 1; p = p + eq_num("map set resolution bad", mp.set_resolution(7), 0);
+  t = t + 1; p = p + eq_num("map unknown resolution reads low", rat_map_new(7, RAT_COLOR_RED).resolution(), RAT_MAP_LOW);
+  // ---- bounds mapping: corners, center, outside ----
+  // 4x2 braille = 8x8 dots, bounds 0..10: corners map
+  // to dot (0,7) (7,0) (0,0) (7,7); center (5,5) maps
+  // to round(3.5) = 4,4 (halves away), cell (2,1) dot
+  // (0,0) of that cell
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0, 10.0, 0.0, 10.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0); z = pts.push(10.0, 10.0);
+  z = pts.push(0.0, 10.0); z = pts.push(10.0, 0.0);
+  z = pts.push(5.0, 5.0);
+  z = canvas_case_snap(&cv, 4, 2, out);
+  t = t + 1; p = p + eq_text("canvas points corners braille", out, "⠁  ⠈\n⡀ ⠁⢀");
+  // points outside the bounds paint nothing
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0 - 1.0, 5.0); z = pts.push(11.0, 5.0);
+  z = pts.push(5.0, 0.0 - 1.0); z = pts.push(5.0, 11.0);
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 2, out);
+  t = t + 1; p = p + eq_text("canvas points outside dropped", out, "   \n   ");
+  // inverted and equal bounds: get_point is None
+  cv = canvas_case_mk(RAT_MARKER_DOT, 10.0, 0.0, 0.0, 10.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 2, out);
+  t = t + 1; p = p + eq_text("canvas inverted bounds blank", out, "   \n   ");
+  cv = rat_canvas_new();
+  z = cv.marker(RAT_MARKER_DOT);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 2, out);
+  t = t + 1; p = p + eq_text("canvas equal bounds blank", out, "   \n   ");
+  // get_point rounding: 3x1 dot, bounds 0..2, x = 0.5
+  // gives round(0.5) = 1 (middle), x = 0.49 gives 0
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 2.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.5, 0.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 1, out);
+  t = t + 1; p = p + eq_text("canvas point rounds half away", out, " • ");
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 2.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.49, 0.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 1, out);
+  t = t + 1; p = p + eq_text("canvas point rounds down", out, "•  ");
+  // NaN coordinate: upstream comparisons pass and the
+  // NaN round casts to 0, painting the top-left dot
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0 / 0.0, 10.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 3, 2, out);
+  t = t + 1; p = p + eq_text("canvas nan point at edge", out, "•  \n   ");
+  // ---- every marker: left edge + bottom edge ----
+  // 5x5, bounds 0..10, vertical (0,0)-(0,10) and
+  // horizontal (0,0)-(10,0); upstream's own marker set
+  cv = canvas_case_mk(RAT_MARKER_BLOCK, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker block edges", out, "█    \n█    \n█    \n█    \n█████");
+  cv = canvas_case_mk(RAT_MARKER_HALF_BLOCK, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker half block edges", out, "█    \n█    \n█    \n█    \n█▄▄▄▄");
+  cv = canvas_case_mk(RAT_MARKER_BAR, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker bar edges", out, "▄    \n▄    \n▄    \n▄    \n▄▄▄▄▄");
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker braille edges", out, "⡇    \n⡇    \n⡇    \n⡇    \n⣇⣀⣀⣀⣀");
+  cv = canvas_case_mk(RAT_MARKER_QUADRANT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker quadrant edges", out, "▌    \n▌    \n▌    \n▌    \n▙▄▄▄▄");
+  cv = canvas_case_mk(RAT_MARKER_SEXTANT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker sextant edges", out, "▌    \n▌    \n▌    \n▌    \n🬲🬭🬭🬭🬭");
+  cv = canvas_case_mk(RAT_MARKER_OCTANT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker octant edges", out, "▌    \n▌    \n▌    \n▌    \n𜷀▂▂▂▂");
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.marker_custom(215);
+  ln = rat_canvas_line_new(0.0, 0.0, 0.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 0.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas marker custom edges", out, "×    \n×    \n×    \n×    \n×××××");
+  // half-block resolution: 4x2 cells = 4x4 dots, points
+  // on the diagonal land upper, lower, upper, lower
+  cv = canvas_case_mk(RAT_MARKER_HALF_BLOCK, 0.0, 3.0, 0.0, 3.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 3.0); z = pts.push(1.0, 2.0);
+  z = pts.push(2.0, 1.0); z = pts.push(3.0, 0.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 4, 2, out);
+  t = t + 1; p = p + eq_text("canvas half block diagonal", out, "▀▄  \n  ▀▄");
+  // ---- lines: Bresenham and clipping ----
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas line diagonal", out, "    •\n   • \n  •  \n •   \n•    ");
+  // shallow (dy < dx): d starts 0, steps only when d > 0
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 9.0, 0.0, 4.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 9.0, 2.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 10, 5, out);
+  t = t + 1; p = p + eq_text("canvas line shallow", out, "          \n          \n       •••\n   ••••   \n•••       ");
+  // steep (dy >= dx): walked in y
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 4.0, 0.0, 9.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 2.0, 9.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 5, 10, out);
+  t = t + 1; p = p + eq_text("canvas line steep", out, "  •  \n  •  \n  •  \n •   \n •   \n •   \n •   \n•    \n•    \n•    ");
+  // clipped at the bounds before mapping (upstream
+  // off-grid diagonal): (-1,-1)-(10,10) in 0..10
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0 - 1.0, 0.0 - 1.0, 10.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 10, 10, out);
+  t = t + 1; p = p + eq_text("canvas line clipped diagonal", out, "         •\n        • \n       •  \n      •   \n     •    \n    •     \n   •      \n  •       \n •        \n•         ");
+  // fully outside: nothing
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0 - 10.0, 5.0, 0.0 - 1.0, 5.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = canvas_case_snap(&cv, 4, 2, out);
+  t = t + 1; p = p + eq_text("canvas line outside blank", out, "    \n    ");
+  // ---- filled line ----
+  // default fills to y_bottom: line (0,2)-(4,4) in
+  // 0..4, each column filled down to the bottom row
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 4.0, 0.0, 4.0);
+  fl = rat_filled_line_new(0.0, 2.0, 4.0, 4.0, RAT_COLOR_RED);
+  z = cv.draw_filled_line(&fl);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas filled line to bottom", out, "    •\n  •••\n•••••\n•••••\n•••••");
+  // explicit fill_to_y = 2: top line (0,4)-(4,4) fills
+  // rows for y = 4, 3, 2 only
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 4.0, 0.0, 4.0);
+  fl = rat_filled_line_new(0.0, 4.0, 4.0, 4.0, RAT_COLOR_RED);
+  z = fl.fill_to_y(2.0);
+  z = cv.draw_filled_line(&fl);
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas filled line explicit fill", out, "•••••\n•••••\n•••••\n     \n     ");
+  // ---- rectangle and circle ----
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 5.0, 0.0, 3.0);
+  rc = rat_rectangle_new(1.0, 1.0, 3.0, 2.0, RAT_COLOR_RED);
+  z = cv.draw_rectangle(&rc);
+  z = canvas_case_snap(&cv, 6, 4, out);
+  t = t + 1; p = p + eq_text("canvas rectangle dot", out, " •••• \n •  • \n •••• \n      ");
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0, 20.0, 0.0, 20.0);
+  rc = rat_rectangle_new(0.0, 0.0, 20.0, 20.0, RAT_COLOR_RED);
+  z = cv.draw_rectangle(&rc);
+  z = canvas_case_snap(&cv, 10, 5, out);
+  t = t + 1; p = p + eq_text("canvas rectangle braille full", out, "⡏⠉⠉⠉⠉⠉⠉⠉⠉⢹\n⡇        ⢸\n⡇        ⢸\n⡇        ⢸\n⣇⣀⣀⣀⣀⣀⣀⣀⣀⣸");
+  // upstream's own circle test
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0 - 10.0, 10.0, 0.0 - 10.0, 10.0);
+  ci = rat_circle_new(5.0, 2.0, 5.0, RAT_COLOR_RESET);
+  z = cv.draw_circle(&ci);
+  z = canvas_case_snap(&cv, 10, 5, out);
+  t = t + 1; p = p + eq_text("canvas circle braille", out, "      ⣀⣀⣀ \n     ⡞⠁ ⠈⢣\n     ⢇⡀ ⢀⡼\n      ⠉⠉⠉ \n          ");
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0 - 5.0, 5.0, 0.0 - 2.0, 2.0);
+  ci = rat_circle_new(0.0, 0.0, 2.0, RAT_COLOR_RED);
+  z = cv.draw_circle(&ci);
+  z = canvas_case_snap(&cv, 11, 5, out);
+  t = t + 1; p = p + eq_text("canvas circle dot", out, "    •••    \n   •• ••   \n   •   •   \n   •• ••   \n    •••    ");
+  // ---- colors, layers, marker switch ----
+  // pattern cell fg is the last painted color
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 1.0);
+  z = cv.draw_points(&pts);
+  pts = rat_points_new(RAT_COLOR_GREEN);
+  z = pts.push(1.0, 0.0);
+  z = cv.draw_points(&pts);
+  buf = canvas_case_buf(&cv, 1, 1);
+  t = t + 1; p = p + eq_num("canvas pattern last color fg", buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+  // Block paints fg and bg (apply_color_to_bg)
+  cv = canvas_case_mk(RAT_MARKER_BLOCK, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  buf = canvas_case_buf(&cv, 1, 1);
+  t = t + 1; p = p + eq_num("canvas block fg", buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("canvas block bg", buf.cell_bg(0, 0), RAT_COLOR_RED);
+  // layering: Block layer under a Braille layer keeps
+  // the Block bg; symbol/fg come from the top layer
+  cv = canvas_case_mk(RAT_MARKER_BLOCK, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  z = cv.paint_marker(RAT_MARKER_BRAILLE);
+  pts = rat_points_new(RAT_COLOR_GREEN);
+  z = pts.push(0.0, 1.0);
+  z = cv.draw_points(&pts);
+  buf = canvas_case_buf(&cv, 1, 1);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas layer braille over block symbol", out, "⠁");
+  t = t + 1; p = p + eq_num("canvas layer braille over block fg", buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("canvas layer braille over block bg kept", buf.cell_bg(0, 0), RAT_COLOR_RED);
+  // layer() with the same marker: the top layer symbol
+  // replaces, it does not OR with the layer below
+  cv = canvas_case_mk(RAT_MARKER_BRAILLE, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 1.0);
+  z = cv.draw_points(&pts);
+  t = t + 1; p = p + eq_num("canvas layer command count", cv.layer(), 2);
+  pts = rat_points_new(RAT_COLOR_GREEN);
+  z = pts.push(1.0, 0.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 1, 1, out);
+  t = t + 1; p = p + eq_text("canvas layer replaces symbol", out, "⢀");
+  // marker switch mid-stream, and a rejected switch
+  cv = canvas_case_mk(RAT_MARKER_BLOCK, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  t = t + 1; p = p + eq_num("canvas paint marker bad rejected", cv.paint_marker(99), 0);
+  t = t + 1; p = p + eq_num("canvas paint marker count unchanged", cv.command_count(), 1);
+  z = cv.paint_marker(RAT_MARKER_DOT);
+  pts = rat_points_new(RAT_COLOR_GREEN);
+  z = pts.push(1.0, 1.0);
+  z = cv.draw_points(&pts);
+  z = canvas_case_snap(&cv, 2, 1, out);
+  t = t + 1; p = p + eq_text("canvas marker switch mid stream", out, "█•");
+  // half-block two colors in one cell: '▀' fg upper
+  // bg lower; equal colors read as the full block
+  cv = canvas_case_mk(RAT_MARKER_HALF_BLOCK, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 1.0);
+  z = cv.draw_points(&pts);
+  pts = rat_points_new(RAT_COLOR_GREEN);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  buf = canvas_case_buf(&cv, 1, 1);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas half block two colors symbol", out, "▀");
+  t = t + 1; p = p + eq_num("canvas half block upper fg", buf.cell_fg(0, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("canvas half block lower bg", buf.cell_bg(0, 0), RAT_COLOR_GREEN);
+  // shape data is copied at draw time: later pushes and
+  // color changes do not reach the recorded command
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  z = pts.push(1.0, 1.0);
+  z = pts.color(RAT_COLOR_GREEN);
+  buf = canvas_case_buf(&cv, 2, 1);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas draw copies points", out, "• ");
+  t = t + 1; p = p + eq_num("canvas draw copies color", buf.cell_fg(0, 0), RAT_COLOR_RED);
+  // ---- labels ----
+  // truncation, not rounding: (9,9) in 0..10 on 5x5 is
+  // col trunc(3.6) = 3, row trunc(0.4) = 0
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.print(9.0, 9.0, "hi");
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas label truncates position", out, "   hi\n     \n     \n     \n     ");
+  // right edge: x = right lands in the last column and
+  // the text clips to the canvas right edge
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.print(10.0, 10.0, "hello");
+  z = canvas_case_snap(&cv, 5, 5, out);
+  t = t + 1; p = p + eq_text("canvas label clipped right", out, "    h\n     \n     \n     \n     ");
+  // outside the bounds: dropped
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.print(11.0, 5.0, "hi");
+  z = cv.print(5.0, 0.0 - 1.0, "hi");
+  z = canvas_case_snap(&cv, 5, 2, out);
+  t = t + 1; p = p + eq_text("canvas label outside dropped", out, "     \n     ");
+  // labels print on top of shapes, styled Line spans win
+  cv = canvas_case_mk(RAT_MARKER_BLOCK, 0.0, 1.0, 0.0, 1.0);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  dhoro bodlano lab_style: Style = rat_style_new();
+  z = lab_style.fg(RAT_COLOR_GREEN);
+  dhoro bodlano lab_line: Line = rat_line_new();
+  dhoro bodlano lab_span: Span = rat_span_styled("L", &lab_style);
+  z = lab_line.push_span(&lab_span);
+  z = cv.print_line(0.0, 1.0, &lab_line);
+  buf = canvas_case_buf(&cv, 1, 1);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas label on top symbol", out, "L");
+  t = t + 1; p = p + eq_num("canvas label on top fg", buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("canvas label keeps block bg", buf.cell_bg(0, 0), RAT_COLOR_RED);
+  // equal bounds: the label division is 0/0 and the NaN
+  // cast is 0 upstream, so it prints at the top-left
+  cv = rat_canvas_new();
+  z = cv.print(0.0, 0.0, "hi");
+  z = canvas_case_snap(&cv, 4, 2, out);
+  t = t + 1; p = p + eq_text("canvas label equal bounds quirk", out, "hi  \n    ");
+  // inverted bounds filter every label out
+  cv = canvas_case_mk(RAT_MARKER_DOT, 10.0, 0.0, 0.0, 10.0);
+  z = cv.print(5.0, 5.0, "hi");
+  z = canvas_case_snap(&cv, 4, 2, out);
+  t = t + 1; p = p + eq_text("canvas label inverted bounds dropped", out, "    \n    ");
+  // ---- background, block, empty areas ----
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  z = cv.background_color(RAT_COLOR_BLUE);
+  buf = canvas_case_buf(&cv, 3, 2);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_num("canvas background applied", buf.cell_bg(1, 1), RAT_COLOR_BLUE);
+  // block integration: borders around, background and
+  // paint only in the inner area
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 2.0, 0.0, 2.0);
+  dhoro bodlano blk: Block = rat_block_bordered();
+  z = cv.block(&blk);
+  z = cv.background_color(RAT_COLOR_BLUE);
+  pts = rat_points_new(RAT_COLOR_RED);
+  z = pts.push(0.0, 0.0);
+  z = cv.draw_points(&pts);
+  buf = canvas_case_buf(&cv, 5, 4);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas block integration", out, "┌───┐\n│   │\n│•  │\n└───┘");
+  t = t + 1; p = p + eq_num("canvas block inner background", buf.cell_bg(2, 1), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("canvas block border no background", buf.cell_bg(0, 0), 0 - 1);
+  // empty clipped area returns 0; an empty block inner
+  // area returns 1 with the block drawn
+  buf = rat_buffer_empty(4, 2);
+  dhoro bodlano area_out: Rect = rat_rect_new(20, 0, 5, 2);
+  t = t + 1; p = p + eq_num("canvas outside area return", cv.render(&bodlano buf, &area_out), 0);
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 1.0, 0.0, 1.0);
+  blk = rat_block_bordered();
+  z = cv.block(&blk);
+  buf = rat_buffer_empty(2, 2);
+  dhoro bodlano area22: Rect = rat_rect_new(0, 0, 2, 2);
+  t = t + 1; p = p + eq_num("canvas empty inner return", cv.render(&bodlano buf, &area22), 1);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("canvas empty inner borders", out, "┌┐\n└┘");
+  // ---- map (world-data slice) ----
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0 - 180.0, 180.0, 0.0 - 90.0, 90.0);
+  mp = rat_map_new(RAT_MAP_LOW, RAT_COLOR_WHITE);
+  z = cv.draw_map(&mp);
+  z = canvas_case_snap(&cv, 20, 10, out);
+  t = t + 1; p = p + has_text("canvas map low paints", out, "•");
+  // ---- Frame render_canvas ----
+  dhoro bodlano term: Terminal = rat_terminal_new_test(5, 5);
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano area_frame: Rect = frame.area();
+  cv = canvas_case_mk(RAT_MARKER_DOT, 0.0, 10.0, 0.0, 10.0);
+  ln = rat_canvas_line_new(0.0, 0.0, 10.0, 10.0, RAT_COLOR_RED);
+  z = cv.draw_line(&ln);
+  z = frame.render_canvas(&cv, &area_frame);
+  z = nijlekha_khali(out);
+  z = bul_num(term.snapshot(out));
+  t = t + 1; p = p + eq_text("canvas frame snapshot", out, "    •\n   • \n  •  \n •   \n•    ");
+  // ---- alias smoke ----
+  t = t + 1; p = p + eq_num("canvas alias notun marker", rat_canvas_notun().marker_kind(), RAT_MARKER_BRAILLE);
+  t = t + 1; p = p + eq_num("canvas alias line x1", bul_num(rat_canvas_line_notun(1.0, 2.0, 3.0, 4.0, RAT_COLOR_RED).x1() == 1.0), 1);
+  t = t + 1; p = p + eq_num("canvas alias circle radius", bul_num(rat_britto_notun(0.0, 0.0, 2.0, RAT_COLOR_RED).radius() == 2.0), 1);
+  t = t + 1; p = p + eq_num("canvas alias map resolution", rat_map_notun(RAT_MAP_HIGH, RAT_COLOR_RED).resolution(), RAT_MAP_HIGH);
+  t = t + 1; p = p + eq_num("canvas bangla alias marker", রাট_ক্যানভাস_নতুন().marker_kind(), RAT_MARKER_BRAILLE);
+  cv = rat_canvas_notun();
+  buf = rat_buffer_empty(2, 1);
+  dhoro bodlano area21: Rect = rat_rect_new(0, 0, 2, 1);
+  t = t + 1; p = p + eq_num("canvas alias anko render", rat_canvas_anko(&cv, &bodlano buf, &area21), 1);
+  ferot p * 1000 + t;
+}
+
+// Chart cases for tests/cases/main.prr. Register in
+// mul() with:
+//   r = chart_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Expectations are hand-derived from the upstream
+// chart.rs layout arithmetic (label/axis reservation,
+// left label width capped at a third, equal-tick x
+// labels, LegendPosition placement, hidden-legend
+// constraint sizes; the derivation is in each comment).
+// The legend-position snapshots and the bar/area/
+// overlapping-lines snapshots are upstream's own render
+// test expectations for ratatui 0.30.2, re-derived the
+// same way. Point/line cell expectations use the Dot
+// marker endpoints those tests pin ((0,0) bottom-left,
+// (max,max) top-right of the graph area).
+// ch_ helpers build the common shapes.
+kaj ch_axis3() -> Axis {
+  dhoro bodlano ax: Axis = rat_axis_new();
+  dhoro a: songkhya = ax.bounds(0.0, 10.0);
+  dhoro b: songkhya = ax.push_label("0");
+  dhoro c: songkhya = ax.push_label("5");
+  dhoro d: songkhya = ax.push_label("10");
+  ferot ax;
+}
+kaj ch_chart_xy() -> Chart {
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro bodlano xa: Axis = ch_axis3();
+  dhoro bodlano ya: Axis = ch_axis3();
+  dhoro a: songkhya = chart.x_axis(&xa);
+  dhoro b: songkhya = chart.y_axis(&ya);
+  ferot chart;
+}
+kaj ch_snap(chart: &Chart, w: songkhya, h: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(w, h);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, w, h);
+  dhoro r: songkhya = rat_chart_render(chart, &bodlano buf, &area);
+  ferot snap(&buf, out);
+}
+kaj ch_cell(chart: &Chart, w: songkhya, h: songkhya,
+    x: songkhya, y: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(w, h);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, w, h);
+  dhoro r: songkhya = rat_chart_render(chart, &bodlano buf, &area);
+  ferot cell_sym(&buf, x, y, out);
+}
+kaj ch_legend_chart(pos: songkhya) -> Chart {
+  dhoro bodlano ds: Dataset = rat_dataset_new();
+  dhoro a: songkhya = ds.name("Data");
+  dhoro bodlano chart: Chart = rat_chart_new();
+  dhoro b: songkhya = chart.push_dataset(&ds);
+  dhoro c: songkhya = chart.legend_position(pos);
+  dhoro d: songkhya = chart.hidden_legend_constraints(
+    RAT_CON_PERCENTAGE, 100, 0, RAT_CON_PERCENTAGE, 100, 0);
+  ferot chart;
+}
+
+kaj chart_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // ---- constants (upstream enum order) ----
+  t = t + 1; p = p + eq_num("chart graph constants", RAT_GRAPH_SCATTER + RAT_GRAPH_LINE + RAT_GRAPH_BAR + RAT_GRAPH_AREA, 6);
+  t = t + 1; p = p + eq_num("chart legend constants", RAT_LEGEND_TOP + RAT_LEGEND_TOP_RIGHT + RAT_LEGEND_TOP_LEFT + RAT_LEGEND_LEFT + RAT_LEGEND_RIGHT + RAT_LEGEND_BOTTOM + RAT_LEGEND_BOTTOM_RIGHT + RAT_LEGEND_BOTTOM_LEFT + RAT_LEGEND_NONE, 36);
+  t = t + 1; p = p + eq_num("chart banglish constants", rat_graph_chhorano + rat_graph_rekha + rat_graph_bar + rat_graph_elaka + rat_legend_upor + rat_legend_upor_dan + rat_legend_nai, 15);
+  t = t + 1; p = p + eq_num("chart bangla constants", রাট_গ্রাফ_ছড়ানো + রাট_গ্রাফ_রেখা + রাট_গ্রাফ_বার + রাট_গ্রাফ_এলাকা + রাট_লেজেন্ড_উপর + রাট_লেজেন্ড_উপর_ডান + রাট_লেজেন্ড_নেই, 15);
+  // ---- construction defaults and getters ----
+  dhoro bodlano dax: Axis = rat_axis_new();
+  t = t + 1; p = p + eq_num("chart axis no labels", dax.label_count(), 0);
+  dhoro db0: doshomik64 = dax.bound_left();
+  dhoro db0i: songkhya = rupantor::<songkhya>(db0);
+  t = t + 1; p = p + eq_num("chart axis bound default", db0i, 0);
+  z = dax.bounds(0.0 - 2.5, 7.5);
+  dhoro db1: doshomik64 = dax.bound_left();
+  dhoro db1x: doshomik64 = db1 * 10.0;
+  dhoro db1i: songkhya = rupantor::<songkhya>(db1x);
+  t = t + 1; p = p + eq_num("chart axis bound left", db1i, 0 - 25);
+  dhoro db2: doshomik64 = dax.bound_right();
+  dhoro db2x: doshomik64 = db2 * 10.0;
+  dhoro db2i: songkhya = rupantor::<songkhya>(db2x);
+  t = t + 1; p = p + eq_num("chart axis bound right", db2i, 75);
+  z = dax.push_label("a");
+  t = t + 1; p = p + eq_num("chart axis push label count", dax.push_label("b"), 2);
+  z = dax.clear_labels();
+  t = t + 1; p = p + eq_num("chart axis clear labels", dax.label_count(), 0);
+  dhoro bodlano dds: Dataset = rat_dataset_new();
+  t = t + 1; p = p + eq_num("chart dataset no points", dds.point_count(), 0);
+  t = t + 1; p = p + eq_num("chart dataset marker default", dds.get_marker(), RAT_MARKER_DOT);
+  t = t + 1; p = p + eq_num("chart dataset graph default", dds.get_graph_type(), RAT_GRAPH_SCATTER);
+  z = dds.push_point(1.0, 2.0);
+  t = t + 1; p = p + eq_num("chart dataset push point count", dds.push_point(3.0, 4.0), 2);
+  z = dds.clear_points();
+  t = t + 1; p = p + eq_num("chart dataset clear points", dds.point_count(), 0);
+  z = dds.marker(RAT_MARKER_BRAILLE);
+  t = t + 1; p = p + eq_num("chart dataset marker set", dds.get_marker(), RAT_MARKER_BRAILLE);
+  t = t + 1; p = p + eq_num("chart dataset marker reject", dds.marker(99), 0);
+  t = t + 1; p = p + eq_num("chart dataset marker kept", dds.get_marker(), RAT_MARKER_BRAILLE);
+  z = dds.marker_custom(42);
+  t = t + 1; p = p + eq_num("chart dataset marker custom", dds.get_marker(), RAT_MARKER_CUSTOM);
+  t = t + 1; p = p + eq_num("chart dataset marker custom reject", dds.marker_custom(0 - 1), 0);
+  z = dds.graph_type(RAT_GRAPH_AREA);
+  t = t + 1; p = p + eq_num("chart dataset graph set", dds.get_graph_type(), RAT_GRAPH_AREA);
+  t = t + 1; p = p + eq_num("chart dataset graph reject", dds.graph_type(4), 0);
+  t = t + 1; p = p + eq_num("chart dataset fill setter", dds.fill_to_y(1.5), 1);
+  dhoro bodlano dchart: Chart = rat_chart_new();
+  t = t + 1; p = p + eq_num("chart no datasets", dchart.dataset_count(), 0);
+  t = t + 1; p = p + eq_num("chart push dataset count", dchart.push_dataset(&dds), 1);
+  t = t + 1; p = p + eq_num("chart legend position reject", dchart.legend_position(99), 0);
+  t = t + 1; p = p + eq_num("chart hidden reject kind", dchart.hidden_legend_constraints(99, 1, 4, RAT_CON_RATIO, 1, 4), 0);
+  // ---- empty chart and empty area ----
+  dhoro bodlano empty_chart: Chart = rat_chart_new();
+  z = ch_snap(&empty_chart, 10, 4, out);
+  t = t + 1; p = p + eq_text("chart empty", out, "          \n          \n          \n          ");
+  dhoro bodlano ebuf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano earea: Rect = rat_rect_new(0, 0, 0, 4);
+  t = t + 1; p = p + eq_num("chart empty area", rat_chart_render(&empty_chart, &bodlano ebuf, &earea), 0);
+  // ---- axis labels and lines, 20x8: label row 7, axis
+  // row 6, left width 2 (widest y label "10"), axis
+  // column 2, graph 3,0 17x6; y labels at rows 5/3/0,
+  // x tick 5: first right-aligned to column 2, middle
+  // centred at column 10, last right-aligned to 19 ----
+  dhoro bodlano xy: Chart = ch_chart_xy();
+  z = ch_snap(&xy, 20, 8, out);
+  t = t + 1; p = p + eq_text("chart axis labels", out, "10│                 \n  │                 \n  │                 \n5 │                 \n  │                 \n0 │                 \n  └─────────────────\n  0       5       10");
+  // x labels_alignment CENTER moves only the first
+  // label: area 0..4 centred puts "0" at column 1
+  dhoro bodlano xa_c: Axis = ch_axis3();
+  z = xa_c.labels_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano xy_c: Chart = rat_chart_new();
+  z = xy_c.x_axis(&xa_c);
+  dhoro bodlano ya_c: Axis = ch_axis3();
+  z = xy_c.y_axis(&ya_c);
+  z = ch_cell(&xy_c, 20, 8, 1, 7, out);
+  t = t + 1; p = p + eq_text("chart x first label center", out, "0");
+  z = ch_cell(&xy_c, 20, 8, 2, 7, out);
+  t = t + 1; p = p + eq_text("chart x first label center gap", out, " ");
+  // y labels_alignment RIGHT right-aligns in the
+  // 2-wide label column: "0" moves to column 1
+  dhoro bodlano ya_r: Axis = ch_axis3();
+  z = ya_r.labels_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano xy_r: Chart = rat_chart_new();
+  dhoro bodlano xa_r: Axis = ch_axis3();
+  z = xy_r.x_axis(&xa_r);
+  z = xy_r.y_axis(&ya_r);
+  z = ch_cell(&xy_r, 20, 8, 1, 5, out);
+  t = t + 1; p = p + eq_text("chart y label right", out, "0");
+  // first x label width claims space left of the y
+  // axis by alignment: "zero" LEFT claims 3 (axis
+  // column 3, label right-aligned into 0..3), CENTER
+  // claims 2, RIGHT claims 0 (label starts at 2)
+  dhoro bodlano xa_z: Axis = rat_axis_new();
+  z = xa_z.bounds(0.0, 10.0);
+  z = xa_z.push_label("zero");
+  z = xa_z.push_label("5");
+  z = xa_z.push_label("10");
+  dhoro bodlano xy_z: Chart = rat_chart_new();
+  z = xy_z.x_axis(&xa_z);
+  dhoro bodlano ya_z: Axis = ch_axis3();
+  z = xy_z.y_axis(&ya_z);
+  z = ch_cell(&xy_z, 20, 8, 3, 6, out);
+  t = t + 1; p = p + eq_text("chart first label claim left axis", out, "└");
+  z = ch_cell(&xy_z, 20, 8, 0, 7, out);
+  t = t + 1; p = p + eq_text("chart first label claim left text", out, "z");
+  z = xa_z.labels_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano xy_zr: Chart = rat_chart_new();
+  z = xy_zr.x_axis(&xa_z);
+  dhoro bodlano ya_zr: Axis = ch_axis3();
+  z = xy_zr.y_axis(&ya_zr);
+  z = ch_cell(&xy_zr, 20, 8, 2, 7, out);
+  t = t + 1; p = p + eq_text("chart first label claim right text", out, "z");
+  // ---- one label per axis: space reserved, no text.
+  // 10x5: label row 4, axis row 3, left width 1, axis
+  // column 1, graph 2,0 8x3 ----
+  dhoro bodlano xa_1: Axis = rat_axis_new();
+  z = xa_1.bounds(0.0, 1.0);
+  z = xa_1.push_label("0");
+  dhoro bodlano ya_1: Axis = rat_axis_new();
+  z = ya_1.bounds(0.0, 1.0);
+  z = ya_1.push_label("0");
+  dhoro bodlano xy_1: Chart = rat_chart_new();
+  z = xy_1.x_axis(&xa_1);
+  z = xy_1.y_axis(&ya_1);
+  z = ch_snap(&xy_1, 10, 5, out);
+  t = t + 1; p = p + eq_text("chart single labels reserve", out, " │        \n │        \n │        \n └────────\n          ");
+  // ---- four x labels, no y labels, 24x6: left claim
+  // 1, graph 1,0 23x4, tick 5, middle labels centred
+  // in equal ticks (upstream issue 334 quirk) ----
+  dhoro bodlano xa_4: Axis = rat_axis_new();
+  z = xa_4.bounds(0.0, 3.0);
+  z = xa_4.push_label("a");
+  z = xa_4.push_label("b");
+  z = xa_4.push_label("c");
+  z = xa_4.push_label("d");
+  dhoro bodlano x_4: Chart = rat_chart_new();
+  z = x_4.x_axis(&xa_4);
+  z = ch_snap(&x_4, 24, 6, out);
+  t = t + 1; p = p + eq_text("chart four x labels", out, "                        \n                        \n                        \n                        \n ───────────────────────\na       b    c         d");
+  // ---- axis titles on the 20x8 layout: x title at
+  // the graph bottom-right (19,5), y title at the
+  // graph top-left (3,0) ----
+  dhoro bodlano xa_t: Axis = ch_axis3();
+  z = xa_t.title("X");
+  dhoro bodlano ya_t: Axis = ch_axis3();
+  z = ya_t.title("Y");
+  dhoro bodlano xy_t: Chart = rat_chart_new();
+  z = xy_t.x_axis(&xa_t);
+  z = xy_t.y_axis(&ya_t);
+  z = ch_cell(&xy_t, 20, 8, 19, 5, out);
+  t = t + 1; p = p + eq_text("chart x title", out, "X");
+  z = ch_cell(&xy_t, 20, 8, 3, 0, out);
+  t = t + 1; p = p + eq_text("chart y title", out, "Y");
+  // titles that do not fit are dropped: y needs
+  // width + 1 < 17, x needs width < 17
+  dhoro bodlano ya_w: Axis = ch_axis3();
+  z = ya_w.title("0123456789abcdef");
+  dhoro bodlano xy_w: Chart = rat_chart_new();
+  dhoro bodlano xa_w: Axis = ch_axis3();
+  z = xa_w.title("0123456789abcdefg");
+  z = xy_w.x_axis(&xa_w);
+  z = xy_w.y_axis(&ya_w);
+  z = ch_cell(&xy_w, 20, 8, 3, 0, out);
+  t = t + 1; p = p + eq_text("chart y title too wide", out, " ");
+  z = ch_cell(&xy_w, 20, 8, 19, 5, out);
+  t = t + 1; p = p + eq_text("chart x title too wide", out, " ");
+  // ---- legend positions, upstream 9x6 "Data" cases
+  // (legend 6x3, Percentage(100) constraints) ----
+  dhoro bodlano lg_tl: Chart = ch_legend_chart(RAT_LEGEND_TOP_LEFT);
+  z = ch_snap(&lg_tl, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend top left", out, "┌────┐   \n│Data│   \n└────┘   \n         \n         \n         ");
+  dhoro bodlano lg_t: Chart = ch_legend_chart(RAT_LEGEND_TOP);
+  z = ch_snap(&lg_t, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend top", out, " ┌────┐  \n │Data│  \n └────┘  \n         \n         \n         ");
+  dhoro bodlano lg_tr: Chart = ch_legend_chart(RAT_LEGEND_TOP_RIGHT);
+  z = ch_snap(&lg_tr, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend top right", out, "   ┌────┐\n   │Data│\n   └────┘\n         \n         \n         ");
+  dhoro bodlano lg_l: Chart = ch_legend_chart(RAT_LEGEND_LEFT);
+  z = ch_snap(&lg_l, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend left", out, "         \n┌────┐   \n│Data│   \n└────┘   \n         \n         ");
+  dhoro bodlano lg_r: Chart = ch_legend_chart(RAT_LEGEND_RIGHT);
+  z = ch_snap(&lg_r, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend right", out, "         \n   ┌────┐\n   │Data│\n   └────┘\n         \n         ");
+  dhoro bodlano lg_bl: Chart = ch_legend_chart(RAT_LEGEND_BOTTOM_LEFT);
+  z = ch_snap(&lg_bl, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend bottom left", out, "         \n         \n         \n┌────┐   \n│Data│   \n└────┘   ");
+  dhoro bodlano lg_b: Chart = ch_legend_chart(RAT_LEGEND_BOTTOM);
+  z = ch_snap(&lg_b, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend bottom", out, "         \n         \n         \n ┌────┐  \n │Data│  \n └────┘  ");
+  dhoro bodlano lg_br: Chart = ch_legend_chart(RAT_LEGEND_BOTTOM_RIGHT);
+  z = ch_snap(&lg_br, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend bottom right", out, "         \n         \n         \n   ┌────┐\n   │Data│\n   └────┘");
+  dhoro bodlano lg_none: Chart = ch_legend_chart(RAT_LEGEND_NONE);
+  z = ch_snap(&lg_none, 9, 6, out);
+  t = t + 1; p = p + eq_text("chart legend none", out, "         \n         \n         \n         \n         \n         ");
+  // ---- default hidden constraints Ratio(1,4): the
+  // 6x3 legend needs graph 24x12; at 20x10 it hides,
+  // at 24x12 it shows top-right ----
+  dhoro bodlano ds_d: Dataset = rat_dataset_new();
+  z = ds_d.name("Data");
+  dhoro bodlano lg_def: Chart = rat_chart_new();
+  z = lg_def.push_dataset(&ds_d);
+  z = ch_cell(&lg_def, 20, 10, 19, 0, out);
+  t = t + 1; p = p + eq_text("chart legend hidden by ratio", out, " ");
+  z = ch_cell(&lg_def, 24, 12, 18, 0, out);
+  t = t + 1; p = p + eq_text("chart legend shown at ratio", out, "┌");
+  z = ch_cell(&lg_def, 24, 12, 19, 1, out);
+  t = t + 1; p = p + eq_text("chart legend shown name", out, "D");
+  // Length(0) always hides, Min(0) always shows
+  dhoro bodlano lg_len0: Chart = ch_legend_chart(RAT_LEGEND_TOP_RIGHT);
+  z = lg_len0.hidden_legend_constraints(RAT_CON_LENGTH, 0, 0, RAT_CON_RATIO, 1, 4);
+  z = ch_cell(&lg_len0, 9, 6, 8, 0, out);
+  t = t + 1; p = p + eq_text("chart legend length zero hides", out, " ");
+  dhoro bodlano lg_min: Chart = ch_legend_chart(RAT_LEGEND_TOP_RIGHT);
+  z = lg_min.hidden_legend_constraints(RAT_CON_MIN, 0, 0, RAT_CON_MIN, 0, 0);
+  z = ch_cell(&lg_min, 9, 6, 8, 0, out);
+  t = t + 1; p = p + eq_text("chart legend min shows", out, "┐");
+  // ---- empty name takes a row; unnamed does not.
+  // Legend 7x4 at x=13 in 20x8, name row 1, empty
+  // row 2, bottom border row 3 ----
+  dhoro bodlano ds_n1: Dataset = rat_dataset_new();
+  z = ds_n1.name("data1");
+  dhoro bodlano ds_n2: Dataset = rat_dataset_new();
+  dhoro bodlano ds_n3: Dataset = rat_dataset_new();
+  z = ds_n3.name("");
+  dhoro bodlano lg_rows: Chart = rat_chart_new();
+  z = lg_rows.push_dataset(&ds_n1);
+  z = lg_rows.push_dataset(&ds_n2);
+  z = lg_rows.push_dataset(&ds_n3);
+  z = lg_rows.hidden_legend_constraints(RAT_CON_PERCENTAGE, 100, 0, RAT_CON_PERCENTAGE, 100, 0);
+  z = ch_cell(&lg_rows, 20, 8, 14, 1, out);
+  t = t + 1; p = p + eq_text("chart legend named row", out, "d");
+  z = ch_cell(&lg_rows, 20, 8, 13, 3, out);
+  t = t + 1; p = p + eq_text("chart legend empty name row", out, "└");
+  // a legend of only empty names never shows
+  dhoro bodlano lg_empty: Chart = rat_chart_new();
+  z = lg_empty.push_dataset(&ds_n3);
+  z = lg_empty.hidden_legend_constraints(RAT_CON_PERCENTAGE, 100, 0, RAT_CON_PERCENTAGE, 100, 0);
+  z = ch_cell(&lg_empty, 20, 8, 19, 0, out);
+  t = t + 1; p = p + eq_text("chart legend only empty names", out, " ");
+  // ---- legend name alignment and style precedence,
+  // upstream 20x5 case (Length(100) constraints) ----
+  dhoro bodlano ds_long: Dataset = rat_dataset_new();
+  z = ds_long.name("Very long name");
+  dhoro bodlano short_line: Line = rat_line_from("Short name");
+  z = short_line.set_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano ds_short: Dataset = rat_dataset_new();
+  z = ds_short.name_line(&short_line);
+  dhoro bodlano lg_align: Chart = rat_chart_new();
+  z = lg_align.push_dataset(&ds_long);
+  z = lg_align.push_dataset(&ds_short);
+  z = lg_align.hidden_legend_constraints(RAT_CON_LENGTH, 100, 0, RAT_CON_LENGTH, 100, 0);
+  z = ch_snap(&lg_align, 20, 5, out);
+  t = t + 1; p = p + eq_text("chart legend name alignment", out, "    ┌──────────────┐\n    │Very long name│\n    │    Short name│\n    └──────────────┘\n                    ");
+  // dataset style patches over the name style
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano ds_red: Dataset = rat_dataset_new();
+  z = ds_red.name("Data");
+  z = ds_red.style(&red);
+  dhoro bodlano lg_red: Chart = rat_chart_new();
+  z = lg_red.push_dataset(&ds_red);
+  z = lg_red.hidden_legend_constraints(RAT_CON_PERCENTAGE, 100, 0, RAT_CON_PERCENTAGE, 100, 0);
+  dhoro bodlano rbuf: Buffer = rat_buffer_empty(9, 6);
+  dhoro bodlano rarea: Rect = rat_rect_new(0, 0, 9, 6);
+  z = rat_chart_render(&lg_red, &bodlano rbuf, &rarea);
+  t = t + 1; p = p + eq_num("chart legend name fg", rbuf.cell_fg(4, 1), RAT_COLOR_RED);
+  // ---- scatter endpoints and clipping, 11x11 ----
+  dhoro bodlano ds_sc: Dataset = rat_dataset_new();
+  z = ds_sc.push_point(0.0, 0.0);
+  z = ds_sc.push_point(10.0, 10.0);
+  z = ds_sc.push_point(20.0, 20.0);
+  dhoro bodlano xa_10: Axis = rat_axis_new();
+  z = xa_10.bounds(0.0, 10.0);
+  dhoro bodlano ya_10: Axis = rat_axis_new();
+  z = ya_10.bounds(0.0, 10.0);
+  dhoro bodlano sc: Chart = rat_chart_new();
+  z = sc.push_dataset(&ds_sc);
+  z = sc.x_axis(&xa_10);
+  z = sc.y_axis(&ya_10);
+  z = ch_cell(&sc, 11, 11, 0, 10, out);
+  t = t + 1; p = p + eq_text("chart scatter origin", out, "•");
+  z = ch_cell(&sc, 11, 11, 10, 0, out);
+  t = t + 1; p = p + eq_text("chart scatter corner", out, "•");
+  z = ch_cell(&sc, 11, 11, 5, 5, out);
+  t = t + 1; p = p + eq_text("chart scatter middle empty", out, " ");
+  // single point in a 1x1 buffer (upstream case)
+  dhoro bodlano ds_one: Dataset = rat_dataset_new();
+  z = ds_one.push_point(0.0, 0.0);
+  z = ds_one.push_point(1.0, 1.0);
+  dhoro bodlano xa_1b: Axis = rat_axis_new();
+  z = xa_1b.bounds(0.0, 1.0);
+  dhoro bodlano ya_1b: Axis = rat_axis_new();
+  z = ya_1b.bounds(0.0, 1.0);
+  dhoro bodlano one: Chart = rat_chart_new();
+  z = one.push_dataset(&ds_one);
+  z = one.x_axis(&xa_1b);
+  z = one.y_axis(&ya_1b);
+  z = ch_snap(&one, 1, 1, out);
+  t = t + 1; p = p + eq_text("chart minimal buffer", out, "•");
+  // ---- line diagonal, 5x5 bounds 0..5 ----
+  dhoro bodlano ds_ln: Dataset = rat_dataset_new();
+  z = ds_ln.graph_type(RAT_GRAPH_LINE);
+  z = ds_ln.push_point(0.0, 0.0);
+  z = ds_ln.push_point(5.0, 5.0);
+  dhoro bodlano xa_5: Axis = rat_axis_new();
+  z = xa_5.bounds(0.0, 5.0);
+  dhoro bodlano ya_5: Axis = rat_axis_new();
+  z = ya_5.bounds(0.0, 5.0);
+  dhoro bodlano ln: Chart = rat_chart_new();
+  z = ln.push_dataset(&ds_ln);
+  z = ln.x_axis(&xa_5);
+  z = ln.y_axis(&ya_5);
+  z = ch_snap(&ln, 5, 5, out);
+  t = t + 1; p = p + eq_text("chart line diagonal", out, "    •\n   • \n  •  \n •   \n•    ");
+  // ---- bar graph, upstream 11x11 case ----
+  dhoro bodlano ds_bar: Dataset = rat_dataset_new();
+  z = ds_bar.graph_type(RAT_GRAPH_BAR);
+  z = ds_bar.push_point(0.0, 0.0);
+  z = ds_bar.push_point(2.0, 1.0);
+  z = ds_bar.push_point(4.0, 4.0);
+  z = ds_bar.push_point(6.0, 8.0);
+  z = ds_bar.push_point(8.0, 9.0);
+  z = ds_bar.push_point(10.0, 10.0);
+  dhoro bodlano bar: Chart = rat_chart_new();
+  z = bar.push_dataset(&ds_bar);
+  dhoro bodlano xa_b: Axis = rat_axis_new();
+  z = xa_b.bounds(0.0, 10.0);
+  dhoro bodlano ya_b: Axis = rat_axis_new();
+  z = ya_b.bounds(0.0, 10.0);
+  z = bar.x_axis(&xa_b);
+  z = bar.y_axis(&ya_b);
+  z = ch_snap(&bar, 11, 11, out);
+  t = t + 1; p = p + eq_text("chart bar graph", out, "          •\n        • •\n      • • •\n      • • •\n      • • •\n      • • •\n    • • • •\n    • • • •\n    • • • •\n  • • • • •\n• • • • • •");
+  // ---- area graph, upstream filled-line 11x11 case ----
+  dhoro bodlano ds_area: Dataset = rat_dataset_new();
+  z = ds_area.graph_type(RAT_GRAPH_AREA);
+  z = ds_area.fill_to_y(0.0);
+  z = ds_area.push_point(0.0, 0.0);
+  z = ds_area.push_point(5.0, 5.0);
+  z = ds_area.push_point(10.0, 5.0);
+  dhoro bodlano area_chart: Chart = rat_chart_new();
+  z = area_chart.push_dataset(&ds_area);
+  dhoro bodlano xa_a: Axis = rat_axis_new();
+  z = xa_a.bounds(0.0, 10.0);
+  dhoro bodlano ya_a: Axis = rat_axis_new();
+  z = ya_a.bounds(0.0, 10.0);
+  z = area_chart.x_axis(&xa_a);
+  z = area_chart.y_axis(&ya_a);
+  z = ch_snap(&area_chart, 11, 11, out);
+  t = t + 1; p = p + eq_text("chart area graph", out, "           \n           \n           \n           \n           \n     ••••••\n    •••••••\n   ••••••••\n  •••••••••\n ••••••••••\n•••••••••••");
+  // ---- two datasets, upstream overlapping lines:
+  // Block/blue up-diagonal under Dot/red down-diagonal
+  dhoro bodlano ds_up: Dataset = rat_dataset_new();
+  z = ds_up.marker(RAT_MARKER_BLOCK);
+  z = ds_up.graph_type(RAT_GRAPH_LINE);
+  dhoro bodlano blue: Style = rat_style_new();
+  z = blue.fg(rat_color_named(RAT_COLOR_BLUE));
+  z = ds_up.style(&blue);
+  z = ds_up.push_point(0.0, 0.0);
+  z = ds_up.push_point(5.0, 5.0);
+  dhoro bodlano ds_down: Dataset = rat_dataset_new();
+  z = ds_down.marker(RAT_MARKER_DOT);
+  z = ds_down.graph_type(RAT_GRAPH_LINE);
+  z = ds_down.style(&red);
+  z = ds_down.push_point(0.0, 5.0);
+  z = ds_down.push_point(5.0, 0.0);
+  dhoro bodlano two: Chart = rat_chart_new();
+  z = two.push_dataset(&ds_up);
+  z = two.push_dataset(&ds_down);
+  dhoro bodlano xa_2: Axis = rat_axis_new();
+  z = xa_2.bounds(0.0, 5.0);
+  dhoro bodlano ya_2: Axis = rat_axis_new();
+  z = ya_2.bounds(0.0, 5.0);
+  z = two.x_axis(&xa_2);
+  z = two.y_axis(&ya_2);
+  z = ch_snap(&two, 5, 5, out);
+  t = t + 1; p = p + eq_text("chart two datasets", out, "•   █\n • █ \n  •  \n █ • \n█   •");
+  dhoro bodlano tbuf: Buffer = rat_buffer_empty(5, 5);
+  dhoro bodlano tarea: Rect = rat_rect_new(0, 0, 5, 5);
+  z = rat_chart_render(&two, &bodlano tbuf, &tarea);
+  t = t + 1; p = p + eq_num("chart overlap fg", tbuf.cell_fg(2, 2), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("chart overlap bg", tbuf.cell_bg(2, 2), RAT_COLOR_BLUE);
+  // ---- block with title: inner 28x10 at (1,1), axis
+  // corner at (3,9) on the 20x8 layout shifted ----
+  dhoro bodlano blk: Block = rat_block_new();
+  z = blk.borders(RAT_BORDER_ALL);
+  z = blk.title("Chart");
+  dhoro bodlano blocked: Chart = ch_chart_xy();
+  z = blocked.block(&blk);
+  z = ch_cell(&blocked, 30, 12, 0, 0, out);
+  t = t + 1; p = p + eq_text("chart block corner", out, "┌");
+  z = ch_cell(&blocked, 30, 12, 29, 11, out);
+  t = t + 1; p = p + eq_text("chart block bottom right", out, "┘");
+  z = ch_cell(&blocked, 30, 12, 3, 9, out);
+  t = t + 1; p = p + eq_text("chart block axis corner", out, "└");
+  // ---- styles: chart bg, axis fg, corner takes the
+  // x axis style, dataset fg on points ----
+  dhoro bodlano blue_bg: Style = rat_style_new();
+  z = blue_bg.bg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano styled: Chart = ch_chart_xy();
+  z = styled.style(&blue_bg);
+  dhoro bodlano sbuf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano sarea: Rect = rat_rect_new(0, 0, 20, 8);
+  z = rat_chart_render(&styled, &bodlano sbuf, &sarea);
+  t = t + 1; p = p + eq_num("chart style bg", sbuf.cell_bg(5, 7), RAT_COLOR_BLUE);
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano xa_s: Axis = ch_axis3();
+  z = xa_s.style(&red);
+  dhoro bodlano ya_s: Axis = ch_axis3();
+  z = ya_s.style(&green);
+  dhoro bodlano axis_styled: Chart = rat_chart_new();
+  z = axis_styled.x_axis(&xa_s);
+  z = axis_styled.y_axis(&ya_s);
+  dhoro bodlano abuf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano aarea: Rect = rat_rect_new(0, 0, 20, 8);
+  z = rat_chart_render(&axis_styled, &bodlano abuf, &aarea);
+  t = t + 1; p = p + eq_num("chart x axis fg", abuf.cell_fg(10, 6), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("chart y axis fg", abuf.cell_fg(2, 3), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("chart corner fg", abuf.cell_fg(2, 6), RAT_COLOR_RED);
+  dhoro bodlano ds_fg: Dataset = rat_dataset_new();
+  z = ds_fg.style(&red);
+  z = ds_fg.push_point(0.0, 0.0);
+  dhoro bodlano fg_chart: Chart = rat_chart_new();
+  z = fg_chart.push_dataset(&ds_fg);
+  dhoro bodlano xa_f: Axis = rat_axis_new();
+  z = xa_f.bounds(0.0, 10.0);
+  dhoro bodlano ya_f: Axis = rat_axis_new();
+  z = ya_f.bounds(0.0, 10.0);
+  z = fg_chart.x_axis(&xa_f);
+  z = fg_chart.y_axis(&ya_f);
+  dhoro bodlano fbuf: Buffer = rat_buffer_empty(11, 11);
+  dhoro bodlano farea: Rect = rat_rect_new(0, 0, 11, 11);
+  z = rat_chart_render(&fg_chart, &bodlano fbuf, &farea);
+  t = t + 1; p = p + eq_num("chart dataset fg", fbuf.cell_fg(0, 10), RAT_COLOR_RED);
+  // ---- copy semantics: editing the caller's dataset
+  // or axis after push/set does not change the chart --
+  dhoro bodlano ds_cp: Dataset = rat_dataset_new();
+  z = ds_cp.name("Data");
+  dhoro bodlano cp_chart: Chart = rat_chart_new();
+  z = cp_chart.push_dataset(&ds_cp);
+  z = cp_chart.hidden_legend_constraints(RAT_CON_PERCENTAGE, 100, 0, RAT_CON_PERCENTAGE, 100, 0);
+  z = ds_cp.name("ChangedLong");
+  z = ch_cell(&cp_chart, 9, 6, 4, 1, out);
+  t = t + 1; p = p + eq_text("chart dataset copied", out, "D");
+  dhoro bodlano xa_cp: Axis = rat_axis_new();
+  z = xa_cp.bounds(0.0, 1.0);
+  dhoro bodlano cp_axis: Chart = rat_chart_new();
+  z = cp_axis.x_axis(&xa_cp);
+  z = xa_cp.push_label("0");
+  z = xa_cp.push_label("1");
+  z = ch_snap(&cp_axis, 10, 4, out);
+  t = t + 1; p = p + eq_text("chart axis copied", out, "          \n          \n          \n          ");
+  // ---- aliases smoke ----
+  dhoro bodlano al_ax: Axis = rat_axis_notun();
+  dhoro bodlano al_ds: Dataset = রাট_ডেটাসেট_নতুন();
+  dhoro bodlano al_chart: Chart = rat_chart_notun();
+  z = al_chart.push_dataset(&al_ds);
+  z = al_chart.x_axis(&al_ax);
+  dhoro bodlano al_buf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano al_area: Rect = rat_rect_new(0, 0, 10, 4);
+  dhoro al1: songkhya = rat_chart_anko(&al_chart, &bodlano al_buf, &al_area);
+  dhoro bodlano bn_chart: Chart = রাট_চার্ট_নতুন();
+  dhoro bodlano bn_ax: Axis = রাট_অক্ষ_নতুন();
+  z = bn_chart.y_axis(&bn_ax);
+  dhoro al2: songkhya = রাট_চার্ট_লেখা_করো(&bn_chart, &bodlano al_buf, &al_area);
+  t = t + 1; p = p + eq_num("chart aliases", al1 + al2, 2);
+  ferot p * 1000 + t;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
@@ -4123,6 +5116,10 @@ kaj mul() -> songkhya {
   r = sparkline_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   r = barchart_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = canvas_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = chart_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
