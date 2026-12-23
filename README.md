@@ -108,7 +108,10 @@ byte scenes, and runs the interactive demo on a pty.
 ## Status
 
 0.6.0, Step 6 small widgets (Fill, RatatuiLogo,
-RatatuiMascot, calendar Monthly). Cases PASS
+RatatuiMascot, calendar Monthly). Proven in CI run
+51261384983 (commit 4151e3f, Pirbaba 0.13.1, both
+jobs green; first push 59ece21 red on the RT10
+const/fn collision, fixed in one round). Cases PASS
 1539/1539 (1323 Steps 1-5 + 34 Fill + 53 Logo +
 69 Mascot + 60 calendar), run_tests 27/27,
 differential buffer scenes exact 61/61 and byte
