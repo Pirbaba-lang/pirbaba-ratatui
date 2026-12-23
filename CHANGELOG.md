@@ -1,5 +1,48 @@
 # Changelog
 
+## 0.7.0
+
+Step 7: layout Flex hardening, on released
+Pirbaba 0.13.1. Semantics pinned to ratatui-core
+0.1.2 (ratatui 0.30.2's layout crate; the upstream
+clone is ahead and was not used for solver semantics).
+
+- Flex modes Legacy (Layout default) / Start (Table
+  default) / End / Center / SpaceBetween /
+  SpaceEvenly / SpaceAround, with spacers
+  (spacer_count/spacer_at), signed spacing (negative
+  overlaps segments), and layout margin.
+- Solver replaced: the deterministic base-size solver
+  is gone. The new solver builds upstream's weighted
+  constraint system (same configure order and strength
+  hierarchy) and minimises the strength-weighted error
+  as a linear program (Bland-rule simplex), which is
+  kasuari's objective. Percentage/Ratio are proportions
+  of the full extent, spacing included (0.30.2).
+  Behaviour changes where the old solver diverged:
+  excess goes to the lowest-priority segment (Min
+  absorbs before Length), Fill(0) grows like Fill(1)
+  when alone, Table underfull width stays
+  undistributed by default (Flex::Start).
+- Table set_flex/flex; calendar Monthly headers go
+  through the real vertical [Length, Length, Fill]
+  layout split.
+- Layout matrix differential in CI: flex modes x
+  constraint families x extents x spacings, rects and
+  spacers byte-compared against real ratatui 0.30.2.
+  Degenerate-optima vertex differences vs kasuari, if
+  any, are documented by class in docs/PARITY.md.
+- Cases grow 1539 -> 1690 (137 layout Flex + 10 Table
+  flex + 4 undersized calendar; one old no-Fill
+  expectation corrected to upstream 15/5). Aliases
+  stay 130 per language (method-only API; flex
+  constants are trilingual). Parity 19 have /
+  23 partial / 3 missing.
+
+Not yet: macros, serde, termion/termwiz/termina
+backends, viewport, cursor get, SIGWINCH resize,
+NO_COLOR. See docs/PARITY.md.
+
 ## 0.6.0
 
 Step 6: remaining small widgets, on released

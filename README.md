@@ -7,18 +7,17 @@ problem logged with a minimal repro (see
 docs/PIRBABA_PROBLEMS.md).
 
 Against ratatui **0.30.2** on released Pirbaba
-**0.13.1**: layout, style, text, buffer, symbols, the
-Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/Gauge/
-LineGauge/Sparkline/BarChart/Canvas/Chart/Fill/
+**0.13.1**: Flex layout, style, text, buffer, symbols,
+the Block/Paragraph/Clear/List/Table/Tabs/Scrollbar/
+Gauge/LineGauge/Sparkline/BarChart/Canvas/Chart/Fill/
 RatatuiLogo/RatatuiMascot/calendar Monthly widgets
 (with ListState/TableState/ScrollbarState),
 Terminal/Frame over a test backend, an ANSI diff
 emitter, and the crossterm backend + events (raw
 mode, alternate screen, key/mouse/paste/focus parser
-over direct libc FFI). Everything else (macros, Flex
-layout, serde, termion/termwiz/termina backends) is
-missing and listed honestly in
-[docs/PARITY.md](docs/PARITY.md).
+over direct libc FFI). Everything else (macros, serde,
+termion/termwiz/termina backends) is missing and
+listed honestly in [docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
 
@@ -86,7 +85,8 @@ functions with Banglish and Bangla aliases.
 - `tools/scenes` + `tools/oracle` — differential
   harness: 61 buffer scenes + 6 byte scenes rendered
   by this package and by real ratatui 0.30.2,
-  compared byte for byte.
+  compared byte for byte, plus 1820 layout Flex
+  matrix records (rects and spacers).
 - `tools/pty-harness` — runs the interactive demo
   on a real pty in CI and asserts keys, clean exit
   and termios restore.
@@ -103,7 +103,8 @@ Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
 real-ratatui oracle, diffs the 61 buffer scenes + 6
-byte scenes, and runs the interactive demo on a pty.
+byte scenes + 1820 layout Flex matrix records, and
+runs the interactive demo on a pty.
 
 ## Status
 
@@ -126,12 +127,13 @@ Step 6 found RT10 (const/fn collision diagnostic;
 calendar today extends RT8's
 extern surface with libc time/localtime_r/gmtime_r).
 RT3 is worked around with direct libc FFI, not fixed.
-The layout solver is a documented deterministic
-approximation, not upstream's cassowary solver; it
-matches on unambiguous constraint sets (the
-differential scenes use only those) and diverges
-elsewhere — see docs/PARITY.md before relying on
-exotic constraint mixes. Not 1.0, no API freeze.
+The layout solver builds upstream's weighted
+cassowary constraint system (Flex modes, spacers,
+strength hierarchy) and solves the same objective as
+a linear program; degenerate optima can pick a
+different vertex than kasuari in rare mixes, measured
+by the CI layout matrix — see docs/PARITY.md.
+Not 1.0, no API freeze.
 
 ## License
 

@@ -6,9 +6,9 @@ byabohar ratatui;
 // ratatui package as a path dependency (layout split,
 // block render, styled span width, Tabs/List/Table
 // counts, gauge/sparkline/barchart/canvas/chart,
-// fill/logo/mascot/calendar sizes).
+// fill/logo/mascot/calendar sizes, Flex layout).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -130,6 +130,15 @@ kaj mul() -> songkhya {
   dhoro bodlano mascot: RatatuiMascot = rat_mascot_new();
   dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
   dhoro bodlano cal: Monthly = rat_monthly_new(2026, 12, 1, &store);
+  // Step 7 surface: Flex SpaceBetween pushes the second
+  // Length(5) column to x=15 in a 20-wide area.
+  dhoro bodlano flex_area: Rect = rat_rect_new(0, 0, 20, 1);
+  dhoro bodlano flex_cols: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro f1: songkhya = flex_cols.add_length(5);
+  dhoro f2: songkhya = flex_cols.add_length(5);
+  dhoro f3: songkhya = flex_cols.set_flex(RAT_FLEX_SPACE_BETWEEN);
+  dhoro f4: songkhya = flex_cols.split(&flex_area);
+  dhoro bodlano flex_second: Rect = flex_cols.rect_at(1);
   dhoro qs: songkhya = chhapao(" event=");
   dhoro qt: songkhya = print_num(ev.ch());
   dhoro qu: songkhya = chhapao(" drawn=");
@@ -142,6 +151,8 @@ kaj mul() -> songkhya {
   dhoro q9: songkhya = print_num(mascot.width());
   dhoro q8: songkhya = chhapao(" cal=");
   dhoro q7: songkhya = print_num(cal.width());
+  dhoro q6b: songkhya = chhapao(" flex=");
+  dhoro q5b: songkhya = print_num(flex_second.x());
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

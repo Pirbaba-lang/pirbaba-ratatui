@@ -116,6 +116,8 @@ kaj mul() -> songkhya {
   dhoro b3: songkhya = table.block(&table_block);
   dhoro b4: songkhya = table.add_width_length(14);
   dhoro b5: songkhya = table.add_width_fill(1);
+  // Step 7: explicit Table flex (upstream default Start).
+  dhoro b10: songkhya = table.set_flex(RAT_FLEX_START);
   dhoro bodlano head: Row = rat_row_new();
   dhoro b6: songkhya = head.push_text("Name");
   dhoro b7: songkhya = head.push_text("State");

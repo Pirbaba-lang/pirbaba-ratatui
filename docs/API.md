@@ -1,7 +1,8 @@
 # API reference
 
-pirbaba-ratatui 0.6.0, mirroring ratatui 0.30.2 core
-and the List/Table/Tabs/Scrollbar/Gauge/LineGauge/
+pirbaba-ratatui 0.7.0, mirroring ratatui 0.30.2 core
+(including Flex layout) and the
+List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
 RatatuiMascot/calendar Monthly widgets plus the
 crossterm backend and events.
@@ -26,6 +27,11 @@ reusing).
   `RAT_ALIGN_RIGHT` (2)
 - Constraint kinds: `RAT_CON_LENGTH`, `RAT_CON_PERCENTAGE`,
   `RAT_CON_RATIO`, `RAT_CON_MIN`, `RAT_CON_MAX`, `RAT_CON_FILL`
+- Flex modes: `RAT_FLEX_LEGACY` (0, Layout default),
+  `RAT_FLEX_START` (1, Table default), `RAT_FLEX_END` (2),
+  `RAT_FLEX_CENTER` (3), `RAT_FLEX_SPACE_BETWEEN` (4),
+  `RAT_FLEX_SPACE_EVENLY` (5), `RAT_FLEX_SPACE_AROUND` (6);
+  trilingual names (`rat_flex_shuru`, `রাট_ফ্লেক্স_শুরু`, ...)
 - Color kinds: `RAT_COLOR_RESET`, `RAT_COLOR_BLACK`,
   `RAT_COLOR_RED`, `RAT_COLOR_GREEN`, `RAT_COLOR_YELLOW`,
   `RAT_COLOR_BLUE`, `RAT_COLOR_MAGENTA`, `RAT_COLOR_CYAN`,
@@ -119,24 +125,35 @@ Unset fg/bg in a Style or Cell is `-1`, distinct from
 
 - `rat_layout_new(direction) -> Layout`
 - Methods: `direction()`, `spacing()`,
-  `set_spacing(n)`, `add_length(n)`, `add_percentage(n)`,
+  `set_spacing(n)` (signed; negative overlaps segments,
+  upstream `Spacing::Overlap`), `flex()`,
+  `set_flex(mode)` (default `RAT_FLEX_LEGACY`, unknown
+  modes normalise to Legacy), `margin_horizontal()`,
+  `margin_vertical()`, `set_margin(h, v)`,
+  `add_length(n)`, `add_percentage(n)`,
   `add_ratio(num, den)`, `add_min(n)`, `add_max(n)`,
   `add_fill(n)` (each `add_*` returns the new constraint
   count), `constraint_count()`, `split(&Rect) -> count`,
-  `rect_at(i) -> Rect`
+  `rect_at(i) -> Rect`, `spacer_count()`,
+  `spacer_at(i) -> Rect` (n+1 spacers around the
+  segments, upstream `split_with_spacers`)
 
-Solver (deterministic; diverges from upstream cassowary
-outside unambiguous sets, see docs/PARITY.md):
-available extent is `extent - spacing * (n - 1)`,
-clamped at 0. Base sizes: Length = n,
-Percentage = floor(avail * p / 100),
-Ratio = floor(avail * num / den), Min = n, Max = n,
-Fill = 0. Extra space goes to Fill entries weighted by
-their weight (largest remainder, ties to the first), or
-to the last entry when there is no Fill. Overfull
-layouts shrink from last to first, never below the Min
-floor for Min entries and never below 0. Rects run
-along the direction; the cross axis is the full extent.
+Solver: the same weighted constraint system upstream
+ratatui-core 0.1.2 builds for its cassowary solver
+(boundary positions, spacers, flex rules, strength
+hierarchy: spacer/Min>=/Max<= strongest, then Length,
+Percentage, Ratio, Min==/Max==, Fill/Min grow, spacer
+grow, all-segment-equal weakest), solved as a linear
+program minimising the strength-weighted constraint
+error (kasuari's objective) with a Bland-rule simplex.
+Percentage/Ratio are proportions of the full extent,
+spacing included (0.30.2 semantics). Positions round
+half away from zero. Degenerate optima can pick a
+different vertex than kasuari's pivot order in rare
+mixes; the CI layout matrix measures this (see
+docs/PARITY.md). For more than 10 constraints the
+all-pairs spacer/fill equality constraints become
+adjacent-pair chains.
 
 ## Style
 
@@ -319,7 +336,9 @@ type aliases, CL1).
   `add_width_ratio(num, den)`, `add_width_min(n)`,
   `add_width_max(n)`, `add_width_fill(n)` (each returns
   the width count; no widths = equal columns),
-  `column_spacing(n)` (default 1), `block(&Block)`,
+  `column_spacing(n)` (default 1), `flex()`,
+  `set_flex(mode)` (default `RAT_FLEX_START`, upstream
+  Table default), `block(&Block)`,
   `style(&Style)`, `highlight_style(&Style)` (row
   highlight; upstream's current name is
   row_highlight_style), `column_highlight_style(&Style)`,
@@ -338,10 +357,11 @@ type aliases, CL1).
   `select_last_column()` (-1 = none; navigation uses
   row/column counts stored by the last render)
 - `rat_table_render(...)`, `rat_table_render_stateful(...)`
-- Column widths go through the deterministic Layout
-  solver: extra space goes to Fill/last column where
-  upstream Flex::Start leaves it undistributed. No
-  `flex()` or `scroll_padding()` yet.
+- Column widths go through the Layout solver with the
+  table flex mode: by default `Flex::Start`, so extra
+  space stays undistributed after the last column, as
+  upstream. `set_flex(RAT_FLEX_LEGACY)` restores the
+  stretch-last behaviour.
 
 ## Tabs
 

@@ -1,19 +1,20 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 6 (core + List/Table/Tabs/
+Honest matrix for Step 7 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
-+ crossterm backend/events), measured against
-upstream ratatui 0.30.2. "Have" means implemented and
-covered by the counted cases (tests/cases) and/or the
-61 differential buffer scenes + 6 byte scenes
++ crossterm backend/events + Flex layout), measured
+against upstream ratatui 0.30.2. "Have" means
+implemented and covered by the counted cases
+(tests/cases) and/or the 61 differential buffer scenes
++ 6 byte scenes + the layout matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI), plus the pty end-to-end proof
 (tools/pty-harness). "Partial" means present but
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **18 have, 23 partial, 4 missing** (45 rows).
+Counts: **19 have, 23 partial, 3 missing** (45 rows).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -33,8 +34,8 @@ Counts: **18 have, 23 partial, 4 missing** (45 rows).
 | Terminal (test backend) + Frame | have | frame render_block/render_paragraph/render_clear/set_string, flush diff |
 | ANSI diff emitter | have | cursor moves + SGR for named/RGB/indexed colors and modifiers |
 | Border symbols | have | rat_border_symbol for the four border types |
-| Layout solver | partial | deterministic documented solver, NOT upstream cassowary; see below |
-| Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + spacing present, semantics diverge outside unambiguous sets |
+| Layout solver | partial | same weighted constraint system + strengths as upstream cassowary, solved as LP (Bland simplex); degenerate optima can pick a different vertex than kasuari, n>10 equality pairs become chains; see below |
+| Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
 | Style extras | partial | no underline color, no Stylize shorthand helpers |
 | Text extras | partial | no Masked; grapheme handling simplified vs unicode-segmentation |
 | Buffer extras | partial | no with_lines/filled/resize/merge; diff is a count, not an iterator |
@@ -45,7 +46,7 @@ Counts: **18 have, 23 partial, 4 missing** (45 rows).
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly; no cursor positioning |
 | List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
-| Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, highlight row/column/cell; no flex/scroll_padding, solver divergence on undistributed space |
+| Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, flex (default Start, upstream), highlight row/column/cell; no bulk widths() setter/getter |
 | Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
 | Chart | partial | Axis/Dataset, scatter/line/bar/area + fill_to_y, legend 8 positions + hidden constraints, exact 0.30.2 layout; no Chart::default shape, hidden-legend constraint rounding vs cassowary at .5 boundaries may differ by a cell |
 | Canvas | partial | bounds, all markers, layers, labels, Points/Line/FilledLine/Rectangle/Circle/Map (data exact); paint closure becomes recorded commands copied at draw time, Circle trig is Taylor (RT6), custom wide marker spills |
@@ -60,7 +61,7 @@ Counts: **18 have, 23 partial, 4 missing** (45 rows).
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
-| Flex layout modes | missing | upstream Flex (Start/Center/End/SpaceBetween/...) not implemented |
+| Flex layout modes | have | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing, measured by the layout matrix differential vs real ratatui 0.30.2 |
 | serde support | missing | no serialization of style/color/buffer types |
 
 ## Interactive backend route
@@ -86,22 +87,38 @@ environment-independent.
 
 ## Layout solver divergence
 
-Upstream solves layouts with a cassowary constraint
-solver, so mixed constraint sets (for example
-`[Min(20), Percentage(50), Percentage(50)]`) can land
-anywhere in a range of valid solutions. This package
-uses a documented deterministic solver instead (see
-docs/API.md): base sizes per constraint, extra space
-to weighted Fill entries (or the last entry), shrink
-from last to first respecting Min floors. It matches
-upstream on unambiguous sets — Length+Fill,
-Percentage splits that sum to 100, exact ratios — and
-the differential scenes only use those. Exotic mixes
-will differ from upstream; that is a known, accepted
-divergence, not a bug to chase scene by scene. The
-same solver drives Table column widths, where extra
-space goes to the Fill/last column instead of staying
-undistributed as upstream Flex::Start leaves it.
+Upstream ratatui-core 0.1.2 builds a cassowary system
+over boundary positions (spacers and segments
+alternating) with a strength hierarchy, and kasuari
+minimises the strength-weighted sum of constraint
+errors. This package builds the identical system —
+same configure order, spacer/flex rules and strengths
+(scaled by 1e-6) — and solves the same objective as a
+linear program with a Bland-rule dictionary simplex.
+Positions round half away from zero, as upstream.
+
+Remaining divergence classes, measured by the layout
+matrix differential in CI (flex modes x constraint
+families x extents x spacings, rects and spacers
+compared byte-for-byte against real ratatui 0.30.2):
+
+- Degenerate optima: where several vertices share the
+  minimum weighted error (for example equal Length
+  segments that must shrink), kasuari's dual pivot
+  order and this primal Bland order can pick different
+  vertices. Mismatch classes from the matrix are
+  recorded here after each CI verdict; classes are
+  excluded from the matrix only with their counts
+  stated, never silently.
+- More than 10 constraints: all-pairs spacer/fill
+  equality constraints become adjacent-pair chains
+  (same feasible set; objective differs only where
+  equality itself must be violated).
+
+Table column widths use the same solver with the
+table flex mode (default Start, as upstream), and
+calendar Monthly headers use the real vertical
+[Length, Length, Fill] split.
 
 ## Snapshot format
 

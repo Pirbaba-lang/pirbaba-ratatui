@@ -1257,6 +1257,7 @@ kaj mul() -> songkhya {
   dhoro r65: songkhya = bytes_gap();
   dhoro r66: songkhya = bytes_wide();
   dhoro r67: songkhya = bytes_clear_cursor();
+  dhoro r68: songkhya = layout_matrix();
   ferot 0;
 }
 // Byte scenes for tools/scenes/main.prr (Pirbaba side
@@ -1443,4 +1444,219 @@ kaj bytes_clear_cursor() -> songkhya {
   dhoro c3: songkhya = rat_hide_cursor(&bodlano out);
   dhoro c4: songkhya = rat_show_cursor(&bodlano out);
   ferot print_bytescene("bytes-clear-cursor", &out);
+}
+
+// ---- Step 7: layout Flex matrix differential ----
+// After the buffer and byte scenes, both binaries emit
+// single-line LAYOUT records for an identical
+// deterministic enumeration (tools/oracle encodes the
+// same table as Rust data; keep the two in sync):
+//   LAYOUT <class> <seq> <rects> / <spacers>
+// rects/spacers are x,y,w,h joined by ';'. Class is
+// f<flex>-fam<family> for part A, f<flex>-spc<family>
+// for part B, so mismatches group by flex+family.
+// seq is a global counter; direction alternates by seq
+// parity (even horizontal Rect(0,0,extent,3), odd
+// vertical Rect(0,0,3,extent)) so the cross axis is
+// verified too. flex is the RAT_FLEX_* value itself
+// (0 Legacy .. 6 SpaceAround).
+//   A) flex 0..6 x 40 families x extents {1,10,21,100},
+//      spacing 0            = 7*40*4   = 1120
+//   B) flex 0..6 x first 10 families x spacings
+//      {-2,-1,1,3,25} x extents {10,40}
+//                           = 7*10*5*2 =  700
+//   total 1820 records. Negative spacing is overlap.
+//
+// Family table, packed one songkhya per family (no
+// array literals here): code = packed * 8 + count,
+// packed holds count constraint cells base 8192,
+// first constraint in the lowest cell. A cell is
+// kind*1024 + value*8 + den. Kind: 0 Length, 1 Min,
+// 2 Max, 3 Percentage, 4 Ratio(value, den), 5 Fill.
+// Singles 0..12, pairs 13..29, triples/quads 30..39.
+kaj layout_family_code(fam: songkhya) -> songkhya {
+  jodi fam == 0 { ferot 1; } // Length(0)
+  jodi fam == 1 { ferot 65; } // Length(1)
+  jodi fam == 2 { ferot 641; } // Length(10)
+  jodi fam == 3 { ferot 8193; } // Min(0)
+  jodi fam == 4 { ferot 8833; } // Min(10)
+  jodi fam == 5 { ferot 16385; } // Max(0)
+  jodi fam == 6 { ferot 17025; } // Max(10)
+  jodi fam == 7 { ferot 24577; } // Percentage(0)
+  jodi fam == 8 { ferot 27777; } // Percentage(50)
+  jodi fam == 9 { ferot 30977; } // Percentage(100)
+  jodi fam == 10 { ferot 32857; } // Ratio(1,3)
+  jodi fam == 11 { ferot 40961; } // Fill(0)
+  jodi fam == 12 { ferot 41025; } // Fill(1)
+  jodi fam == 13 { ferot 5243522; } // Length(10)+Length(10)
+  jodi fam == 14 { ferot 13108802; } // Length(25)+Length(25)
+  jodi fam == 15 { ferot 5251714; } // Min(10)+Length(10)
+  jodi fam == 16 { ferot 72352386; } // Length(10)+Min(10)
+  jodi fam == 17 { ferot 5259906; } // Max(10)+Length(10)
+  jodi fam == 18 { ferot 147334722; } // Min(25)+Max(25)
+  jodi fam == 19 { ferot 227568770; } // Percentage(50)+Percentage(50)
+  jodi fam == 20 { ferot 238053250; } // Percentage(30)+Percentage(70)
+  jodi fam == 21 { ferot 269713498; } // Ratio(1,3)+Ratio(2,3)
+  jodi fam == 22 { ferot 336109634; } // Fill(1)+Fill(1)
+  jodi fam == 23 { ferot 336633922; } // Fill(1)+Fill(2)
+  jodi fam == 24 { ferot 335585282; } // Fill(0)+Fill(0)
+  jodi fam == 25 { ferot 5283842; } // Fill(0)+Length(10)
+  jodi fam == 26 { ferot 336077442; } // Min(10)+Fill(1)
+  jodi fam == 27 { ferot 336085634; } // Max(10)+Fill(1)
+  jodi fam == 28 { ferot 13133378; } // Percentage(25)+Length(25)
+  jodi fam == 29 { ferot 336101474; } // Ratio(1,4)+Fill(1)
+  jodi fam == 30 { ferot 42954916483; } // Length(10)+Length(10)+Length(10)
+  jodi fam == 31 { ferot 2753079320643; } // Fill(1)+Length(10)+Fill(1)
+  jodi fam == 32 { ferot 1142466552451; } // Min(10)+Length(10)+Max(10)
+  jodi fam == 33 { ferot 549983382659; } // Percentage(50)+Percentage(50)+Min(0)
+  jodi fam == 34 { ferot 4644341479899332; } // Length(3)+Min(4)+Length(1)+Min(4)
+  jodi fam == 35 { ferot 2753410146371; } // Fill(1)+Fill(1)+Fill(1)
+  jodi fam == 36 { ferot 571300389187; } // Min(5)+Min(5)+Min(5)
+  jodi fam == 37 { ferot 1121123320131; } // Max(5)+Max(5)+Max(5)
+  jodi fam == 38 { ferot 22661497625813060; } // Fill(1)+Fill(2)+Fill(3)+Fill(4)
+  jodi fam == 39 { ferot 635655690499; } // Length(100)+Length(1)+Min(20)
+  ferot 0;
+}
+kaj layout_extent_a(i: songkhya) -> songkhya {
+  jodi i == 0 { ferot 1; }
+  jodi i == 1 { ferot 10; }
+  jodi i == 2 { ferot 21; }
+  ferot 100;
+}
+kaj layout_spacing_b(i: songkhya) -> songkhya {
+  jodi i == 0 { ferot 0 - 2; }
+  jodi i == 1 { ferot 0 - 1; }
+  jodi i == 2 { ferot 1; }
+  jodi i == 3 { ferot 3; }
+  ferot 25;
+}
+kaj layout_extent_b(i: songkhya) -> songkhya {
+  jodi i == 0 { ferot 10; }
+  ferot 40;
+}
+kaj print_rect(r: &Rect) -> songkhya {
+  dhoro q1: songkhya = print_num(r.x());
+  dhoro q2: songkhya = chhapao(",");
+  dhoro q3: songkhya = print_num(r.y());
+  dhoro q4: songkhya = chhapao(",");
+  dhoro q5: songkhya = print_num(r.width());
+  dhoro q6: songkhya = chhapao(",");
+  dhoro q7: songkhya = print_num(r.height());
+  ferot 0;
+}
+kaj layout_case(seq: songkhya, flex: songkhya, fam: songkhya,
+    spacing: songkhya, extent: songkhya, spc: songkhya) -> songkhya {
+  dhoro bodlano dir: songkhya = RAT_DIR_HORIZONTAL;
+  dhoro bodlano w: songkhya = extent;
+  dhoro bodlano h: songkhya = 3;
+  jodi seq % 2 == 1 {
+    dir = RAT_DIR_VERTICAL;
+    w = 3;
+    h = extent;
+  }
+  dhoro bodlano layout: Layout = rat_layout_new(dir);
+  dhoro f1: songkhya = layout.set_flex(flex);
+  dhoro f2: songkhya = layout.set_spacing(spacing);
+  dhoro bodlano code: songkhya = layout_family_code(fam);
+  dhoro bodlano count: songkhya = code % 8;
+  dhoro bodlano rest: songkhya = code / 8;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < count {
+    dhoro cell: songkhya = rest % 8192;
+    rest = rest / 8192;
+    dhoro kind: songkhya = cell / 1024;
+    dhoro value: songkhya = (cell % 1024) / 8;
+    dhoro den: songkhya = cell % 8;
+    dhoro bodlano added: songkhya = 0;
+    jodi kind == 0 {
+      added = layout.add_length(value);
+    } nahole jodi kind == 1 {
+      added = layout.add_min(value);
+    } nahole jodi kind == 2 {
+      added = layout.add_max(value);
+    } nahole jodi kind == 3 {
+      added = layout.add_percentage(value);
+    } nahole jodi kind == 4 {
+      added = layout.add_ratio(value, den);
+    } nahole {
+      added = layout.add_fill(value);
+    }
+    i = i + 1;
+  }
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, w, h);
+  dhoro n: songkhya = layout.split(&area);
+  dhoro q1: songkhya = chhapao("LAYOUT f");
+  dhoro q2: songkhya = print_num(flex);
+  jodi spc == 1 {
+    dhoro q3: songkhya = chhapao("-spc");
+  } nahole {
+    dhoro q3: songkhya = chhapao("-fam");
+  }
+  dhoro q4: songkhya = print_num(fam);
+  dhoro q5: songkhya = chhapao(" ");
+  dhoro q6: songkhya = print_num(seq);
+  dhoro q7: songkhya = chhapao(" ");
+  i = 0;
+  jotokkhon i < n {
+    jodi i > 0 {
+      dhoro qs: songkhya = chhapao(";");
+    }
+    dhoro bodlano r: Rect = layout.rect_at(i);
+    dhoro qr: songkhya = print_rect(&r);
+    i = i + 1;
+  }
+  dhoro q8: songkhya = chhapao(" / ");
+  dhoro sc: songkhya = layout.spacer_count();
+  i = 0;
+  jotokkhon i < sc {
+    jodi i > 0 {
+      dhoro qs: songkhya = chhapao(";");
+    }
+    dhoro bodlano r: Rect = layout.spacer_at(i);
+    dhoro qr: songkhya = print_rect(&r);
+    i = i + 1;
+  }
+  dhoro q9: songkhya = chhapao_line("");
+  ferot 0;
+}
+kaj layout_matrix() -> songkhya {
+  dhoro bodlano seq: songkhya = 0;
+  dhoro bodlano flex: songkhya = 0;
+  // Part A: spacing 0, all 40 families.
+  jotokkhon flex < 7 {
+    dhoro bodlano fam: songkhya = 0;
+    jotokkhon fam < 40 {
+      dhoro bodlano e: songkhya = 0;
+      jotokkhon e < 4 {
+        dhoro z: songkhya = layout_case(seq, flex, fam, 0,
+          layout_extent_a(e), 0);
+        seq = seq + 1;
+        e = e + 1;
+      }
+      fam = fam + 1;
+    }
+    flex = flex + 1;
+  }
+  // Part B: spacing sweep (incl. overlap) over the
+  // first 10 families.
+  flex = 0;
+  jotokkhon flex < 7 {
+    dhoro bodlano fam: songkhya = 0;
+    jotokkhon fam < 10 {
+      dhoro bodlano s: songkhya = 0;
+      jotokkhon s < 5 {
+        dhoro bodlano e: songkhya = 0;
+        jotokkhon e < 2 {
+          dhoro z: songkhya = layout_case(seq, flex, fam,
+            layout_spacing_b(s), layout_extent_b(e), 1);
+          seq = seq + 1;
+          e = e + 1;
+        }
+        s = s + 1;
+      }
+      fam = fam + 1;
+    }
+    flex = flex + 1;
+  }
+  ferot seq;
 }

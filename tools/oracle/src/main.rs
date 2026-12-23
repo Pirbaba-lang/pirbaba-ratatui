@@ -14,7 +14,7 @@
 
 use ratatui::buffer::{Buffer, CellWidth};
 use ratatui::backend::{Backend, CrosstermBackend};
-use ratatui::layout::{Alignment, Constraint, Direction, Layout, Position, Rect};
+use ratatui::layout::{Alignment, Constraint, Direction, Flex, Layout, Position, Rect};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::symbols;
@@ -1009,6 +1009,7 @@ fn main() {
     bytes_gap();
     bytes_wide();
     bytes_clear_cursor();
+    layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
 // ratatui 0.30.2, CrosstermBackend over Vec<u8>).
@@ -1173,4 +1174,154 @@ fn bytes_clear_cursor() {
         backend.show_cursor().unwrap();
     }
     print_bytescene("bytes-clear-cursor", &out);
+}
+
+// ---- Step 7: layout Flex matrix differential ----
+// After the buffer and byte scenes, both binaries emit
+// single-line LAYOUT records for an identical
+// deterministic enumeration (tools/scenes encodes the
+// same table packed; keep the two in sync):
+//   LAYOUT <class> <seq> <rects> / <spacers>
+// rects/spacers are x,y,w,h joined by ';'. Class is
+// f<flex>-fam<family> for part A, f<flex>-spc<family>
+// for part B, so mismatches group by flex+family.
+// seq is a global counter; direction alternates by seq
+// parity (even horizontal Rect(0,0,extent,3), odd
+// vertical Rect(0,0,3,extent)) so the cross axis is
+// verified too.
+//   A) flex 0..6 x 40 families x extents {1,10,21,100},
+//      spacing 0            = 7*40*4   = 1120
+//   B) flex 0..6 x first 10 families x spacings
+//      {-2,-1,1,3,25} x extents {10,40}
+//                           = 7*10*5*2 =  700
+//   total 1820 records. Negative spacing is overlap
+//   (Spacing::Overlap via From<i16>).
+
+/// Constraint families as (kind, value, den) triples.
+/// Kind: 0 Length, 1 Min, 2 Max, 3 Percentage,
+/// 4 Ratio(value, den), 5 Fill. Singles 0..12,
+/// pairs 13..29, triples/quads 30..39.
+const LAYOUT_FAMILIES: &[&[(u8, u16, u16)]] = &[
+    &[(0, 0, 0)], // 0: Length(0)
+    &[(0, 1, 0)], // 1: Length(1)
+    &[(0, 10, 0)], // 2: Length(10)
+    &[(1, 0, 0)], // 3: Min(0)
+    &[(1, 10, 0)], // 4: Min(10)
+    &[(2, 0, 0)], // 5: Max(0)
+    &[(2, 10, 0)], // 6: Max(10)
+    &[(3, 0, 0)], // 7: Percentage(0)
+    &[(3, 50, 0)], // 8: Percentage(50)
+    &[(3, 100, 0)], // 9: Percentage(100)
+    &[(4, 1, 3)], // 10: Ratio(1,3)
+    &[(5, 0, 0)], // 11: Fill(0)
+    &[(5, 1, 0)], // 12: Fill(1)
+    &[(0, 10, 0), (0, 10, 0)], // 13: Length(10)+Length(10)
+    &[(0, 25, 0), (0, 25, 0)], // 14: Length(25)+Length(25)
+    &[(1, 10, 0), (0, 10, 0)], // 15: Min(10)+Length(10)
+    &[(0, 10, 0), (1, 10, 0)], // 16: Length(10)+Min(10)
+    &[(2, 10, 0), (0, 10, 0)], // 17: Max(10)+Length(10)
+    &[(1, 25, 0), (2, 25, 0)], // 18: Min(25)+Max(25)
+    &[(3, 50, 0), (3, 50, 0)], // 19: Percentage(50)+Percentage(50)
+    &[(3, 30, 0), (3, 70, 0)], // 20: Percentage(30)+Percentage(70)
+    &[(4, 1, 3), (4, 2, 3)], // 21: Ratio(1,3)+Ratio(2,3)
+    &[(5, 1, 0), (5, 1, 0)], // 22: Fill(1)+Fill(1)
+    &[(5, 1, 0), (5, 2, 0)], // 23: Fill(1)+Fill(2)
+    &[(5, 0, 0), (5, 0, 0)], // 24: Fill(0)+Fill(0)
+    &[(5, 0, 0), (0, 10, 0)], // 25: Fill(0)+Length(10)
+    &[(1, 10, 0), (5, 1, 0)], // 26: Min(10)+Fill(1)
+    &[(2, 10, 0), (5, 1, 0)], // 27: Max(10)+Fill(1)
+    &[(3, 25, 0), (0, 25, 0)], // 28: Percentage(25)+Length(25)
+    &[(4, 1, 4), (5, 1, 0)], // 29: Ratio(1,4)+Fill(1)
+    &[(0, 10, 0), (0, 10, 0), (0, 10, 0)], // 30: Length(10)+Length(10)+Length(10)
+    &[(5, 1, 0), (0, 10, 0), (5, 1, 0)], // 31: Fill(1)+Length(10)+Fill(1)
+    &[(1, 10, 0), (0, 10, 0), (2, 10, 0)], // 32: Min(10)+Length(10)+Max(10)
+    &[(3, 50, 0), (3, 50, 0), (1, 0, 0)], // 33: Percentage(50)+Percentage(50)+Min(0)
+    &[(0, 3, 0), (1, 4, 0), (0, 1, 0), (1, 4, 0)], // 34: Length(3)+Min(4)+Length(1)+Min(4)
+    &[(5, 1, 0), (5, 1, 0), (5, 1, 0)], // 35: Fill(1)+Fill(1)+Fill(1)
+    &[(1, 5, 0), (1, 5, 0), (1, 5, 0)], // 36: Min(5)+Min(5)+Min(5)
+    &[(2, 5, 0), (2, 5, 0), (2, 5, 0)], // 37: Max(5)+Max(5)+Max(5)
+    &[(5, 1, 0), (5, 2, 0), (5, 3, 0), (5, 4, 0)], // 38: Fill(1)+Fill(2)+Fill(3)+Fill(4)
+    &[(0, 100, 0), (0, 1, 0), (1, 20, 0)], // 39: Length(100)+Length(1)+Min(20)
+];
+
+fn layout_flex(mode: u8) -> Flex {
+    // Same numbering as RAT_FLEX_* on the Pirbaba side.
+    match mode {
+        1 => Flex::Start,
+        2 => Flex::End,
+        3 => Flex::Center,
+        4 => Flex::SpaceBetween,
+        5 => Flex::SpaceEvenly,
+        6 => Flex::SpaceAround,
+        _ => Flex::Legacy,
+    }
+}
+
+fn layout_constraint(kind: u8, value: u16, den: u16) -> Constraint {
+    match kind {
+        1 => Constraint::Min(value),
+        2 => Constraint::Max(value),
+        3 => Constraint::Percentage(value),
+        4 => Constraint::Ratio(u32::from(value), u32::from(den)),
+        5 => Constraint::Fill(value),
+        _ => Constraint::Length(value),
+    }
+}
+
+fn fmt_rects(rects: &[Rect]) -> String {
+    rects
+        .iter()
+        .map(|r| format!("{},{},{},{}", r.x, r.y, r.width, r.height))
+        .collect::<Vec<_>>()
+        .join(";")
+}
+
+fn layout_case(seq: u32, class: &str, flex: u8, fam: usize, spacing: i16, extent: u16) {
+    let (direction, area) = if seq % 2 == 0 {
+        (Direction::Horizontal, Rect::new(0, 0, extent, 3))
+    } else {
+        (Direction::Vertical, Rect::new(0, 0, 3, extent))
+    };
+    let constraints: Vec<Constraint> = LAYOUT_FAMILIES[fam]
+        .iter()
+        .map(|&(kind, value, den)| layout_constraint(kind, value, den))
+        .collect();
+    let layout = Layout::default()
+        .direction(direction)
+        .constraints(constraints)
+        .flex(layout_flex(flex))
+        .spacing(spacing);
+    let (rects, spacers) = layout.split_with_spacers(area);
+    println!(
+        "LAYOUT {} {} {} / {}",
+        class,
+        seq,
+        fmt_rects(&rects),
+        fmt_rects(&spacers)
+    );
+}
+
+fn layout_matrix() {
+    let mut seq: u32 = 0;
+    // Part A: spacing 0, all 40 families.
+    for flex in 0..7u8 {
+        for fam in 0..LAYOUT_FAMILIES.len() {
+            for extent in [1u16, 10, 21, 100] {
+                layout_case(seq, &format!("f{flex}-fam{fam}"), flex, fam, 0, extent);
+                seq += 1;
+            }
+        }
+    }
+    // Part B: spacing sweep (incl. overlap) over the
+    // first 10 families.
+    for flex in 0..7u8 {
+        for fam in 0..10 {
+            for spacing in [-2i16, -1, 1, 3, 25] {
+                for extent in [10u16, 40] {
+                    layout_case(seq, &format!("f{flex}-spc{fam}"), flex, fam, spacing, extent);
+                    seq += 1;
+                }
+            }
+        }
+    }
 }

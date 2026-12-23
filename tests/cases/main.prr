@@ -212,13 +212,15 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = max_fill.split(&area5);
   t = t + 1; p = p + eq_num("layout max width", max_fill.rect_at(0).width(), 5);
   t = t + 1; p = p + eq_num("layout max fill width", max_fill.rect_at(1).width(), 15);
-  // No Fill: extra goes to the last entry (documented solver).
+  // No Fill, Legacy: Min absorbs the excess and the
+  // Length is kept (upstream cassowary strengths;
+  // Min(10) + Length(10) in width 100 gives 90/10).
   dhoro bodlano no_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = no_fill.add_min(5);
   z = no_fill.add_length(5);
   z = no_fill.split(&area5);
-  t = t + 1; p = p + eq_num("layout no fill first", no_fill.rect_at(0).width(), 5);
-  t = t + 1; p = p + eq_num("layout no fill last extra", no_fill.rect_at(1).width(), 15);
+  t = t + 1; p = p + eq_num("layout no fill min absorbs", no_fill.rect_at(0).width(), 15);
+  t = t + 1; p = p + eq_num("layout no fill length kept", no_fill.rect_at(1).width(), 5);
   // Weighted Fill.
   dhoro bodlano fills: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = fills.add_fill(1);
@@ -266,6 +268,245 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = shrink_min.split(&area8);
   t = t + 1; p = p + eq_num("layout shrink min first cut", shrink_min.rect_at(0).width(), 7);
   t = t + 1; p = p + eq_num("layout shrink min floor", shrink_min.rect_at(1).width(), 5);
+  // Flex modes (Step 7), upstream-verified (x, width)
+  // values. Length(25) + Length(25) in width 100;
+  // the default flex is Legacy.
+  dhoro bodlano area100: Rect = rat_rect_new(0, 0, 100, 4);
+  dhoro bodlano flex2: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = flex2.add_length(25);
+  z = flex2.add_length(25);
+  t = t + 1; p = p + eq_num("layout flex default legacy", flex2.flex(), RAT_FLEX_LEGACY);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy pair x0", flex2.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex legacy pair x1", flex2.rect_at(1).x(), 25);
+  t = t + 1; p = p + eq_num("flex legacy pair w1", flex2.rect_at(1).width(), 75);
+  z = flex2.set_flex(RAT_FLEX_START);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex start pair x0", flex2.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex start pair x1", flex2.rect_at(1).x(), 25);
+  t = t + 1; p = p + eq_num("flex start pair w1", flex2.rect_at(1).width(), 25);
+  t = t + 1; p = p + eq_num("flex start spacer count", flex2.spacer_count(), 3);
+  t = t + 1; p = p + eq_num("flex start spacer0 x", flex2.spacer_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start spacer0 w", flex2.spacer_at(0).width(), 0);
+  t = t + 1; p = p + eq_num("flex start spacer1 x", flex2.spacer_at(1).x(), 25);
+  t = t + 1; p = p + eq_num("flex start spacer1 w", flex2.spacer_at(1).width(), 0);
+  t = t + 1; p = p + eq_num("flex start spacer2 x", flex2.spacer_at(2).x(), 50);
+  t = t + 1; p = p + eq_num("flex start spacer2 w", flex2.spacer_at(2).width(), 50);
+  z = flex2.set_flex(RAT_FLEX_END);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex end pair x0", flex2.rect_at(0).x(), 50);
+  t = t + 1; p = p + eq_num("flex end pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex end pair x1", flex2.rect_at(1).x(), 75);
+  t = t + 1; p = p + eq_num("flex end pair w1", flex2.rect_at(1).width(), 25);
+  z = flex2.set_flex(RAT_FLEX_CENTER);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex center pair x0", flex2.rect_at(0).x(), 25);
+  t = t + 1; p = p + eq_num("flex center pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex center pair x1", flex2.rect_at(1).x(), 50);
+  t = t + 1; p = p + eq_num("flex center pair w1", flex2.rect_at(1).width(), 25);
+  z = flex2.set_flex(RAT_FLEX_SPACE_BETWEEN);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex between pair x0", flex2.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex between pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex between pair x1", flex2.rect_at(1).x(), 75);
+  t = t + 1; p = p + eq_num("flex between pair w1", flex2.rect_at(1).width(), 25);
+  z = flex2.set_flex(RAT_FLEX_SPACE_EVENLY);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex evenly pair x0", flex2.rect_at(0).x(), 17);
+  t = t + 1; p = p + eq_num("flex evenly pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex evenly pair x1", flex2.rect_at(1).x(), 58);
+  t = t + 1; p = p + eq_num("flex evenly pair w1", flex2.rect_at(1).width(), 25);
+  t = t + 1; p = p + eq_num("flex evenly spacer0 w", flex2.spacer_at(0).width(), 17);
+  t = t + 1; p = p + eq_num("flex evenly spacer1 w", flex2.spacer_at(1).width(), 16);
+  t = t + 1; p = p + eq_num("flex evenly spacer2 w", flex2.spacer_at(2).width(), 17);
+  z = flex2.set_flex(RAT_FLEX_SPACE_AROUND);
+  z = flex2.split(&area100);
+  t = t + 1; p = p + eq_num("flex around pair x0", flex2.rect_at(0).x(), 13);
+  t = t + 1; p = p + eq_num("flex around pair w0", flex2.rect_at(0).width(), 25);
+  t = t + 1; p = p + eq_num("flex around pair x1", flex2.rect_at(1).x(), 63);
+  t = t + 1; p = p + eq_num("flex around pair w1", flex2.rect_at(1).width(), 25);
+  t = t + 1; p = p + eq_num("flex around spacer0 w", flex2.spacer_at(0).width(), 13);
+  t = t + 1; p = p + eq_num("flex around spacer1 w", flex2.spacer_at(1).width(), 25);
+  t = t + 1; p = p + eq_num("flex around spacer2 w", flex2.spacer_at(2).width(), 12);
+  // Single Length(50) in width 100, per flex mode.
+  dhoro bodlano flex1: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = flex1.add_length(50);
+  z = flex1.set_flex(RAT_FLEX_LEGACY);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy single x", flex1.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy single w", flex1.rect_at(0).width(), 100);
+  z = flex1.set_flex(RAT_FLEX_START);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex start single x", flex1.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start single w", flex1.rect_at(0).width(), 50);
+  z = flex1.set_flex(RAT_FLEX_END);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex end single x", flex1.rect_at(0).x(), 50);
+  t = t + 1; p = p + eq_num("flex end single w", flex1.rect_at(0).width(), 50);
+  z = flex1.set_flex(RAT_FLEX_CENTER);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex center single x", flex1.rect_at(0).x(), 25);
+  t = t + 1; p = p + eq_num("flex center single w", flex1.rect_at(0).width(), 50);
+  z = flex1.set_flex(RAT_FLEX_SPACE_BETWEEN);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex between single x", flex1.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex between single w", flex1.rect_at(0).width(), 100);
+  z = flex1.set_flex(RAT_FLEX_SPACE_EVENLY);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex evenly single x", flex1.rect_at(0).x(), 25);
+  t = t + 1; p = p + eq_num("flex evenly single w", flex1.rect_at(0).width(), 50);
+  z = flex1.set_flex(RAT_FLEX_SPACE_AROUND);
+  z = flex1.split(&area100);
+  t = t + 1; p = p + eq_num("flex around single x", flex1.rect_at(0).x(), 25);
+  t = t + 1; p = p + eq_num("flex around single w", flex1.rect_at(0).width(), 50);
+  // Min / Fill absorption under Legacy and Start.
+  dhoro bodlano min_len: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = min_len.add_min(10);
+  z = min_len.add_length(10);
+  z = min_len.set_flex(RAT_FLEX_LEGACY);
+  z = min_len.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy min len x0", min_len.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy min len w0", min_len.rect_at(0).width(), 90);
+  t = t + 1; p = p + eq_num("flex legacy min len x1", min_len.rect_at(1).x(), 90);
+  t = t + 1; p = p + eq_num("flex legacy min len w1", min_len.rect_at(1).width(), 10);
+  z = min_len.set_flex(RAT_FLEX_START);
+  z = min_len.split(&area100);
+  t = t + 1; p = p + eq_num("flex start min len x0", min_len.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start min len w0", min_len.rect_at(0).width(), 90);
+  t = t + 1; p = p + eq_num("flex start min len x1", min_len.rect_at(1).x(), 90);
+  t = t + 1; p = p + eq_num("flex start min len w1", min_len.rect_at(1).width(), 10);
+  dhoro bodlano fill_len: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = fill_len.add_fill(0);
+  z = fill_len.add_length(10);
+  z = fill_len.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len x0", fill_len.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len w0", fill_len.rect_at(0).width(), 80);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len x1", fill_len.rect_at(1).x(), 80);
+  t = t + 1; p = p + eq_num("flex legacy fill0 len w1", fill_len.rect_at(1).width(), 20);
+  dhoro bodlano fill_fill_pct: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = fill_fill_pct.add_fill(0);
+  z = fill_fill_pct.add_fill(0);
+  z = fill_fill_pct.add_percentage(20);
+  z = fill_fill_pct.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct x0", fill_fill_pct.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct w0", fill_fill_pct.rect_at(0).width(), 40);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct x1", fill_fill_pct.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct w1", fill_fill_pct.rect_at(1).width(), 40);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct x2", fill_fill_pct.rect_at(2).x(), 80);
+  t = t + 1; p = p + eq_num("flex legacy fill fill pct w2", fill_fill_pct.rect_at(2).width(), 20);
+  // Spacing 2 with three Length(20) in width 100.
+  dhoro bodlano spaced_flex: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = spaced_flex.add_length(20);
+  z = spaced_flex.add_length(20);
+  z = spaced_flex.add_length(20);
+  z = spaced_flex.set_spacing(2);
+  z = spaced_flex.set_flex(RAT_FLEX_START);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex start spacing x0", spaced_flex.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start spacing x1", spaced_flex.rect_at(1).x(), 22);
+  t = t + 1; p = p + eq_num("flex start spacing x2", spaced_flex.rect_at(2).x(), 44);
+  t = t + 1; p = p + eq_num("flex spacing spacer count", spaced_flex.spacer_count(), 4);
+  z = spaced_flex.set_flex(RAT_FLEX_CENTER);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex center spacing x0", spaced_flex.rect_at(0).x(), 18);
+  t = t + 1; p = p + eq_num("flex center spacing x1", spaced_flex.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex center spacing x2", spaced_flex.rect_at(2).x(), 62);
+  z = spaced_flex.set_flex(RAT_FLEX_END);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex end spacing x0", spaced_flex.rect_at(0).x(), 36);
+  t = t + 1; p = p + eq_num("flex end spacing x1", spaced_flex.rect_at(1).x(), 58);
+  t = t + 1; p = p + eq_num("flex end spacing x2", spaced_flex.rect_at(2).x(), 80);
+  z = spaced_flex.set_flex(RAT_FLEX_LEGACY);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy spacing x0", spaced_flex.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy spacing w0", spaced_flex.rect_at(0).width(), 20);
+  t = t + 1; p = p + eq_num("flex legacy spacing x1", spaced_flex.rect_at(1).x(), 22);
+  t = t + 1; p = p + eq_num("flex legacy spacing w1", spaced_flex.rect_at(1).width(), 20);
+  t = t + 1; p = p + eq_num("flex legacy spacing x2", spaced_flex.rect_at(2).x(), 44);
+  t = t + 1; p = p + eq_num("flex legacy spacing w2", spaced_flex.rect_at(2).width(), 56);
+  z = spaced_flex.set_flex(RAT_FLEX_SPACE_BETWEEN);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex between spacing x0", spaced_flex.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex between spacing x1", spaced_flex.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex between spacing x2", spaced_flex.rect_at(2).x(), 80);
+  z = spaced_flex.set_flex(RAT_FLEX_SPACE_EVENLY);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex evenly spacing x0", spaced_flex.rect_at(0).x(), 10);
+  t = t + 1; p = p + eq_num("flex evenly spacing x1", spaced_flex.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex evenly spacing x2", spaced_flex.rect_at(2).x(), 70);
+  z = spaced_flex.set_flex(RAT_FLEX_SPACE_AROUND);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex around spacing x0", spaced_flex.rect_at(0).x(), 7);
+  t = t + 1; p = p + eq_num("flex around spacing x1", spaced_flex.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex around spacing x2", spaced_flex.rect_at(2).x(), 73);
+  // Overlap: negative spacing -1, same three Length(20).
+  t = t + 1; p = p + eq_num("layout set overlap spacing", spaced_flex.set_spacing(0 - 1), 0 - 1);
+  z = spaced_flex.set_flex(RAT_FLEX_START);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex start overlap x0", spaced_flex.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex start overlap x1", spaced_flex.rect_at(1).x(), 19);
+  t = t + 1; p = p + eq_num("flex start overlap x2", spaced_flex.rect_at(2).x(), 38);
+  z = spaced_flex.set_flex(RAT_FLEX_LEGACY);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex legacy overlap x0", spaced_flex.rect_at(0).x(), 0);
+  t = t + 1; p = p + eq_num("flex legacy overlap w0", spaced_flex.rect_at(0).width(), 20);
+  t = t + 1; p = p + eq_num("flex legacy overlap x1", spaced_flex.rect_at(1).x(), 19);
+  t = t + 1; p = p + eq_num("flex legacy overlap w1", spaced_flex.rect_at(1).width(), 20);
+  t = t + 1; p = p + eq_num("flex legacy overlap x2", spaced_flex.rect_at(2).x(), 38);
+  t = t + 1; p = p + eq_num("flex legacy overlap w2", spaced_flex.rect_at(2).width(), 62);
+  z = spaced_flex.set_flex(RAT_FLEX_CENTER);
+  z = spaced_flex.split(&area100);
+  t = t + 1; p = p + eq_num("flex center overlap x0", spaced_flex.rect_at(0).x(), 21);
+  t = t + 1; p = p + eq_num("flex center overlap x1", spaced_flex.rect_at(1).x(), 40);
+  t = t + 1; p = p + eq_num("flex center overlap x2", spaced_flex.rect_at(2).x(), 59);
+  // Margin shrinks the area before solving.
+  dhoro bodlano margin_layout: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  z = margin_layout.add_length(10);
+  z = margin_layout.add_length(10);
+  t = t + 1; p = p + eq_num("layout margin horizontal default", margin_layout.margin_horizontal(), 0);
+  t = t + 1; p = p + eq_num("layout margin vertical default", margin_layout.margin_vertical(), 0);
+  z = margin_layout.set_flex(RAT_FLEX_START);
+  z = margin_layout.set_margin(5, 2);
+  t = t + 1; p = p + eq_num("layout margin horizontal", margin_layout.margin_horizontal(), 5);
+  t = t + 1; p = p + eq_num("layout margin vertical", margin_layout.margin_vertical(), 2);
+  dhoro bodlano area_margin: Rect = rat_rect_new(0, 0, 30, 10);
+  z = margin_layout.split(&area_margin);
+  t = t + 1; p = p + eq_num("layout margin rect0 x", margin_layout.rect_at(0).x(), 5);
+  t = t + 1; p = p + eq_num("layout margin rect0 y", margin_layout.rect_at(0).y(), 2);
+  t = t + 1; p = p + eq_num("layout margin rect0 w", margin_layout.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("layout margin rect0 h", margin_layout.rect_at(0).height(), 6);
+  t = t + 1; p = p + eq_num("layout margin rect1 x", margin_layout.rect_at(1).x(), 15);
+  t = t + 1; p = p + eq_num("layout margin rect1 y", margin_layout.rect_at(1).y(), 2);
+  t = t + 1; p = p + eq_num("layout margin rect1 w", margin_layout.rect_at(1).width(), 10);
+  t = t + 1; p = p + eq_num("layout margin rect1 h", margin_layout.rect_at(1).height(), 6);
+  // flex() / set_flex() roundtrip; unknown modes
+  // normalise to Legacy.
+  dhoro bodlano flex_rt: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  t = t + 1; p = p + eq_num("layout set flex return", flex_rt.set_flex(RAT_FLEX_CENTER), RAT_FLEX_CENTER);
+  t = t + 1; p = p + eq_num("layout flex roundtrip", flex_rt.flex(), RAT_FLEX_CENTER);
+  t = t + 1; p = p + eq_num("layout set flex unknown", flex_rt.set_flex(99), RAT_FLEX_LEGACY);
+  t = t + 1; p = p + eq_num("layout flex unknown legacy", flex_rt.flex(), RAT_FLEX_LEGACY);
+  t = t + 1; p = p + eq_num("layout set flex negative", flex_rt.set_flex(0 - 1), RAT_FLEX_LEGACY);
+  // Zero constraints: no segments, one spacer = area.
+  dhoro bodlano empty_layout: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro bodlano area_empty: Rect = rat_rect_new(3, 2, 40, 6);
+  t = t + 1; p = p + eq_num("layout empty split count", empty_layout.split(&area_empty), 0);
+  t = t + 1; p = p + eq_num("layout empty spacer count", empty_layout.spacer_count(), 1);
+  t = t + 1; p = p + eq_num("layout empty spacer x", empty_layout.spacer_at(0).x(), 3);
+  t = t + 1; p = p + eq_num("layout empty spacer y", empty_layout.spacer_at(0).y(), 2);
+  t = t + 1; p = p + eq_num("layout empty spacer w", empty_layout.spacer_at(0).width(), 40);
+  t = t + 1; p = p + eq_num("layout empty spacer h", empty_layout.spacer_at(0).height(), 6);
+  // Vertical flex sanity: Center in height 100.
+  dhoro bodlano vert_center: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  z = vert_center.add_length(10);
+  z = vert_center.add_length(10);
+  z = vert_center.set_flex(RAT_FLEX_CENTER);
+  dhoro bodlano area_vert: Rect = rat_rect_new(0, 0, 20, 100);
+  z = vert_center.split(&area_vert);
+  t = t + 1; p = p + eq_num("flex center vertical y0", vert_center.rect_at(0).y(), 40);
+  t = t + 1; p = p + eq_num("flex center vertical y1", vert_center.rect_at(1).y(), 50);
   ferot p * 1000 + t;
 }
 
@@ -1673,6 +1914,80 @@ kaj table_cases(out: &bodlano nijlekha) -> songkhya {
   z = table17.render_stateful(&bodlano buf30, &area17, &state30);
   t = t + 1; p = p + eq_num("table selected column clamp",
     state30.selected_column(), 1);
+  // Flex (Step 7): upstream Table default is Flex::Start,
+  // so underfull width stays undistributed after the
+  // last column. Unknown modes normalise to Legacy.
+  dhoro bodlano table31: Table = rat_table_new();
+  t = t + 1; p = p + eq_num("table flex default start",
+    table31.flex(), RAT_FLEX_START);
+  t = t + 1; p = p + eq_num("table set flex return",
+    table31.set_flex(RAT_FLEX_SPACE_BETWEEN),
+    RAT_FLEX_SPACE_BETWEEN);
+  t = t + 1; p = p + eq_num("table flex roundtrip",
+    table31.flex(), RAT_FLEX_SPACE_BETWEEN);
+  t = t + 1; p = p + eq_num("table set flex unknown",
+    table31.set_flex(99), RAT_FLEX_LEGACY);
+  // Length(5) + Length(5), spacing 0, width 15:
+  // SpaceBetween moves the second column to x=10,
+  // Start (default) leaves it at x=5 with the extra
+  // width trailing undistributed.
+  dhoro bodlano row31: Row = rat_row_new();
+  z = row31.push_text("aa"); z = row31.push_text("bb");
+  dhoro bodlano area31: Rect = rat_rect_new(0, 0, 15, 1);
+  dhoro bodlano buf31: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano table32: Table = rat_table_new();
+  z = table32.push_row(&row31);
+  z = table32.add_width_length(5); z = table32.add_width_length(5);
+  z = table32.column_spacing(0);
+  z = table32.set_flex(RAT_FLEX_SPACE_BETWEEN);
+  z = table32.render(&bodlano buf31, &area31);
+  z = snap(&buf31, out);
+  t = t + 1; p = p + eq_text("table flex space between", out,
+    "aa        bb   ");
+  dhoro bodlano buf32: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano table33: Table = rat_table_new();
+  z = table33.push_row(&row31);
+  z = table33.add_width_length(5); z = table33.add_width_length(5);
+  z = table33.column_spacing(0);
+  z = table33.render(&bodlano buf32, &area31);
+  z = snap(&buf32, out);
+  t = t + 1; p = p + eq_text("table flex start default", out,
+    "aa   bb        ");
+  // Legacy stretches the last column to the full width
+  // where Start does not; cell text is left-aligned
+  // either way (no TableCell alignment), so the
+  // observable is the selected column's highlight
+  // coverage: x=12 is inside the stretched Legacy
+  // column but in Start's undistributed trailing space.
+  dhoro bodlano bold31: Style = rat_style_new();
+  z = bold31.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano buf33: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano table34: Table = rat_table_new();
+  z = table34.push_row(&row31);
+  z = table34.add_width_length(5); z = table34.add_width_length(5);
+  z = table34.column_spacing(0);
+  z = table34.column_highlight_style(&bold31);
+  dhoro bodlano state31: TableState = rat_table_state_new();
+  z = state31.select_column(1);
+  z = table34.render_stateful(&bodlano buf33, &area31, &state31);
+  t = t + 1; p = p + eq_num("table flex start column highlight",
+    buf33.cell_modifier(7, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("table flex start trailing plain",
+    buf33.cell_modifier(12, 0), 0);
+  dhoro bodlano buf34: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano table35: Table = rat_table_new();
+  z = table35.push_row(&row31);
+  z = table35.add_width_length(5); z = table35.add_width_length(5);
+  z = table35.column_spacing(0);
+  z = table35.set_flex(RAT_FLEX_LEGACY);
+  z = table35.column_highlight_style(&bold31);
+  dhoro bodlano state32: TableState = rat_table_state_new();
+  z = state32.select_column(1);
+  z = table35.render_stateful(&bodlano buf34, &area31, &state32);
+  t = t + 1; p = p + eq_num("table flex legacy column highlight",
+    buf34.cell_modifier(7, 0), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("table flex legacy stretched highlight",
+    buf34.cell_modifier(12, 0), RAT_MOD_BOLD);
   ferot p * 1000 + t;
 }
 // Tabs cases for tests/cases/main.prr. The coordinator
@@ -6771,6 +7086,27 @@ kaj cases_calendar() -> songkhya {
   dhoro area_zero: Rect = rat_rect_new(0, 0, 0, 0);
   dhoro rows_zero: songkhya = jan84.render(&bodlano buf_zero, &area_zero);
   t = t + 1; p = p + eq_num("zero rows drawn", rows_zero, 0);
+  // Undersized with both headers: the upstream vertical
+  // layout [Length(1), Length(1), Fill(1)] in Legacy
+  // keeps the month header first, then the weekday
+  // header; the day grid gets no rows.
+  dhoro bodlano dec26u: Monthly = rat_monthly_new(2026, 12, 1, &store0);
+  z = dec26u.show_month_header(&plain_style);
+  z = dec26u.show_weekdays_header(&plain_style);
+  dhoro bodlano buf_u1: Buffer = rat_buffer_empty(21, 1);
+  dhoro area_u1: Rect = rat_rect_new(0, 0, 21, 1);
+  dhoro rows_u1: songkhya = dec26u.render(&bodlano buf_u1, &area_u1);
+  t = t + 1; p = p + eq_num("undersized 21x1 rows drawn", rows_u1, 0);
+  z = snap(&buf_u1, &bodlano out);
+  t = t + 1; p = p + eq_text("undersized 21x1 month only", &out,
+    "    December 2026    ");
+  dhoro bodlano buf_u2: Buffer = rat_buffer_empty(21, 2);
+  dhoro area_u2: Rect = rat_rect_new(0, 0, 21, 2);
+  dhoro rows_u2: songkhya = dec26u.render(&bodlano buf_u2, &area_u2);
+  t = t + 1; p = p + eq_num("undersized 21x2 rows drawn", rows_u2, 0);
+  z = snap(&buf_u2, &bodlano out);
+  t = t + 1; p = p + eq_text("undersized 21x2 both headers", &out,
+    "    December 2026    \n Su Mo Tu We Th Fr Sa");
 
   // ---- event store ----
   dhoro bodlano store1: CalendarEventStore = rat_calendar_event_store_new();
