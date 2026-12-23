@@ -2301,7 +2301,8 @@ kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano bufu7: Buffer = rat_buffer_empty(8, 1);
   z = gu7.render(&bodlano bufu7, &area8);
   z = snap(&bufu7, out);
-  t = t + 1; p = p + eq_text("gauge unicode seven eighths", out, "███████▉");
+  // empty label still blanks label_col (0.30.2 off-by-one)
+  t = t + 1; p = p + eq_text("gauge unicode seven eighths", out, "████ ██▉");
   // 0.999: filled 7.992 -> round(0.992 * 8) = round(7.936)
   // = 8, the full block, so the row reads full below 100%
   dhoro bodlano gu8: Gauge = rat_gauge_new();
@@ -2311,7 +2312,7 @@ kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano bufu8: Buffer = rat_buffer_empty(8, 1);
   z = gu8.render(&bodlano bufu8, &area8);
   z = snap(&bufu8, out);
-  t = t + 1; p = p + eq_text("gauge unicode rounds to full", out, "████████");
+  t = t + 1; p = p + eq_text("gauge unicode rounds to full", out, "████ ███");
   // 33% unicode with the default label: filled 3.3, the
   // partial block (round(0.3 * 8) = 2) lands at col 3,
   // exactly where the label starts, and the label wins
@@ -2492,7 +2493,8 @@ kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano area_clip: Rect = rat_rect_new(8, 0, 10, 1);
   t = t + 1; p = p + eq_num("gauge clipped return", gclip.render(&bodlano bufclip, &area_clip), 1);
   z = snap(&bufclip, out);
-  t = t + 1; p = p + eq_text("gauge clipped snapshot", out, "        ██");
+  // empty label blanks the second clipped cell (0.30.2)
+  t = t + 1; p = p + eq_text("gauge clipped snapshot", out, "        █ ");
   // area fully outside: return 0, nothing drawn
   dhoro bodlano bufout: Buffer = rat_buffer_empty(10, 1);
   dhoro bodlano area_out: Rect = rat_rect_new(20, 0, 5, 1);

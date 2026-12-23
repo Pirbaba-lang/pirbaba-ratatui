@@ -183,6 +183,41 @@ error location does not map to source
   the recommended pattern for symbol-set-style APIs,
   and map the diagnostic to the real function/line.
 
+### RT5: inline doshomik64 cast-times-call miscompiles
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: high (silent miscompilation, no diagnostic).
+- Status: workaround (bind locals first).
+- Evidence: CI run 51227158673. LineGauge filled width
+  was computed inline as
+  `rtg_floor(rupantor::<doshomik64>(span_w) * rtg_ratio_of(st))`
+  and produced floor(ratio) instead of
+  floor(span_w * ratio): ratio 1.0 over span 5 filled 1
+  cell, ratio 0.5 over span 9 and ratio 0.4 over span
+  19 filled none, while the label (computed from the
+  same stored ratio) read correctly. Binding the same
+  computation to locals first, exactly as the Gauge
+  render already did, fixed it: CI run 51227470234
+  differential scenes exact 39/39 including both
+  LineGauge scenes.
+- Expected: the inline expression and the bound-local
+  form compute the same product.
+- Minimal repro (the shape that failed; span_w a
+  songkhya local, ratio_of a fn returning doshomik64):
+
+  ```pirbaba
+  dhoro filled_w: songkhya = rtg_floor(
+    rupantor::<doshomik64>(span_w) * rtg_ratio_of(st));
+  // span_w = 9, ratio = 0.5: filled_w was 0, not 4
+  ```
+
+- Workaround in tree: bind `ratio` and `filled` to
+  doshomik64 locals before the cast back to songkhya,
+  in rtg_line_gauge_render.
+- Ask: fix the doshomik64 expression codegen (cast of a
+  songkhya local times a doshomik64 call result, nested
+  in a call argument), or document the restriction.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -201,7 +236,7 @@ named TableCell instead of upstream Cell.
 ## Step 3 note
 
 Step 3 (Gauge/LineGauge/Sparkline/BarChart, package
-0.3.0) found one new problem, RT4 above. RT1's hoisted
+0.3.0) found two new problems, RT4 and RT5 above. RT1's hoisted
 impls and Frame free-fn helpers held for the seven new
 widget types; RT2 covers the BarChart horizontal value
 split (per-codepoint, not per grapheme cluster); RT3
@@ -223,3 +258,5 @@ No problems recorded yet.
 - RT4: `Sparkline.bar_set_custom_glyph(level, glyph)`
   one glyph per call instead of upstream's one
   nine-glyph set value.
+- RT5: LineGauge filled width binds doshomik64 locals
+  before multiplying, instead of one inline expression.

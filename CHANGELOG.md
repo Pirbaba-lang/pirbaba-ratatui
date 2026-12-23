@@ -32,12 +32,15 @@ released Pirbaba 0.13.1.
 - Cases grow 413 -> 689; differential scenes 25 -> 39
   vs real ratatui 0.30.2. Free-function aliases
   55 -> 66 per language (English/Banglish/Bangla).
-- One new Pirbaba problem, RT4: the 12 argument-word
+- Two new Pirbaba problems. RT4: the 12 argument-word
   cap (&lekha counts 2) makes a nine-string custom
   bar-set call impossible, and the diagnostic location
-  did not map to source. Workaround:
-  bar_set_custom_glyph(level, glyph). RT1-RT3 remain
-  open with their workarounds.
+  did not map to source; workaround
+  bar_set_custom_glyph(level, glyph). RT5: an inline
+  doshomik64 cast-times-call expression miscompiled
+  (filled width read as floor(ratio)); workaround binds
+  locals first. RT1-RT3 remain open with their
+  workarounds.
 
 Not yet: Chart, Canvas, calendar, macros, and
 crossterm/event backends (the interactive backend
