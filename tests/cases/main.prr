@@ -5636,6 +5636,15 @@ kaj cases_core_extras(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("parse hex b", rat_color_b(hex), 0);
   t = t + 1; p = p + eq_num("parse hex lower",
     rat_color_parse("#ff8000"), hex);
+  dhoro bodlano hex2: songkhya = rat_color_parse("#ABCDEF");
+  t = t + 1; p = p + eq_num("parse hex letters kind",
+    rat_color_kind(hex2), RAT_COLOR_RGB);
+  t = t + 1; p = p + eq_num("parse hex letters r",
+    rat_color_r(hex2), 171);
+  t = t + 1; p = p + eq_num("parse hex letters g",
+    rat_color_g(hex2), 205);
+  t = t + 1; p = p + eq_num("parse hex letters b",
+    rat_color_b(hex2), 239);
   dhoro bodlano idx42: songkhya = rat_color_parse("42");
   t = t + 1; p = p + eq_num("parse indexed kind",
     rat_color_kind(idx42), RAT_COLOR_INDEXED);

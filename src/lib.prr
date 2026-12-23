@@ -875,15 +875,9 @@ kaj rt_color_parse_named(p: songkhya, len: songkhya) -> songkhya {
   ferot 0 - 2;
 }
 kaj rt_hex_digit(c: songkhya) -> songkhya {
-  jodi c >= 48 {
-    jodi c <= 57 { ferot c - 48; }
-  }
-  jodi c >= 65 {
-    jodi c <= 70 { ferot c - 55; }
-  }
-  jodi c >= 97 {
-    jodi c <= 102 { ferot c - 87; }
-  }
+  jodi rt_in_range(c, 48, 57) { ferot c - 48; }
+  jodi rt_in_range(c, 65, 70) { ferot c - 55; }
+  jodi rt_in_range(c, 97, 102) { ferot c - 87; }
   ferot 0 - 1;
 }
 kaj rat_color_parse(s: &lekha) -> songkhya {
