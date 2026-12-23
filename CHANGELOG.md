@@ -1,5 +1,58 @@
 # Changelog
 
+## 0.13.0
+
+Step 13: termion backend — ratatui-termion 0.1.2 /
+termion 4.x (the backend crate ratatui 0.30.2
+pairs with), on released Pirbaba 0.13.1.
+
+- New src/ratatui/termion.prr (49,838 bytes, spliced
+  after events): TermionBackend draw (per-call
+  fg/bg/modifier caches, width-blind goto skip,
+  ModifierDiff remove-then-add with the bold/dim 22
+  dance and blink collapse, HIDDEN and underline
+  colour silent, trailer ESC[39m ESC[49m ESC[m),
+  clear/clear_region/append_lines, cursor
+  hide/show/set, CPR get from /dev/tty (100 ms),
+  size/window size/pixels probing fd 1 always,
+  scroll regions (scrolling-regions byte form),
+  alternate-screen and mouse-terminal wrapper
+  sequences (1000/1002/1015/1006, no 1003), raw
+  mode on a chosen fd (shared saved-termios
+  globals), FromTermion colour/style conversions,
+  Terminal glue (new/viewport/autoresize/draw/clear)
+  and the termion input parser (Char newline/tab,
+  Ctrl letters, X10/SGR/rxvt mouse, Unsupported raw
+  bytes as RAT_EVENT_UNSUPPORTED). 55 new English
+  free fns, each with Banglish + Bangla aliases
+  (454/454/454 total).
+- NO_COLOR follows termion: non-Reset fg/bg
+  sequences suppressed, Reset and style still emit;
+  probed at construction (termion memoizes on first
+  colour write), set_no_color overrides.
+- Differential: 9 termion byte scenes vs real
+  ratatui-termion (oracle termion feature + direct
+  ratatui-termion dep for scroll methods), byte
+  scenes 11 -> 20, both NO_COLOR modes; pty harness
+  also drives the interactive demo in termion mode
+  (mouse 1006 present, no 1003, keys, SIGWINCH
+  resize, restore, termios). Cases +235 termion
+  section; run_tests 28 -> 29 (demo termion line).
+- Parity: termion/termwiz/termina missing row split
+  into termion partial + termwiz/termina missing
+  (22 have / 23 partial / 1 missing, 46 rows).
+  Divergences in docs/PARITY.md (fd/nijlekha writer
+  not generic Write, CPR malformed returns (-1,-1)
+  not upstream's panic, one raw terminal per
+  process, no TermRead iterators/read_line/
+  read_passwd, save/restore cursor is post-0.1.2).
+- No new compiler problem: RT1-RT13 workarounds
+  held (module splices after events, so no new
+  ghoshona declarations; no new extern symbols, RT8
+  surface unchanged; RT7 still blocks prebuilt).
+  Not 1.0, no API freeze, no registry publish
+  (RT7 blocks prebuilt).
+
 ## 0.12.0
 
 Step 12: macros equivalent — real Pirbaba macros

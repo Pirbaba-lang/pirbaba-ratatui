@@ -11,10 +11,11 @@
 // Independent reimplementation for Pirbaba dogfooding; no
 // Rust source copied, not affiliated with the ratatui
 // project. Upstream reference: ratatui 0.30.2 @87dd4e3
-// (MIT). Status: package 0.12.0 (Step 12 macros
-// equivalent: real Pirbaba macros for ratatui-macros
-// 0.7.2 span/line/text/row/vertical/horizontal in
-// src/ratatui/macros.prr, 4-element cap RT13);
+// (MIT). Status: package 0.13.0 (Step 13 termion
+// backend: ratatui-termion 0.1.2 / termion 4.x draw,
+// clear, cursor, size, scroll regions, alternate
+// screen / mouse / raw wrappers and the termion
+// input parser in src/ratatui/termion.prr);
 // behaviour follows upstream for the covered surface,
 // with the documented divergences below and in
 // docs/PARITY.md.
@@ -99,6 +100,7 @@ byabohar ratatui::canvas;
 byabohar ratatui::chart;
 byabohar ratatui::backend;
 byabohar ratatui::events;
+byabohar ratatui::termion;
 byabohar ratatui::fill_logo;
 byabohar ratatui::calendar;
 byabohar ratatui::serde;

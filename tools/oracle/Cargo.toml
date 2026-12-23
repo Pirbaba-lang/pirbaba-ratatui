@@ -25,7 +25,7 @@ path = "src/main.rs"
 # for the same reason as underline-color above: the
 # macro scenes must not silently lose their macros if
 # defaults ever move.
-ratatui = { version = "=0.30.2", features = ["serde", "underline-color", "macros"] }
+ratatui = { version = "=0.30.2", features = ["serde", "underline-color", "macros", "termion"] }
 # row! expands to ::ratatui_widgets::table::Row, so the
 # widgets crate (0.3.2, the version ratatui 0.30.2
 # pairs with) must be a direct dependency for the
@@ -39,3 +39,10 @@ time = { version = "=0.3.47", default-features = false }
 # pin time (2026-12-23).
 serde = "=1.0.230"
 serde_json = "=1.0.157"
+# Step 13 termion byte scenes: ratatui-termion 0.1.2
+# is the backend crate ratatui 0.30.2 pairs with; the
+# direct dep enables its scrolling-regions feature so
+# the oracle can call the backend scroll methods.
+# termion 4.0.6 is the version its "4" spec resolves.
+ratatui-termion = { version = "=0.1.2", features = ["scrolling-regions"] }
+termion = "=4.0.6"

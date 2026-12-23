@@ -1,11 +1,12 @@
 # API reference
 
-pirbaba-ratatui 0.9.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.13.0, mirroring ratatui 0.30.2 core
 (including Flex layout) and the
 List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
 RatatuiMascot/calendar Monthly widgets plus the
-crossterm backend and events.
+crossterm backend and events, serde JSON, macros and
+the termion backend.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -1428,3 +1429,100 @@ against the real macros in CI scenes.
   রাট_স্প্যান! / রাট_লাইন! / রাট_লেখা! /
   রাট_সারি! / রাট_খাড়া! / রাট_আড়াআড়ি! etc.
   (42 macros = 14 x 3).
+
+## Termion backend (Step 13)
+
+`TermionBackend` (fd + NO_COLOR flag; methods
+draw/clear/size/set_no_color/no_color mirror the
+free fns) is the ratatui-termion 0.1.2 backend shape:
+`rat_termion_new()` (stdout) / `rat_termion_new_fd(fd)`,
+`rat_termion_fd(b)`, `rat_termion_set_no_color(b, flag)`
+/ `rat_termion_no_color(b)` (NO_COLOR probed at
+construction; non-Reset fg/bg sequences suppressed
+under it, Reset and style still emit),
+`rat_termion_flush(b)` (no-op success; fd writes are
+unbuffered). Draw: `rat_termion_draw_to(b, prev, cur,
+out)` appends the diff bytes to a nijlekha and
+returns the emitted cell count; `rat_termion_draw(b,
+prev, cur)` writes to the fd (count, or -1). Per cell:
+Goto unless the previous emitted cell is x-1 on the
+same row (width-blind, published 0.1.2), modifier
+diff (remove-then-add, bold/dim 22 dance, blink
+collapse, HIDDEN silent), fg, bg (256-indexed forms,
+Gray=7/DarkGray=8/White=15, RGB, Reset 39/49),
+symbol; trailer ESC[39m ESC[49m ESC[m always.
+Underline colour is never emitted (termion has none).
+
+Commands, each as a `*_to(out)` byte appender
+(returning bytes appended) and an fd form on the
+backend (bytes written, or -1):
+`rat_termion_clear_to` / `rat_termion_clear(b)`,
+`rat_termion_clear_region_to(kind, out)` /
+`rat_termion_clear_region(b, kind)` (RAT_CLEAR_*),
+`rat_termion_append_lines_to(n, out)` /
+`rat_termion_append_lines(b, n)`,
+`rat_termion_hide_cursor_to` / `rat_termion_hide_cursor(b)`,
+`rat_termion_show_cursor_to` / `rat_termion_show_cursor(b)`,
+`rat_termion_set_cursor_position_to(x, y, out)` /
+`rat_termion_set_cursor_position(b, x, y)`,
+`rat_termion_scroll_region_up_to(start, end, amount,
+out)` / `rat_termion_scroll_region_down_to(...)` and
+fd forms `rat_termion_scroll_region_up(b, ...)` /
+`rat_termion_scroll_region_down(b, ...)` (the
+scrolling-regions feature byte form).
+
+Size and cursor: `rat_termion_terminal_size()` and
+`rat_termion_size(b)` / `rat_termion_window_size(b)`
+probe fd 1 always (upstream quirk), 0x0 on failure;
+`rat_termion_window_pixels(b)` is the pixel size;
+`rat_termion_is_tty(fd)` is 1/0.
+`rat_termion_get_cursor_position(b)` writes ESC[6n to
+the backend fd and reads the reply from /dev/tty
+(100 ms timeout), Position 0-based or (-1, -1);
+`rat_termion_parse_cursor_position(text)` is the pure
+CPR parser.
+
+Wrappers: `rat_termion_enter_alternate_screen_to(out)`
+/ `rat_termion_leave_alternate_screen_to(out)`
+(ESC[?1049h/l), `rat_termion_enable_mouse_capture_to(out)`
+(1000/1002/1015/1006) /
+`rat_termion_disable_mouse_capture_to(out)` (exact
+reverse), `rat_termion_raw_mode_enable_fd(fd)` /
+`rat_termion_raw_mode_disable()` /
+`rat_termion_raw_mode_suspend()` /
+`rat_termion_raw_mode_activate(fd)` (cfmakeraw on the
+fd, shared saved-termios globals, RT7).
+Conversions: `rat_termion_color_from_ansi(index)` /
+`rat_termion_color_to_ansi(color)` (-1 for Reset/RGB),
+`rat_termion_style_fg(color)` /
+`rat_termion_style_bg(color)` (FromTermion Fg/Bg).
+
+Terminal glue: `rat_terminal_new_termion()`,
+`rat_terminal_new_termion_viewport(kind, x, y, w, h,
+cursor_row)`, `rat_terminal_autoresize_termion(term,
+b)`, `rat_terminal_draw_termion(term, b)` /
+`rat_terminal_draw_termion_to(term, b, out)`,
+`rat_terminal_clear_termion_to(term, out)` /
+`rat_terminal_clear_termion(term, b)`; same viewport
+rules as the crossterm glue.
+
+Input: `TermionEventParser` with
+`rat_termion_event_parser_new/feed/next/pending/
+flush_esc` parses termion event shapes into Event:
+Char('\n')/Char('\t') (no Enter/Tab variants),
+Backspace 0x7f, Ctrl letters as Char + CONTROL,
+Alt prefix, arrows/Home/End/BackTab, Shift/Alt/Ctrl
+arrows, Insert/Delete/PageUp/PageDown and F1-F12
+tilde/SS3/console forms (no modifier params), mouse
+Press/Release/Hold/wheel in X10, SGR and rxvt
+encodings; unknown sequences are
+RAT_EVENT_UNSUPPORTED (8) with the raw bytes in the
+event text (`rat_event_text`). No resize/paste/focus
+events (termion has none).
+
+Aliases: every termion free fn has a Banglish alias
+(termion stays Latin, e.g. `rat_termion_notun`,
+`rat_termion_anko_te`, `rat_terminal_anko_termion`)
+and a Bangla alias (রাট_টার্মিয়ন_নতুন,
+রাট_টার্মিয়ন_আঁকো_তে, রাট_টার্মিনাল_আঁকো_টার্মিয়ন),
+1:1:1; 55 new English free fns, 454/454/454 total.

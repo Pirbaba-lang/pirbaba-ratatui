@@ -1,11 +1,18 @@
 byabohar alloc;
+byabohar fs;
 byabohar io;
 byabohar string;
 byabohar ratatui;
 // Interactive demo: raw mode + alternate screen + hidden
 // cursor + mouse capture, a selectable list and a footer,
 // driven by the crossterm-shaped backend and the event
-// reader. Keys: j / Down next, k / Up previous,
+// reader. With the `termion` argument (Step 13) the
+// same demo runs on the termion backend instead:
+// termion raw mode on stdout, alternate screen, mouse
+// terminal sequences and TermionBackend draw; input
+// stays on the crossterm-shaped reader (termion has
+// no resize event; SIGWINCH still drives redraw).
+// Keys: j / Down next, k / Up previous,
 // q / Esc / Ctrl-C quit. Resize re-sizes and redraws.
 // Exit restores mouse, cursor, alternate screen and
 // cooked mode, in that order, and prints one newline.
@@ -56,6 +63,23 @@ kaj draw_frame(term: &bodlano Terminal, backend: &CrosstermBackend, list: &List,
   ferot rat_terminal_draw_crossterm(term, backend);
 }
 
+kaj draw_frame_termion(term: &bodlano Terminal, backend: &TermionBackend, list: &List,
+    state: &ListState, footer_style: &Style) -> songkhya {
+  dhoro bodlano frame: Frame = term.frame();
+  dhoro bodlano area: Rect = frame.area();
+  dhoro w: songkhya = area.width();
+  dhoro h: songkhya = area.height();
+  dhoro bodlano list_h: songkhya = h - 1;
+  jodi list_h < 0 { list_h = 0; }
+  dhoro bodlano list_area: Rect = rat_rect_new(0, 0, w, list_h);
+  dhoro r1: songkhya = frame.render_list_stateful(list, &list_area, state);
+  jodi h >= 1 {
+    dhoro r2: songkhya = frame.set_string(0, h - 1,
+      "j/k/arrows move, q quit", footer_style);
+  }
+  ferot rat_terminal_draw_termion(term, backend);
+}
+
 kaj mul() -> songkhya {
   // The list, built once and re-rendered every frame.
   dhoro bodlano block: Block = rat_block_bordered();
@@ -78,16 +102,38 @@ kaj mul() -> songkhya {
   dhoro lc: songkhya = state.select(0);
   dhoro bodlano footer_style: Style = rat_style_new();
 
+  dhoro bodlano termion_mode: songkhya = 0;
+  jodi juktisomuho_gona() > 1 {
+    jodi jukti_mil(1, "termion") { termion_mode = 1; }
+  }
+
   // Enter: raw mode first, then the mode sequences.
-  dhoro raw_on: songkhya = rat_raw_mode_enable();
+  dhoro bodlano raw_on: songkhya = 0;
+  jodi termion_mode == 1 {
+    raw_on = rat_termion_raw_mode_enable_fd(1);
+  } nahole {
+    raw_on = rat_raw_mode_enable();
+  }
   dhoro bodlano enter: nijlekha = nijlekha_notun();
   dhoro e0: songkhya = nijlekha_shuru(&bodlano enter);
-  dhoro e1: songkhya = rat_enter_alternate_screen(&bodlano enter);
-  dhoro e2: songkhya = rat_hide_cursor(&bodlano enter);
-  dhoro e3: songkhya = rat_enable_mouse_capture(&bodlano enter);
+  jodi termion_mode == 1 {
+    dhoro e1: songkhya =
+      rat_termion_enter_alternate_screen_to(&bodlano enter);
+    dhoro e2: songkhya =
+      rat_termion_hide_cursor_to(&bodlano enter);
+    dhoro e3: songkhya =
+      rat_termion_enable_mouse_capture_to(&bodlano enter);
+  } nahole {
+    dhoro e1: songkhya = rat_enter_alternate_screen(&bodlano enter);
+    dhoro e2: songkhya = rat_hide_cursor(&bodlano enter);
+    dhoro e3: songkhya = rat_enable_mouse_capture(&bodlano enter);
+  }
   dhoro e4: songkhya = nijlekha_chhapao(&enter);
 
   dhoro bodlano term: Terminal = rat_terminal_new_crossterm();
+  jodi termion_mode == 1 {
+    term = rat_terminal_new_termion();
+  }
   dhoro wi: songkhya = rat_winch_install();
   jodi wi != 0 {
     dhoro we: songkhya = chhapao_line("winch install failed");
@@ -95,7 +141,13 @@ kaj mul() -> songkhya {
   }
   dhoro bodlano reader: EventReader = rat_event_reader_new();
   dhoro bodlano backend: CrosstermBackend = rat_backend_new();
-  dhoro d0: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+  dhoro bodlano termion_backend: TermionBackend = rat_termion_new();
+  dhoro bodlano d0: songkhya = 0;
+  jodi termion_mode == 1 {
+    d0 = draw_frame_termion(&bodlano term, &termion_backend, &list, &state, &footer_style);
+  } nahole {
+    d0 = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+  }
 
   dhoro bodlano running: songkhya = 1;
   jotokkhon running == 1 {
@@ -103,8 +155,15 @@ kaj mul() -> songkhya {
     jodi ready == 1 {
       dhoro bodlano ev: Event = rat_event_reader_read(&bodlano reader);
       jodi ev.kind() == RAT_EVENT_RESIZE {
-        dhoro a1: songkhya = rat_terminal_autoresize(&bodlano term);
-        dhoro d1: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+        dhoro bodlano a1: songkhya = 0;
+        dhoro bodlano d1: songkhya = 0;
+        jodi termion_mode == 1 {
+          a1 = rat_terminal_autoresize_termion(&bodlano term, &termion_backend);
+          d1 = draw_frame_termion(&bodlano term, &termion_backend, &list, &state, &footer_style);
+        } nahole {
+          a1 = rat_terminal_autoresize(&bodlano term);
+          d1 = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+        }
       } nahole jodi ev.kind() == RAT_EVENT_KEY {
         dhoro bodlano moved: songkhya = 0;
         jodi ev.code() == RAT_KEY_CHAR {
@@ -135,7 +194,12 @@ kaj mul() -> songkhya {
         }
         jodi moved == 1 {
           jodi running == 1 {
-            dhoro d2: songkhya = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+            dhoro bodlano d2: songkhya = 0;
+            jodi termion_mode == 1 {
+              d2 = draw_frame_termion(&bodlano term, &termion_backend, &list, &state, &footer_style);
+            } nahole {
+              d2 = draw_frame(&bodlano term, &backend, &list, &state, &footer_style);
+            }
           }
         }
       }
@@ -153,11 +217,25 @@ kaj mul() -> songkhya {
   // screen, cooked mode. Nothing after but a newline.
   dhoro bodlano leave: nijlekha = nijlekha_notun();
   dhoro v0: songkhya = nijlekha_shuru(&bodlano leave);
-  dhoro v1: songkhya = rat_disable_mouse_capture(&bodlano leave);
-  dhoro v2: songkhya = rat_show_cursor(&bodlano leave);
-  dhoro v3: songkhya = rat_leave_alternate_screen(&bodlano leave);
+  jodi termion_mode == 1 {
+    dhoro v1: songkhya =
+      rat_termion_disable_mouse_capture_to(&bodlano leave);
+    dhoro v2: songkhya =
+      rat_termion_show_cursor_to(&bodlano leave);
+    dhoro v3: songkhya =
+      rat_termion_leave_alternate_screen_to(&bodlano leave);
+  } nahole {
+    dhoro v1: songkhya = rat_disable_mouse_capture(&bodlano leave);
+    dhoro v2: songkhya = rat_show_cursor(&bodlano leave);
+    dhoro v3: songkhya = rat_leave_alternate_screen(&bodlano leave);
+  }
   dhoro v4: songkhya = nijlekha_chhapao(&leave);
-  dhoro raw_off: songkhya = rat_raw_mode_disable();
+  dhoro bodlano raw_off: songkhya = 0;
+  jodi termion_mode == 1 {
+    raw_off = rat_termion_raw_mode_disable();
+  } nahole {
+    raw_off = rat_raw_mode_disable();
+  }
   dhoro v5: songkhya = chhapao_line("");
   ferot 0;
 }

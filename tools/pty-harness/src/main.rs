@@ -461,7 +461,8 @@ fn run(program: &str, extra_args: &[String]) -> Result<(), String> {
     // EOF on the master is therefore not used as a
     // signal; child exit is detected with waitpid.
 
-    let result = drive(&mut session, lflag_before);
+    let termion_mode = extra_args.iter().any(|a| a == "termion");
+    let result = drive(&mut session, lflag_before, termion_mode);
     if let Err(message) = &result {
         eprintln!("FAIL {message}");
         eprintln!("---- captured output (escaped) ----");
@@ -471,7 +472,7 @@ fn run(program: &str, extra_args: &[String]) -> Result<(), String> {
     result
 }
 
-fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
+fn drive(session: &mut Session, lflag_before: u32, termion_mode: bool) -> Result<(), String> {
     // 1. Initial frame.
     session.wait_from(0, "initial frame", |chunk| {
         contains(chunk, b"\x1b[?1049h")
@@ -480,6 +481,17 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
             && stripped_contains(chunk, "> Apple")
             && stripped_contains(chunk, "j/k/arrows move, q quit")
     })?;
+    if termion_mode {
+        // Termion MouseTerminal: 1000/1002/1015/1006,
+        // never crossterm's extra 1003.
+        if !contains(&session.out, b"\x1b[?1006h") {
+            return Err("termion mouse 1006 enable missing".to_string());
+        }
+        if contains(&session.out, b"\x1b[?1003h") {
+            return Err("crossterm mouse 1003 present in termion mode".to_string());
+        }
+        println!("PASS termion mouse capture (1006 present, no 1003)");
+    }
     println!("PASS initial frame (alternate screen, hidden cursor, mouse 1015, > Apple, footer)");
 
     let lflag_raw = session.slave_lflag()?;
@@ -564,6 +576,15 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
     }
     if !contains(tail, b"\x1b[?25h") {
         return Err("show-cursor sequence missing after q".to_string());
+    }
+    if termion_mode {
+        if !contains(tail, b"\x1b[?1006l") || !contains(tail, b"\x1b[?1000l") {
+            return Err("termion mouse disable sequences missing after q".to_string());
+        }
+        if contains(tail, b"\x1b[?1003l") {
+            return Err("crossterm mouse 1003 disable present in termion mode".to_string());
+        }
+        println!("PASS termion mouse restore (1006l..1000l, no 1003l)");
     }
     println!("PASS restore sequences (show cursor, leave alternate screen)");
 

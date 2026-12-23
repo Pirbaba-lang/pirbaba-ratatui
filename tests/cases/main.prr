@@ -6704,6 +6704,8 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = cases_macros(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_termion();
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -10155,5 +10157,551 @@ kaj cases_macros(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("macro helper table add width count", mc_htable.widths_count(), 1);
   t = t + 1; p = p + eq_num("macro helper table add width kind", mc_htable.width_kind_at(0), RAT_CON_LENGTH);
   t = t + 1; p = p + eq_num("macro helper table add width a", mc_htable.width_a_at(0), 7);
+  ferot p * 1000 + t;
+}
+
+// Step 13 termion cases: exact draw/command bytes via
+// rat_termion_draw_to into nijlekha (no tty touched),
+// NO_COLOR override form, conversions, CPR parse, and
+// the termion input parser shapes. Byte scenes prove
+// the same draw against real ratatui-termion 0.1.2.
+
+kaj tic_feed_esc(p: &bodlano TermionEventParser,
+    s: &lekha) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, 27);
+  dhoro c: bul = lekha_jog(&bodlano tmp, s);
+  ferot rat_termion_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+kaj tic_feed_byte(p: &bodlano TermionEventParser,
+    byte: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro a: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro b: bul = bait_jog(&bodlano tmp, byte);
+  ferot rat_termion_event_parser_feed(p, nijlekha_lekha(&tmp));
+}
+kaj tic_str(s: &lekha) -> Event {
+  dhoro bodlano p: TermionEventParser =
+    rat_termion_event_parser_new();
+  dhoro n: songkhya = p.feed(s);
+  ferot p.next();
+}
+kaj tic_esc(s: &lekha) -> Event {
+  dhoro bodlano p: TermionEventParser =
+    rat_termion_event_parser_new();
+  dhoro n: songkhya = tic_feed_esc(&bodlano p, s);
+  ferot p.next();
+}
+kaj tic_byte(byte: songkhya) -> Event {
+  dhoro bodlano p: TermionEventParser =
+    rat_termion_event_parser_new();
+  dhoro n: songkhya = tic_feed_byte(&bodlano p, byte);
+  ferot p.next();
+}
+kaj tic_key(name: &lekha, ev: &Event, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_KEY);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.ch(), ch);
+  p = p + eq_num(name, ev.mods(), mods);
+  ferot p;
+}
+kaj tic_str_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = tic_str(s);
+  ferot tic_key(name, &ev, code, ch, mods);
+}
+kaj tic_esc_key(name: &lekha, s: &lekha, code: songkhya,
+    ch: songkhya, mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = tic_esc(s);
+  ferot tic_key(name, &ev, code, ch, mods);
+}
+kaj tic_byte_key(name: &lekha, byte: songkhya,
+    code: songkhya, ch: songkhya,
+    mods: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = tic_byte(byte);
+  ferot tic_key(name, &ev, code, ch, mods);
+}
+kaj tic_esc_mouse(name: &lekha, s: &lekha,
+    code: songkhya, button: songkhya, x: songkhya,
+    y: songkhya) -> songkhya {
+  dhoro bodlano ev: Event = tic_esc(s);
+  dhoro bodlano p: songkhya = 0;
+  p = p + eq_num(name, ev.kind(), RAT_EVENT_MOUSE);
+  p = p + eq_num(name, ev.code(), code);
+  p = p + eq_num(name, ev.button(), button);
+  p = p + eq_num(name, ev.x(), x);
+  p = p + eq_num(name, ev.y(), y);
+  ferot p;
+}
+// termion draw trailer ESC[39m ESC[49m ESC[m
+kaj tic_exp_trailer(exp: &bodlano nijlekha) -> songkhya {
+  dhoro a: songkhya = backend_exp_esc(exp, "[39m");
+  dhoro b: songkhya = backend_exp_esc(exp, "[49m");
+  dhoro c: songkhya = backend_exp_esc(exp, "[m");
+  ferot 1;
+}
+
+kaj cases_termion() -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano out: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano out);
+  dhoro bodlano exp: nijlekha = nijlekha_notun();
+  dhoro s1: songkhya = nijlekha_shuru(&bodlano exp);
+  dhoro bodlano backend: TermionBackend = rat_termion_new();
+  z = rat_termion_set_no_color(&backend, 0);
+
+  // construction / fd / flush / size shape
+  t = t + 1; p = p + eq_num("termion fd default",
+    rat_termion_fd(&backend), 1);
+  dhoro bodlano backend2: TermionBackend =
+    rat_termion_new_fd(2);
+  t = t + 1; p = p + eq_num("termion fd two",
+    rat_termion_fd(&backend2), 2);
+  dhoro bodlano backend0: TermionBackend =
+    rat_termion_new_fd(0);
+  t = t + 1; p = p + eq_num("termion fd zero clamps",
+    rat_termion_fd(&backend0), 1);
+  t = t + 1; p = p + eq_num("termion no_color set",
+    rat_termion_set_no_color(&backend, 1), 1);
+  t = t + 1; p = p + eq_num("termion no_color get",
+    rat_termion_no_color(&backend), 1);
+  z = rat_termion_set_no_color(&backend, 0);
+  t = t + 1; p = p + eq_num("termion flush ok",
+    rat_termion_flush(&backend), 0);
+  t = t + 1; p = p + eq_num("termion is_tty bad fd",
+    rat_termion_is_tty(9999), 0);
+  dhoro tsize: Size = rat_termion_size(&backend);
+  t = t + 1; p = p + eq_num("termion size nonneg",
+    bul_num(tsize.width() >= 0), 1);
+  dhoro wsize: Size = rat_termion_window_size(&backend);
+  t = t + 1; p = p + eq_num("termion window size same",
+    wsize.width(), tsize.width());
+  dhoro wpix: Size = rat_termion_window_pixels(&backend);
+  t = t + 1; p = p + eq_num("termion pixels nonneg",
+    bul_num(wpix.width() >= 0), 1);
+
+  // command sequences: exact bytes
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[2J");
+  t = t + 1; p = p + eq_num("termion clear bytes",
+    rat_termion_clear_to(&bodlano out), 4);
+  t = t + 1; p = p + backend_eq_buf("termion clear seq",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[J");
+  z = backend_exp_esc(&bodlano exp, "[1J");
+  z = backend_exp_esc(&bodlano exp, "[2K");
+  z = backend_exp_esc(&bodlano exp, "[K");
+  z = rat_termion_clear_region_to(RAT_CLEAR_AFTER_CURSOR,
+    &bodlano out);
+  z = rat_termion_clear_region_to(RAT_CLEAR_BEFORE_CURSOR,
+    &bodlano out);
+  z = rat_termion_clear_region_to(RAT_CLEAR_CURRENT_LINE,
+    &bodlano out);
+  z = rat_termion_clear_region_to(RAT_CLEAR_UNTIL_NEW_LINE,
+    &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion clear regions",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termion append lines bytes",
+    rat_termion_append_lines_to(3, &bodlano out), 3);
+  t = t + 1; p = p + eq_num("termion append lines zero",
+    rat_termion_append_lines_to(0, &bodlano out), 0);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?25l");
+  z = backend_exp_esc(&bodlano exp, "[?25h");
+  z = backend_exp_esc(&bodlano exp, "[5;4H");
+  z = rat_termion_hide_cursor_to(&bodlano out);
+  z = rat_termion_show_cursor_to(&bodlano out);
+  z = rat_termion_set_cursor_position_to(3, 4, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion cursor seqs",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[2;3r");
+  z = backend_exp_esc(&bodlano exp, "[2S");
+  z = backend_exp_esc(&bodlano exp, "[r");
+  z = backend_exp_esc(&bodlano exp, "[1;2r");
+  z = backend_exp_esc(&bodlano exp, "[1T");
+  z = backend_exp_esc(&bodlano exp, "[r");
+  z = rat_termion_scroll_region_up_to(1, 3, 2, &bodlano out);
+  z = rat_termion_scroll_region_down_to(0, 2, 1, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion scroll regions",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?1049h");
+  z = backend_exp_esc(&bodlano exp, "[?1049l");
+  z = rat_termion_enter_alternate_screen_to(&bodlano out);
+  z = rat_termion_leave_alternate_screen_to(&bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion alt screen",
+    &out, &exp);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?1000h");
+  z = backend_exp_esc(&bodlano exp, "[?1002h");
+  z = backend_exp_esc(&bodlano exp, "[?1015h");
+  z = backend_exp_esc(&bodlano exp, "[?1006h");
+  z = backend_exp_esc(&bodlano exp, "[?1006l");
+  z = backend_exp_esc(&bodlano exp, "[?1015l");
+  z = backend_exp_esc(&bodlano exp, "[?1002l");
+  z = backend_exp_esc(&bodlano exp, "[?1000l");
+  z = rat_termion_enable_mouse_capture_to(&bodlano out);
+  z = rat_termion_disable_mouse_capture_to(&bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion mouse capture",
+    &out, &exp);
+
+  // draw: plain text, goto skip, trailer
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano plain: Style = rat_style_new();
+  z = buf.set_string(0, 0, "hello", &plain);
+  z = buf.set_string(0, 1, "world", &plain);
+  dhoro bodlano prev: Buffer = rat_buffer_empty(10, 2);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[1;1H");
+  z = backend_exp_text(&bodlano exp, "hello");
+  z = backend_exp_esc(&bodlano exp, "[2;1H");
+  z = backend_exp_text(&bodlano exp, "world");
+  z = tic_exp_trailer(&bodlano exp);
+  t = t + 1; p = p + eq_num("termion draw plain count",
+    rat_termion_draw_to(&backend, &prev, &buf, &bodlano out),
+    10);
+  t = t + 1; p = p + backend_eq_buf("termion draw plain seq",
+    &out, &exp);
+  // empty diff: trailer only
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = tic_exp_trailer(&bodlano exp);
+  t = t + 1; p = p + eq_num("termion draw empty count",
+    rat_termion_draw_to(&backend, &buf, &buf, &bodlano out),
+    0);
+  t = t + 1; p = p + backend_eq_buf("termion draw empty seq",
+    &out, &exp);
+  // colours: separate fg/bg sequences, indexed forms
+  dhoro bodlano buf2: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green_blue: Style = rat_style_new();
+  z = green_blue.fg(rat_color_named(RAT_COLOR_GREEN));
+  z = green_blue.bg(rat_color_named(RAT_COLOR_BLUE));
+  z = buf2.set_string(0, 0, "a", &red);
+  z = buf2.set_string(1, 0, "b", &green_blue);
+  z = buf2.set_string(2, 0, "c", &plain);
+  dhoro bodlano prev2: Buffer = rat_buffer_empty(4, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[1;1H");
+  z = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[38;5;2m");
+  z = backend_exp_esc(&bodlano exp, "[48;5;4m");
+  z = backend_exp_text(&bodlano exp, "b");
+  z = backend_exp_esc(&bodlano exp, "[39m");
+  z = backend_exp_esc(&bodlano exp, "[49m");
+  z = backend_exp_text(&bodlano exp, "c");
+  z = tic_exp_trailer(&bodlano exp);
+  t = t + 1; p = p + eq_num("termion draw fg count",
+    rat_termion_draw_to(&backend, &prev2, &buf2, &bodlano out),
+    3);
+  t = t + 1; p = p + backend_eq_buf("termion draw fg seq",
+    &out, &exp);
+  // NO_COLOR: non-Reset suppressed, Reset + trailer stay
+  z = rat_termion_set_no_color(&backend, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[1;1H");
+  z = backend_exp_text(&bodlano exp, "ab");
+  z = backend_exp_esc(&bodlano exp, "[39m");
+  z = backend_exp_esc(&bodlano exp, "[49m");
+  z = backend_exp_text(&bodlano exp, "c");
+  z = tic_exp_trailer(&bodlano exp);
+  z = rat_termion_draw_to(&backend, &prev2, &buf2, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion draw no_color",
+    &out, &exp);
+  z = rat_termion_set_no_color(&backend, 0);
+  // modifiers: bold on/off, dim dance, hidden silent
+  dhoro bodlano buf3: Buffer = rat_buffer_empty(6, 1);
+  dhoro bodlano bold: Style = rat_style_new();
+  z = bold.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano bold_dim: Style = rat_style_new();
+  z = bold_dim.add_modifier(RAT_MOD_BOLD);
+  z = bold_dim.add_modifier(RAT_MOD_DIM);
+  dhoro bodlano dim: Style = rat_style_new();
+  z = dim.add_modifier(RAT_MOD_DIM);
+  dhoro bodlano hidden: Style = rat_style_new();
+  z = hidden.add_modifier(RAT_MOD_HIDDEN);
+  z = buf3.set_string(0, 0, "a", &bold);
+  z = buf3.set_string(1, 0, "b", &bold_dim);
+  z = buf3.set_string(2, 0, "c", &dim);
+  z = buf3.set_string(3, 0, "d", &plain);
+  z = buf3.set_string(4, 0, "e", &hidden);
+  dhoro bodlano prev3: Buffer = rat_buffer_empty(6, 1);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[1;1H");
+  z = backend_exp_esc(&bodlano exp, "[1m");
+  z = backend_exp_text(&bodlano exp, "a");
+  z = backend_exp_esc(&bodlano exp, "[2m");
+  z = backend_exp_text(&bodlano exp, "b");
+  z = backend_exp_esc(&bodlano exp, "[22m");
+  z = backend_exp_esc(&bodlano exp, "[2m");
+  z = backend_exp_text(&bodlano exp, "c");
+  z = backend_exp_esc(&bodlano exp, "[22m");
+  z = backend_exp_text(&bodlano exp, "d");
+  z = backend_exp_text(&bodlano exp, "e");
+  z = tic_exp_trailer(&bodlano exp);
+  z = rat_termion_draw_to(&backend, &prev3, &buf3, &bodlano out);
+  t = t + 1; p = p + backend_eq_buf("termion draw mods seq",
+    &out, &exp);
+  // method form agrees with free fn count
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termion draw_to recount",
+    rat_termion_draw_to(&backend, &prev3, &buf3, &bodlano out),
+    5);
+
+  // conversions
+  t = t + 1; p = p + eq_num("termion color from ansi gray",
+    rat_termion_color_from_ansi(7),
+    rat_color_named(RAT_COLOR_GRAY));
+  t = t + 1; p = p + eq_num("termion color from ansi dark",
+    rat_termion_color_from_ansi(8),
+    rat_color_named(RAT_COLOR_DARKGRAY));
+  t = t + 1; p = p + eq_num("termion color from ansi white",
+    rat_termion_color_from_ansi(15),
+    rat_color_named(RAT_COLOR_WHITE));
+  t = t + 1; p = p + eq_num("termion color from ansi idx",
+    rat_termion_color_from_ansi(200), rat_color_indexed(200));
+  t = t + 1; p = p + eq_num("termion color to ansi red",
+    rat_termion_color_to_ansi(rat_color_named(RAT_COLOR_RED)),
+    1);
+  t = t + 1; p = p + eq_num("termion color to ansi reset",
+    rat_termion_color_to_ansi(rat_color_named(RAT_COLOR_RESET)),
+    0 - 1);
+  t = t + 1; p = p + eq_num("termion color to ansi rgb",
+    rat_termion_color_to_ansi(rat_color_rgb(1, 2, 3)), 0 - 1);
+  t = t + 1; p = p + eq_num("termion color to ansi idx",
+    rat_termion_color_to_ansi(rat_color_indexed(200)), 200);
+  dhoro fg_style: Style =
+    rat_termion_style_fg(rat_color_named(RAT_COLOR_RED));
+  t = t + 1; p = p + eq_num("termion style fg",
+    fg_style.fg_color(), rat_color_named(RAT_COLOR_RED));
+  dhoro bg_style: Style =
+    rat_termion_style_bg(rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("termion style bg",
+    bg_style.bg_color(), rat_color_named(RAT_COLOR_BLUE));
+
+  // CPR parse: well-formed, junk prefix, malformed
+  dhoro bodlano cpr_tmp: nijlekha = nijlekha_notun();
+  z = nijlekha_shuru(&bodlano cpr_tmp);
+  dhoro cb: bul = bait_jog(&bodlano cpr_tmp, 27);
+  dhoro cc: bul = lekha_jog(&bodlano cpr_tmp, "[5;10R");
+  dhoro cpr: Position = rat_termion_parse_cursor_position(
+    nijlekha_lekha(&cpr_tmp));
+  t = t + 1; p = p + eq_num("termion cpr x", cpr.x(), 9);
+  t = t + 1; p = p + eq_num("termion cpr y", cpr.y(), 4);
+  dhoro cpr_bad: Position =
+    rat_termion_parse_cursor_position("hello");
+  t = t + 1; p = p + eq_num("termion cpr bad x",
+    cpr_bad.x(), 0 - 1);
+  t = t + 1; p = p + eq_num("termion cpr bad y",
+    cpr_bad.y(), 0 - 1);
+
+  // raw mode state untouched by cases
+  t = t + 1; p = p + eq_num("termion raw not enabled",
+    rat_raw_mode_is_enabled(), 0);
+
+  // terminal glue: fixed viewport draw bytes
+  dhoro bodlano term: Terminal =
+    rat_terminal_new_termion_viewport(
+      RAT_VIEWPORT_FIXED, 2, 1, 10, 2, 0 - 1);
+  dhoro bodlano frame: Frame = term.frame();
+  z = frame.set_string(2, 1, "hi", &red);
+  z = frame.set_cursor_position(4, 2);
+  z = nijlekha_khali(&bodlano out);
+  z = nijlekha_khali(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[2;3H");
+  z = backend_exp_esc(&bodlano exp, "[38;5;1m");
+  z = backend_exp_text(&bodlano exp, "hi");
+  z = tic_exp_trailer(&bodlano exp);
+  z = backend_exp_esc(&bodlano exp, "[?25h");
+  z = backend_exp_esc(&bodlano exp, "[3;5H");
+  t = t + 1; p = p + eq_num("termion terminal draw count",
+    rat_terminal_draw_termion_to(&bodlano term, &backend,
+      &bodlano out), 2);
+  t = t + 1; p = p + backend_eq_buf("termion terminal draw seq",
+    &out, &exp);
+  t = t + 1; p = p + eq_num("termion autoresize fixed",
+    rat_terminal_autoresize_termion(&bodlano term, &backend), 0);
+
+  // alias smoke: Banglish + Bangla constructor/draw
+  dhoro bodlano alias_b: TermionBackend = rat_termion_notun();
+  z = rat_termion_rong_bondho_bosao(&alias_b, 0);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termion banglish draw count",
+    rat_termion_anko_te(&alias_b, &prev, &buf, &bodlano out),
+    10);
+  dhoro bodlano alias_b2: TermionBackend =
+    রাট_টার্মিয়ন_নতুন();
+  z = রাট_টার্মিয়ন_রং_বন্ধ_বসাও(&alias_b2, 0);
+  z = nijlekha_khali(&bodlano out);
+  t = t + 1; p = p + eq_num("termion bangla draw count",
+    রাট_টার্মিয়ন_আঁকো_তে(&alias_b2, &prev, &buf, &bodlano out),
+    10);
+
+  // ---- input parser: plain keys ----
+  t = t + 4; p = p + tic_str_key("tic char a", "a",
+    RAT_KEY_CHAR, 97, 0);
+  t = t + 4; p = p + tic_str_key("tic char bangla", "ক",
+    RAT_KEY_CHAR, 2453, 0);
+  t = t + 4; p = p + tic_byte_key("tic enter cr", 13,
+    RAT_KEY_CHAR, 10, 0);
+  t = t + 4; p = p + tic_byte_key("tic enter lf", 10,
+    RAT_KEY_CHAR, 10, 0);
+  t = t + 4; p = p + tic_byte_key("tic tab", 9,
+    RAT_KEY_CHAR, 9, 0);
+  t = t + 4; p = p + tic_byte_key("tic backspace", 127,
+    RAT_KEY_BACKSPACE, 0, 0);
+  t = t + 4; p = p + tic_byte_key("tic ctrl c", 3,
+    RAT_KEY_CHAR, 99, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + tic_byte_key("tic ctrl h", 8,
+    RAT_KEY_CHAR, 104, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + tic_byte_key("tic ctrl 4", 28,
+    RAT_KEY_CHAR, 52, RAT_KEYMOD_CONTROL);
+  t = t + 4; p = p + tic_byte_key("tic null", 0,
+    RAT_KEY_NULL, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic alt a", "a",
+    RAT_KEY_CHAR, 97, RAT_KEYMOD_ALT);
+  // lone ESC held, then flushed
+  dhoro bodlano esc_p: TermionEventParser =
+    rat_termion_event_parser_new();
+  z = tic_feed_byte(&bodlano esc_p, 27);
+  dhoro esc_none: Event = esc_p.next();
+  t = t + 1; p = p + eq_num("tic esc held",
+    esc_none.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("tic esc pending",
+    esc_p.pending(), 1);
+  dhoro esc_ev: Event =
+    rat_termion_event_parser_flush_esc(&bodlano esc_p);
+  t = t + 4; p = p + tic_key("tic esc flushed", &esc_ev,
+    RAT_KEY_ESC, 0, 0);
+  // arrows / home / end / backtab
+  t = t + 4; p = p + tic_esc_key("tic up", "[A",
+    RAT_KEY_UP, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic down", "[B",
+    RAT_KEY_DOWN, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic right", "[C",
+    RAT_KEY_RIGHT, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic left", "[D",
+    RAT_KEY_LEFT, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic home", "[H",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic end", "[F",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic backtab", "[Z",
+    RAT_KEY_BACKTAB, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + tic_esc_key("tic shift up", "[1;2A",
+    RAT_KEY_UP, 0, RAT_KEYMOD_SHIFT);
+  t = t + 4; p = p + tic_esc_key("tic alt down", "[1;3B",
+    RAT_KEY_DOWN, 0, RAT_KEYMOD_ALT);
+  t = t + 4; p = p + tic_esc_key("tic ctrl right", "[1;5C",
+    RAT_KEY_RIGHT, 0, RAT_KEYMOD_CONTROL);
+  // tilde keys, no modifier params
+  t = t + 4; p = p + tic_esc_key("tic insert", "[2~",
+    RAT_KEY_INSERT, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic delete", "[3~",
+    RAT_KEY_DELETE, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic page up", "[5~",
+    RAT_KEY_PAGE_UP, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic page down", "[6~",
+    RAT_KEY_PAGE_DOWN, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic home tilde", "[7~",
+    RAT_KEY_HOME, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic end tilde", "[8~",
+    RAT_KEY_END, 0, 0);
+  t = t + 4; p = p + tic_esc_key("tic f5 tilde", "[15~",
+    RAT_KEY_F, 5, 0);
+  t = t + 4; p = p + tic_esc_key("tic f12 tilde", "[24~",
+    RAT_KEY_F, 12, 0);
+  // SS3 and linux-console F keys
+  t = t + 4; p = p + tic_esc_key("tic f1 ss3", "OP",
+    RAT_KEY_F, 1, 0);
+  t = t + 4; p = p + tic_esc_key("tic f4 ss3", "OS",
+    RAT_KEY_F, 4, 0);
+  t = t + 4; p = p + tic_esc_key("tic f2 console", "[[B",
+    RAT_KEY_F, 2, 0);
+  // mouse: SGR press/release/hold/wheel
+  t = t + 5; p = p + tic_esc_mouse("tic sgr press",
+    "[<0;10;5M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 9, 4);
+  t = t + 5; p = p + tic_esc_mouse("tic sgr release",
+    "[<0;10;5m", RAT_MOUSE_UP, RAT_MOUSE_NONE, 9, 4);
+  t = t + 5; p = p + tic_esc_mouse("tic sgr hold",
+    "[<32;3;4M", RAT_MOUSE_DRAG, RAT_MOUSE_NONE, 2, 3);
+  t = t + 5; p = p + tic_esc_mouse("tic sgr wheel up",
+    "[<64;3;4M", RAT_MOUSE_SCROLL_UP, RAT_MOUSE_NONE, 2, 3);
+  t = t + 5; p = p + tic_esc_mouse("tic sgr wheel down",
+    "[<65;3;4M", RAT_MOUSE_SCROLL_DOWN, RAT_MOUSE_NONE, 2, 3);
+  // mouse: rxvt press/release/hold/wheel
+  t = t + 5; p = p + tic_esc_mouse("tic rxvt press",
+    "[32;10;5;M", RAT_MOUSE_DOWN, RAT_MOUSE_LEFT, 9, 4);
+  t = t + 5; p = p + tic_esc_mouse("tic rxvt release",
+    "[35;10;5;M", RAT_MOUSE_UP, RAT_MOUSE_NONE, 9, 4);
+  t = t + 5; p = p + tic_esc_mouse("tic rxvt wheel",
+    "[96;10;5;M", RAT_MOUSE_SCROLL_UP, RAT_MOUSE_NONE, 9, 4);
+  // mouse: X10 press (cb 0, coords 10/5 -> bytes +32)
+  dhoro bodlano x10_p: TermionEventParser =
+    rat_termion_event_parser_new();
+  z = tic_feed_esc(&bodlano x10_p, "[M");
+  z = tic_feed_byte(&bodlano x10_p, 32);
+  z = tic_feed_byte(&bodlano x10_p, 42);
+  z = tic_feed_byte(&bodlano x10_p, 37);
+  dhoro x10_ev: Event = x10_p.next();
+  t = t + 1; p = p + eq_num("tic x10 kind",
+    x10_ev.kind(), RAT_EVENT_MOUSE);
+  t = t + 1; p = p + eq_num("tic x10 code",
+    x10_ev.code(), RAT_MOUSE_DOWN);
+  t = t + 1; p = p + eq_num("tic x10 button",
+    x10_ev.button(), RAT_MOUSE_LEFT);
+  t = t + 1; p = p + eq_num("tic x10 x", x10_ev.x(), 9);
+  t = t + 1; p = p + eq_num("tic x10 y", x10_ev.y(), 4);
+  // unsupported: modifier mouse bits, tilde modifier,
+  // unknown CSI final; raw bytes in event text
+  dhoro unsup: Event = tic_esc("[<16;10;5M");
+  t = t + 1; p = p + eq_num("tic unsupported mouse mods",
+    unsup.kind(), RAT_EVENT_UNSUPPORTED);
+  z = nijlekha_khali(&bodlano out);
+  z = rat_event_text(&unsup, &bodlano out);
+  t = t + 1; p = p + eq_num("tic unsupported raw len",
+    nijlekha_doirgho(&out), 11);
+  dhoro unsup2: Event = tic_esc("[3;2~");
+  t = t + 1; p = p + eq_num("tic unsupported tilde mod",
+    unsup2.kind(), RAT_EVENT_UNSUPPORTED);
+  dhoro unsup3: Event = tic_esc("[200~");
+  t = t + 1; p = p + eq_num("tic unsupported paste start",
+    unsup3.kind(), RAT_EVENT_UNSUPPORTED);
+  // incomplete sequence stays buffered
+  dhoro bodlano inc_p: TermionEventParser =
+    rat_termion_event_parser_new();
+  z = tic_feed_esc(&bodlano inc_p, "[<0;10");
+  dhoro inc_ev: Event = inc_p.next();
+  t = t + 1; p = p + eq_num("tic incomplete none",
+    inc_ev.kind(), RAT_EVENT_NONE);
+  t = t + 1; p = p + eq_num("tic incomplete pending",
+    inc_p.pending(), 7);
+  z = rat_termion_event_parser_feed(&bodlano inc_p, ";5M");
+  dhoro inc_ev2: Event = inc_p.next();
+  t = t + 1; p = p + eq_num("tic completed mouse",
+    inc_ev2.kind(), RAT_EVENT_MOUSE);
+  t = t + 1; p = p + eq_num("tic completed x",
+    inc_ev2.x(), 9);
+
   ferot p * 1000 + t;
 }

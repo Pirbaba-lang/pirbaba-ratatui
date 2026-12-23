@@ -13,7 +13,7 @@
 //! skipping in upstream's own buffer view instead.
 
 use ratatui::buffer::{Buffer, Cell as BufferCell, CellDiffOption, CellWidth};
-use ratatui::backend::{Backend, CrosstermBackend};
+use ratatui::backend::{Backend, CrosstermBackend, TermionBackend};
 use ratatui::{Terminal, TerminalOptions, Viewport};
 use ratatui::layout::{
     Alignment, Constraint, Direction, Flex, Layout, Margin, Offset, Position, Rect, Size,
@@ -1867,13 +1867,22 @@ fn main() {
     bytes_viewport_fixed();
     bytes_underline_widgets();
     bytes_sub_modifier();
+    bytes_termion_plain();
+    bytes_termion_fg();
+    bytes_termion_colors();
+    bytes_termion_mods();
+    bytes_termion_gap();
+    bytes_termion_wide();
+    bytes_termion_underline();
+    bytes_termion_clear_cursor();
+    bytes_termion_viewport_fixed();
     layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
 // ratatui 0.30.2, CrosstermBackend over Vec<u8>).
 // Coordinator:
 //   1. Extend the existing imports:
-//        use ratatui::backend::{Backend, CrosstermBackend};
+//        use ratatui::backend::{Backend, CrosstermBackend, TermionBackend};
 //        use ratatui::layout::Position;
 //      (extend the existing ratatui::layout use line with
 //      Position; Backend must be in scope for draw /
@@ -2165,6 +2174,206 @@ fn bytes_sub_modifier() {
         &mut buf,
     );
     print_bytescene("bytes-sub-modifier", &draw_bytes(&buf));
+}
+
+
+// Step 13 termion byte scenes: real ratatui-termion
+// 0.1.2 TermionBackend over Vec<u8>, same buffers as
+// the Pirbaba side. Under NO_COLOR=1 termion
+// suppresses every non-Reset fg/bg sequence (Reset
+// and style still emit); the Pirbaba backend probes
+// the same env at construction.
+fn draw_bytes_termion(cur: &Buffer) -> Vec<u8> {
+    let prev = Buffer::empty(cur.area);
+    let updates = prev.diff(cur);
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut backend = TermionBackend::new(&mut out);
+        backend.draw(updates.into_iter()).unwrap();
+    }
+    out
+}
+
+fn bytes_termion_plain() {
+    let area = Rect::new(0, 0, 10, 2);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "hello", Style::new());
+    buf.set_string(0, 1, "world", Style::new());
+    print_bytescene("bytes-termion-plain", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_fg() {
+    let area = Rect::new(0, 0, 12, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "red", Style::new().fg(Color::Red));
+    buf.set_string(
+        3,
+        0,
+        "green",
+        Style::new().fg(Color::Green).bg(Color::Blue),
+    );
+    buf.set_string(8, 0, "!", Style::new());
+    print_bytescene("bytes-termion-fg", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_colors() {
+    let area = Rect::new(0, 0, 8, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().fg(Color::Gray));
+    buf.set_string(1, 0, "b", Style::new().bg(Color::DarkGray));
+    buf.set_string(2, 0, "c", Style::new().fg(Color::White));
+    buf.set_string(3, 0, "d", Style::new().fg(Color::LightRed));
+    buf.set_string(4, 0, "e", Style::new().fg(Color::Indexed(200)));
+    buf.set_string(5, 0, "f", Style::new().bg(Color::Rgb(10, 20, 30)));
+    buf.set_string(6, 0, "g", Style::new().fg(Color::Reset));
+    buf.set_string(7, 0, "h", Style::new());
+    print_bytescene("bytes-termion-colors", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_mods() {
+    let area = Rect::new(0, 0, 16, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().add_modifier(Modifier::BOLD));
+    buf.set_string(1, 0, "b", Style::new());
+    buf.set_string(
+        2,
+        0,
+        "c",
+        Style::new().add_modifier(Modifier::REVERSED | Modifier::ITALIC),
+    );
+    buf.set_string(3, 0, "d", Style::new().add_modifier(Modifier::DIM));
+    buf.set_string(
+        4,
+        0,
+        "e",
+        Style::new().add_modifier(Modifier::BOLD | Modifier::DIM),
+    );
+    buf.set_string(5, 0, "f", Style::new());
+    buf.set_string(6, 0, "g", Style::new().add_modifier(Modifier::HIDDEN));
+    buf.set_string(
+        7,
+        0,
+        "h",
+        Style::new().add_modifier(Modifier::UNDERLINED),
+    );
+    buf.set_string(
+        8,
+        0,
+        "i",
+        Style::new().add_modifier(Modifier::CROSSED_OUT),
+    );
+    buf.set_string(
+        9,
+        0,
+        "j",
+        Style::new().add_modifier(Modifier::SLOW_BLINK),
+    );
+    buf.set_string(
+        10,
+        0,
+        "k",
+        Style::new().add_modifier(Modifier::RAPID_BLINK),
+    );
+    buf.set_string(11, 0, "l", Style::new());
+    print_bytescene("bytes-termion-mods", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_gap() {
+    let area = Rect::new(0, 0, 12, 3);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new());
+    buf.set_string(5, 0, "b", Style::new());
+    buf.set_string(2, 2, "c", Style::new());
+    buf.set_string(11, 2, "d", Style::new());
+    print_bytescene("bytes-termion-gap", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_wide() {
+    let area = Rect::new(0, 0, 10, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a\u{4e16}\u{754c}b", Style::new());
+    print_bytescene("bytes-termion-wide", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_underline() {
+    // termion has no underline colour: the backend
+    // never emits SGR 58, only the UNDERLINED bit.
+    let area = Rect::new(0, 0, 14, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(
+        0,
+        0,
+        "red",
+        Style::new()
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Red),
+    );
+    buf.set_string(
+        3,
+        0,
+        "rgb",
+        Style::new()
+            .fg(Color::Green)
+            .underline_color(Color::Rgb(10, 20, 30)),
+    );
+    buf.set_string(6, 0, "plain", Style::new());
+    print_bytescene("bytes-termion-underline", &draw_bytes_termion(&buf));
+}
+
+fn bytes_termion_clear_cursor() {
+    use ratatui::backend::ClearType;
+    use std::io::Write as _;
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let mut backend = TermionBackend::new(&mut out);
+        backend.clear().unwrap();
+        backend.clear_region(ClearType::AfterCursor).unwrap();
+        backend.clear_region(ClearType::BeforeCursor).unwrap();
+        backend.clear_region(ClearType::CurrentLine).unwrap();
+        backend.clear_region(ClearType::UntilNewLine).unwrap();
+        backend.append_lines(2).unwrap();
+        backend.set_cursor_position(Position::new(3, 4)).unwrap();
+        backend.hide_cursor().unwrap();
+        backend.show_cursor().unwrap();
+        backend.scroll_region_up(1..3, 2).unwrap();
+        backend.scroll_region_down(0..2, 1).unwrap();
+    }
+    {
+        // termion wrappers: alternate screen + mouse
+        // terminal write on create, reverse on drop.
+        use ratatui::termion::screen::IntoAlternateScreen as _;
+        let screen = (&mut out).into_alternate_screen().unwrap();
+        drop(screen);
+        let mouse = ratatui::termion::input::MouseTerminal::from(&mut out);
+        drop(mouse);
+    }
+    out.flush().unwrap();
+    print_bytescene("bytes-termion-clear-cursor", &out);
+}
+
+fn bytes_termion_viewport_fixed() {
+    let mut out: Vec<u8> = Vec::new();
+    {
+        let backend = TermionBackend::new(&mut out);
+        let mut terminal = Terminal::with_options(
+            backend,
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(2, 1, 10, 2)),
+            },
+        )
+        .unwrap();
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                frame
+                    .buffer_mut()
+                    .set_string(area.x, area.y, "hi", Style::new().fg(Color::Red));
+                frame.set_cursor_position(Position::new(4, 2));
+            })
+            .unwrap();
+        std::mem::forget(terminal);
+    }
+    print_bytescene("bytes-termion-viewport-fixed", &out);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

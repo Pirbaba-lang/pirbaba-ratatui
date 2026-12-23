@@ -8,7 +8,7 @@ byabohar ratatui;
 // counts, gauge/sparkline/barchart/canvas/chart,
 // fill/logo/mascot/calendar sizes, Flex layout).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36 macros=6
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36 macros=6 termion=30
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -178,6 +178,25 @@ kaj mul() -> songkhya {
   dhoro bodlano macro_line: Line = rat_line!(macro_a, macro_b);
   dhoro q8b: songkhya = chhapao(" macros=");
   dhoro q7b: songkhya = print_num(macro_line.width());
+  // Step 13 surface: termion draw byte length for a
+  // red "hi" on a 4x1 buffer (goto + fg + text +
+  // trailer = 30 bytes), captured with draw_to.
+  dhoro bodlano tion_backend: TermionBackend = rat_termion_new();
+  dhoro tion_nc: songkhya =
+    rat_termion_set_no_color(&tion_backend, 0);
+  dhoro bodlano tion_buf: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano tion_prev: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano tion_red: Style = rat_style_new();
+  dhoro tion_s: songkhya =
+    tion_red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro tion_x: songkhya =
+    tion_buf.set_string(0, 0, "hi", &tion_red);
+  dhoro bodlano tion_out: nijlekha = nijlekha_notun();
+  dhoro tion_o: songkhya = nijlekha_shuru(&bodlano tion_out);
+  dhoro tion_n: songkhya = rat_termion_draw_to(
+    &tion_backend, &tion_prev, &tion_buf, &bodlano tion_out);
+  dhoro q6c: songkhya = chhapao(" termion=");
+  dhoro q5c: songkhya = print_num(nijlekha_doirgho(&tion_out));
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

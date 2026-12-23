@@ -1,14 +1,14 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 12 (core + List/Table/Tabs/
+Honest matrix for Step 13 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout + serde
-JSON + macros equivalent), measured
+JSON + macros equivalent + termion backend), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
 (tests/cases) and/or the 89 differential buffer scenes
-+ 11 byte scenes (both NO_COLOR modes) + the layout
++ 20 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI, plus 103 serde records exact
@@ -18,8 +18,16 @@ end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **22 have, 22 partial, 1 missing** (45 rows).
-Step 12 added the macros equivalent (real Pirbaba
+Counts: **22 have, 23 partial, 1 missing** (46 rows).
+Step 13 added the termion backend (ratatui-termion
+0.1.2 / termion 4.x draw, clear, cursor, size,
+scroll regions, alternate-screen/mouse/raw wrappers
+and the termion input parser), splitting the old
+termion/termwiz/termina missing row into termion
+partial + termwiz/termina missing; 9 termion byte
+scenes added to the differential (11 -> 20) and the
+pty harness now also drives the demo in termion
+mode. Step 12 added the macros equivalent (real Pirbaba
 macros for ratatui-macros 0.7.2 span/line/text/row/
 vertical/horizontal, 4-element cap RT13), flipping
 the macros row missing -> partial; 12 macro scenes
@@ -71,7 +79,7 @@ solver divergence).
 | Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* honour CellDiffOption Skip/AlwaysUpdate/ForcedWidth + deprecated skip; no BufferDiff iterator type; ansi diff emitter + buffer clone drop diff_option/skip |
 | Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
 | Paragraph extras | partial | horizontal scroll exact (wrap/center/right ignore x); wrap edge cases simplified vs upstream WordWrapper; text style not applied to the whole area |
-| Terminal / backends | partial | test backend + ANSI emitter + crossterm backend; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
+| Terminal / backends | partial | test backend + ANSI emitter + crossterm + termion backends; viewport Fullscreen/Inline/Fixed, cursor set/get, SIGWINCH resize; inline autoresize/insert_before divergences below |
 | Symbols sets | partial | border + scrollbar + line + bar + shade sets and marker tables; no braille/half_block/pixel/merge set accessors |
 | Color parsing / palette | partial | Color::from_str exact (rat_color_parse, -2 on error); no palette-crate conversions |
 | Frame extras | partial | render_list/table/tabs/scrollbar/gauge/line_gauge/sparkline/bar_chart/canvas/chart/fill/logo/mascot/monthly, set_cursor_position/hide_cursor; no render_widget generic |
@@ -87,7 +95,8 @@ solver divergence).
 | calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent |
 | macros | partial | real Pirbaba macros (42 = 14 x English/Banglish/Bangla) for span/line/text/row/vertical/horizontal + format/constraint constructors, differential scenes vs ratatui-macros 0.7.2; capped at 4 elements, no token-pattern (==n/==n%) or `value; count` syntax, Into conversions become *_text! forms (RT13) |
 | crossterm backend + events | have | cell-diff draw byte-matched in 11 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
-| termion / termwiz / termina backends | missing | later step |
+| termion backend | partial | ratatui-termion 0.1.2 draw byte-matched in 9 termion byte scenes in both NO_COLOR modes (indexed colours Gray=7/DarkGray=8/White=15, ModifierDiff remove-then-add, width-blind goto skip, trailer ESC[39m ESC[49m ESC[m, NO_COLOR suppresses non-Reset fg/bg), clear/clear_region/append_lines/cursor/scroll regions, size on fd 1 always, CPR get from /dev/tty (100 ms), alternate-screen/mouse-terminal/raw wrappers, FromTermion colour/style conversions, termion input parser (Char('\n')/Char('\t'), Ctrl letters, X10/SGR/rxvt mouse, Unsupported raw bytes); writer is fd + nijlekha *_to forms not a generic Write, NO_COLOR probed at construction (termion memoizes on first colour write), malformed CPR returns (-1,-1) not upstream's panic, raw state is the shared backend globals (one raw terminal per process), no TermRead iterators/read_line/read_passwd/async input, no DetectColors, save/restore cursor is post-0.1.2 upstream and absent; divergences below |
+| termwiz / termina backends | missing | later step |
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
@@ -99,7 +108,8 @@ solver divergence).
 RT3 (no raw-mode/key std API) is still open and no
 fix is released, so the backend binds libc directly:
 termios/ioctl/poll/read/write/sigaction/pipe2/open/
-close/getenv/raise externs in src/lib.prr, following
+close/getenv/raise externs in src/ratatui/backend.prr
+and events.prr, following
 the shapes pirbaba-libc proved. Depending on the
 pirbaba-libc package is still impossible (registry
 carries no libc package; RT8 extern collisions), so
@@ -114,7 +124,7 @@ Step 8 surface and honest divergences:
   force_color_output; construction-time probe is the
   divergence. Degradation bytes are exact: SetColors
   ESC[;m, underline/reset ESC[m, tail ESC[m x3 +
-  ESC[0m. scene_compare.sh proves all 11 byte scenes
+  ESC[0m. scene_compare.sh proves all 20 byte scenes
   with NO_COLOR unset and NO_COLOR=1.
 - SIGWINCH: sigaction with a plain onirapod handler
   installed via fn_addr (pirbaba-libc precedent; fat
@@ -166,6 +176,52 @@ Step 8 surface and honest divergences:
   rat_event_reader_new_tty open O_RDWR|O_CLOEXEC;
   errno via rat_errno/rat_set_errno and
   rat_event_reader_errno (last poll/read error).
+
+Step 13 termion surface and honest divergences:
+
+- Draw is the published ratatui-termion 0.1.2 form,
+  not later upstream main: per-call fg/bg/modifier
+  caches, width-blind goto skip (a cell after a wide
+  glyph always gets a Goto), underline colour and
+  HIDDEN emit nothing, trailer ESC[39m ESC[49m
+  ESC[m even for an empty diff. The emitted set is
+  the buffer diff iterator's (skip / AlwaysUpdate /
+  ForcedWidth honoured), as upstream Terminal hands
+  Backend::draw. Save/restore cursor and the
+  width-aware skip are post-0.1.2 and not copied.
+- NO_COLOR: termion suppresses every non-Reset
+  fg/bg sequence and still emits Reset and style;
+  probed at construction here (termion memoizes on
+  first colour write), rat_termion_set_no_color
+  overrides. Byte-scene proven in both modes.
+- Size probes fd 1 always, even for a backend on
+  another fd (upstream quirk kept); strict size
+  returns 0x0 on probe failure (upstream errors),
+  Terminal glue falls back 80x24 like the crossterm
+  glue. Cursor get writes ESC[6n to the backend fd
+  and reads /dev/tty with a 100 ms timeout;
+  malformed replies return (-1, -1) where upstream
+  panics, and pending input before the reply is
+  discarded as upstream discards it.
+- Wrappers: alternate screen ESC[?1049h/l and
+  mouse terminal 1000/1002/1015/1006 (exact reverse
+  on leave, no 1003) as *_to sequence forms; raw
+  mode is cfmakeraw on a chosen fd sharing the
+  backend module's saved-termios globals, so one
+  raw terminal per process (upstream wrappers each
+  own their saved state) and RT7 still blocks
+  prebuilt shipping. No new extern symbols (RT8
+  surface unchanged).
+- Input: termion event shapes parsed into the
+  shared Event model (Char('\n')/Char('\t') not
+  Enter/Tab, Ctrl letters as Char + CONTROL,
+  X10/SGR/rxvt mouse, modifier mouse bits and
+  unknown sequences as RAT_EVENT_UNSUPPORTED with
+  raw bytes). No TermRead iterators, read_line,
+  read_passwd or async input; the interactive demo
+  in termion mode still reads keys through the
+  crossterm-shaped reader, which also supplies the
+  SIGWINCH resize termion has no event for.
 
 ## Layout solver divergence
 

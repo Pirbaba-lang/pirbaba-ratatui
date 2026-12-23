@@ -23,7 +23,11 @@ shapes, differential-proven in CI) covers the core
 types and widget states. Macros equivalent to
 ratatui-macros 0.7.2 (span/line/text/row/vertical/
 horizontal, trilingual names, 4-element cap — RT13).
-Everything else (termion/termwiz/termina backends)
+The termion backend (ratatui-termion 0.1.2: draw,
+clear, cursor, size, scroll regions,
+alternate-screen/mouse/raw wrappers, termion input
+parser) is byte-matched against the real backend in
+CI. Everything else (termwiz/termina backends)
 is missing and
 listed honestly in [docs/PARITY.md](docs/PARITY.md).
 
@@ -87,11 +91,12 @@ functions with Banglish and Bangla aliases.
   proof; prints one deterministic line.
 - `examples/interactive` — raw mode + alternate
   screen + event loop list demo (j/k/arrows, q quit);
-  run it in a real terminal.
+  run it in a real terminal. Pass `termion` to run
+  the same demo on the termion backend.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 77 buffer scenes + 11 byte scenes rendered
+  harness: 89 buffer scenes + 20 byte scenes rendered
   by this package and by real ratatui 0.30.2,
   compared byte for byte, plus 1820 layout Flex
   matrix records (rects and spacers).
@@ -110,20 +115,22 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
-real-ratatui oracle, diffs the 77 buffer scenes + 11
+real-ratatui oracle, diffs the 89 buffer scenes + 20
 byte scenes (both NO_COLOR modes) + 1820 layout Flex
 matrix records, and runs the interactive demo on a
 pty (incl. resize).
 
 ## Status
 
-0.11.0, Step 11 serde support (exact-format JSON
-for core types + widget states, Cell diff_option/
-skip storage), on released Pirbaba 0.13.1. The library body lives in src/ratatui/*.prr
+0.13.0, Step 13 termion backend (ratatui-termion
+0.1.2 draw/clear/cursor/size/scroll regions,
+alternate-screen/mouse/raw wrappers, termion input
+parser), on released Pirbaba 0.13.1. The library body lives in src/ratatui/*.prr
 (core, layout, style, buffer, widgets, block,
 terminal, list, table, tabs, scrollbar, gauge,
 sparkline, barchart, canvas, chart, backend, events,
-fill_logo, calendar, serde, aliases), spliced by
+termion, fill_logo, calendar, serde, aliases,
+macros), spliced by
 src/lib.prr in original source order under the
 ~1 MiB per-module cap (CL52); largest module is
 canvas.prr at ~128 KB. Widget-stored styles keep
@@ -135,10 +142,10 @@ Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
 between oracle runs, so an occasional rerun can show
 1819/1820 on that record alone. No matrix class is
 excluded.
-Free-function aliases: 399 English / 399 Banglish /
-399 Bangla (type names English-only, CL1; method
+Free-function aliases: 454 English / 454 Banglish /
+454 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
-22 partial / 1 missing (docs/PARITY.md). Compiler
+23 partial / 1 missing (docs/PARITY.md). Compiler
 problems RT1-RT13 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
 direct libc FFI, not fixed. Not 1.0, no API freeze.
 
