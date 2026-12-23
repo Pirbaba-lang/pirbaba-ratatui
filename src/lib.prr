@@ -930,7 +930,10 @@ kaj rt_round_pos(value: doshomik64) -> songkhya {
   dhoro whole: songkhya = rupantor::<songkhya>(value);
   dhoro whole_f: doshomik64 = rupantor::<doshomik64>(whole);
   dhoro frac: doshomik64 = value - whole_f;
-  jodi frac >= 0.5 { ferot whole + 1; }
+  // tiny tolerance: exact .5 boundaries are common in
+  // layout positions and simplex arithmetic can land a
+  // hair below them
+  jodi frac >= 0.499999999 { ferot whole + 1; }
   ferot whole;
 }
 
@@ -1600,7 +1603,7 @@ kaj rt_lp_solve(lp: songkhya) -> songkhya {
         dhoro bodlano pivot_col: songkhya = 0 - 1;
         dhoro bodlano pivot_var: songkhya = 0 - 1;
         j = 0;
-        jotokkhon j < nvars {
+        jotokkhon j <= nvars {
           dhoro aij: doshomik64 = rt_lp_cell(lp, i, j);
           dhoro abs_aij: doshomik64 = rt_fabs(aij);
           jodi abs_aij > 0.000000001 {
@@ -1621,7 +1624,51 @@ kaj rt_lp_solve(lp: songkhya) -> songkhya {
       }
       i = i + 1;
     }
-    dhoro z4: songkhya = rt_wset(lp, 16, nvars);
+    // Remove the artificial variable's column before the
+    // real objective runs. Pivots move variable labels
+    // between columns, so the artificial column is not
+    // necessarily the last one: truncating the last
+    // column would drop a real variable and leave the
+    // artificial variable free to re-enter and relax
+    // every row. Swap its column with the last column,
+    // then shrink ncols. If it is still basic, its row
+    // is redundant (all coefficients zero); keep all
+    // columns, it stays basic at zero.
+    dhoro bodlano art_basic: songkhya = 0;
+    i = 0;
+    jotokkhon i < m {
+      jodi rt_w(basis_p, i) == nvars + m { art_basic = 1; }
+      i = i + 1;
+    }
+    jodi art_basic == 0 {
+      dhoro bodlano found_col: songkhya = 0 - 1;
+      j = 0;
+      jotokkhon j <= nvars {
+        jodi rt_w(nonbasis_p, j) == nvars + m { found_col = j; }
+        j = j + 1;
+      }
+      jodi found_col >= 0 {
+        jodi found_col != nvars {
+          dhoro bodlano row_swap: songkhya = 0;
+          jotokkhon row_swap <= m {
+            dhoro tmp_cell: doshomik64 =
+              rt_lp_cell(lp, row_swap, found_col);
+            dhoro last_cell: doshomik64 =
+              rt_lp_cell(lp, row_swap, nvars);
+            dhoro sw1: songkhya =
+              rt_lp_set_cell(lp, row_swap, found_col, last_cell);
+            dhoro sw2: songkhya =
+              rt_lp_set_cell(lp, row_swap, nvars, tmp_cell);
+            row_swap = row_swap + 1;
+          }
+          dhoro tmp_var: songkhya = rt_w(nonbasis_p, found_col);
+          dhoro sw3: songkhya = rt_wset(nonbasis_p, found_col,
+            rt_w(nonbasis_p, nvars));
+          dhoro sw4: songkhya = rt_wset(nonbasis_p, nvars, tmp_var);
+        }
+        dhoro z4: songkhya = rt_wset(lp, 16, nvars);
+      }
+    }
     // restore the real objective in nonbasic terms
     dhoro bodlano v_obj: doshomik64 = 0.0;
     i = 0;
@@ -1635,7 +1682,7 @@ kaj rt_lp_solve(lp: songkhya) -> songkhya {
       i = i + 1;
     }
     j = 0;
-    jotokkhon j < nvars {
+    jotokkhon j < rt_w(lp, 16) {
       dhoro bodlano cj: doshomik64 = rt_lp_cost_of(lp, rt_w(nonbasis_p, j));
       i = 0;
       jotokkhon i < m {
