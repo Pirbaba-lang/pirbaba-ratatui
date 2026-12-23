@@ -13835,7 +13835,7 @@ kaj rat_terminal_clear_crossterm_to(term: &Terminal,
       RAT_CLEAR_AFTER_CURSOR, out);
     ferot nijlekha_doirgho(out) - before;
   }
-  dhoro full_width: songkhya = 0;
+  dhoro bodlano full_width: songkhya = 0;
   jodi vx == 0 {
     jodi vw >= rtw_w(term.st, 0) { full_width = 1; }
   }
@@ -14679,7 +14679,7 @@ kaj rte_ev_mouse(ev: songkhya, b: songkhya, x: songkhya,
   jodi (b & 8) != 0 { mods = rte_or(mods, RAT_KEYMOD_ALT); }
   jodi (b & 16) != 0 { mods = rte_or(mods, RAT_KEYMOD_CONTROL); }
   dhoro bn: songkhya = (b % 4) + (b & 192) / 16;
-  dhoro drag: songkhya = 0;
+  dhoro bodlano drag: songkhya = 0;
   jodi (b & 32) != 0 { drag = 1; }
   dhoro bodlano button: songkhya = RAT_MOUSE_NONE;
   dhoro bodlano code: songkhya = RAT_MOUSE_DOWN;
