@@ -5630,6 +5630,17 @@ kaj cases_core_extras(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("parse inner spaces stripped",
     rat_color_parse("r e d"), RAT_COLOR_RED);
   dhoro bodlano hex: songkhya = rat_color_parse("#FF8000");
+  dhoro dbg0: songkhya = chhapao("HEXDBG val+2=");
+  dhoro dbg1: songkhya = print_num(hex + 2);
+  dhoro dbg2: songkhya = chhapao(" width=");
+  dhoro dbg3: songkhya = print_num(rat_str_width("#FF8000"));
+  dhoro dbg4: songkhya = chhapao(" F00000+2=");
+  dhoro dbg5: songkhya = print_num(rat_color_parse("#F00000") + 2);
+  dhoro dbg6: songkhya = chhapao(" 00000F+2=");
+  dhoro dbg7: songkhya = print_num(rat_color_parse("#00000F") + 2);
+  dhoro dbg8: songkhya = chhapao(" 010203+2=");
+  dhoro dbg9: songkhya = print_num(rat_color_parse("#010203") + 2);
+  dhoro dbga: songkhya = chhapao_line("");
   t = t + 1; p = p + eq_num("parse hex kind", rat_color_kind(hex), RAT_COLOR_RGB);
   t = t + 1; p = p + eq_num("parse hex r", rat_color_r(hex), 255);
   t = t + 1; p = p + eq_num("parse hex g", rat_color_g(hex), 128);
