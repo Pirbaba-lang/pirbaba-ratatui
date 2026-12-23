@@ -10867,12 +10867,16 @@ kaj rch_render_line(buf: &bodlano Buffer, x: songkhya,
   jodi w <= 0 { ferot 0; }
   jodi line_st == 0 { ferot 0; }
   dhoro line: Line = Line { st: line_st };
-  dhoro bodlano base: Style = line.style();
+  // rt_style_patch_buf directly: reassigning a Style
+  // from patch() of a branch local trips the drop
+  // checker (CI 51231502047), the rbc/rsp precedent.
+  dhoro line_style: Style = line.style();
+  dhoro bodlano base_st: songkhya = line_style.st;
   jodi extra_ptr != 0 {
-    dhoro fresh: Style = line.style();
     dhoro extra: Style = rtw_style_at(extra_ptr, 0);
-    base = fresh.patch(&extra);
+    base_st = rt_style_patch_buf(base_st, extra.st);
   }
+  dhoro base: Style = Style { st: base_st };
   jodi fill == 1 {
     dhoro area: Rect = rat_rect_new(x, y, w, 1);
     dhoro ss: songkhya = buf.set_style(&area, &base);
@@ -10894,11 +10898,13 @@ kaj rch_render_line(buf: &bodlano Buffer, x: songkhya,
     jodi cholbe == 1 {
       dhoro span: Span = line.span_at(i);
       dhoro span_style: Style = span.style();
-      dhoro bodlano eff: Style = base.patch(&span_style);
+      dhoro bodlano eff_st: songkhya =
+        rt_style_patch_buf(base_st, span_style.st);
       jodi extra_ptr != 0 {
         dhoro extra2: Style = rtw_style_at(extra_ptr, 0);
-        eff = eff.patch(&extra2);
+        eff_st = rt_style_patch_buf(eff_st, extra2.st);
       }
+      dhoro eff: Style = Style { st: eff_st };
       dhoro bodlano tmp: nijlekha = nijlekha_notun();
       dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
       dhoro ok: bul = span.content(&bodlano tmp);
