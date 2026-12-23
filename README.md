@@ -89,17 +89,19 @@ and diffs the 39 scenes.
 
 ## Status
 
-0.2.0, Step 2 widgets breadth. Proven in CI run
-51219970972 (commit dc551fb, Pirbaba 0.13.1, both jobs
-green): in-binary cases PASS 413/413 (235 Step 1 + 51
-List + 52 Table + 31 Tabs + 44 Scrollbar), run_tests
-17/17, differential scenes exact 25/25 vs real ratatui
-0.30.2 (12 Step 1 + 13 new).
-Free-function aliases: 55 English / 55 Banglish / 55
+0.3.0, Step 3 widgets breadth. Proven in CI run
+51227654300 (commit 76925ed, Pirbaba 0.13.1, both jobs
+green): in-binary cases PASS 689/689 (413 Steps 1-2 +
+95 Gauge/LineGauge + 95 Sparkline + 86 BarChart),
+run_tests 20/20, differential scenes exact 39/39 vs
+real ratatui 0.30.2 (25 earlier + 14 new).
+Free-function aliases: 66 English / 66 Banglish / 66
 Bangla (type names English-only, CL1; method names
-English-only). Parity vs 0.30.2: 17 have / 15 partial /
-13 missing (docs/PARITY.md). Compiler problems RT1-RT3
-in docs/PIRBABA_PROBLEMS.md; Step 2 found no new ones.
+English-only). Parity vs 0.30.2: 17 have / 18 partial /
+10 missing (docs/PARITY.md). Compiler problems RT1-RT5
+in docs/PIRBABA_PROBLEMS.md; Step 3 found RT4 (12
+argument-word cap) and RT5 (inline doshomik64
+expression miscompile).
 The layout solver is a documented deterministic
 approximation, not upstream's cassowary solver; it
 matches on unambiguous constraint sets (the
