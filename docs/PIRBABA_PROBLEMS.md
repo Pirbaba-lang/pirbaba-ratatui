@@ -144,6 +144,45 @@ is verified).
   free-fn aliases (37 English / 37 Banglish / 37
   Bangla).
 
+### RT4: 12 argument-word cap blocks many-string APIs;
+error location does not map to source
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium.
+- Status: workaround (per-glyph setter shipped).
+- Evidence: CI run 51226827044, both jobs red. The
+  Sparkline custom bar set was first written upstream-
+  shaped, one call taking the nine glyph strings:
+  `bar_set_custom(empty, one_eighth, ..., full)`, each
+  `&lekha`. Compile error: "too many parameters: at
+  most 12 argument words (fat types like &str, slice,
+  dyn count as 2)" — nine `&lekha` parameters are 18
+  argument words. The reported location was
+  `vendor/ratatui/src/lib.prr:54:13595`, which is not a
+  real source position (the file's line 54 is a
+  comment; the offending signature sat near line
+  2025), so the error gave no usable pointer to the
+  function at fault.
+- Expected: either a higher argument-word cap, or a
+  documented, ergonomic pack pattern for many-string
+  APIs (a struct of &lekha fields still needs a
+  constructor with the same arity); and diagnostics
+  that name the function and its real source line.
+- Minimal repro (the shape that failed):
+
+  ```pirbaba
+  kaj set_glyphs(a: &lekha, b: &lekha, c: &lekha,
+      d: &lekha, e: &lekha, f: &lekha, g: &lekha,
+      h: &lekha, i: &lekha) -> songkhya { ferot 1; }
+  ```
+
+- Workaround in tree: `bar_set_custom_glyph(level,
+  glyph)` sets one of the nine glyphs per call (the
+  preset sets write their glyphs directly).
+- Ask: raise or document the argument-word cap with
+  the recommended pattern for symbol-set-style APIs,
+  and map the diagnostic to the real function/line.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
@@ -159,6 +198,17 @@ raw-mode/key std remain as recorded above. Inherited
 CL1 (no type aliases) forced the table cell type to be
 named TableCell instead of upstream Cell.
 
+## Step 3 note
+
+Step 3 (Gauge/LineGauge/Sparkline/BarChart, package
+0.3.0) found one new problem, RT4 above. RT1's hoisted
+impls and Frame free-fn helpers held for the seven new
+widget types; RT2 covers the BarChart horizontal value
+split (per-codepoint, not per grapheme cluster); RT3
+still blocks the interactive backend. The doshomik64
+ratio surface Gauge needs worked as LANGUAGE.md
+documents (literals, cast, f64_bits storage).
+
 ## Fixed
 
 No problems recorded yet.
@@ -170,3 +220,6 @@ No problems recorded yet.
 - RT2: hand-rolled combining/wide width subset table
   in `rat_char_width`; ZWJ/emoji sequences not
   clustered (documented divergence).
+- RT4: `Sparkline.bar_set_custom_glyph(level, glyph)`
+  one glyph per call instead of upstream's one
+  nine-glyph set value.

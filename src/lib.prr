@@ -283,7 +283,7 @@ sthir rat_sparkline_dan_theke_bame: songkhya = 1;
 // Upstream 0.30.2 defines exactly two preset sets,
 // NINE_LEVELS (the Sparkline default) and THREE_LEVELS,
 // plus a custom Set of nine glyphs. CUSTOM is only set
-// by bar_set_custom(); passing it to bar_set() is
+// by bar_set_custom_glyph(); passing it to bar_set() is
 // rejected (returns 0, widget unchanged).
 sthir RAT_BAR_SET_NINE_LEVELS: songkhya = 0;
 sthir RAT_BAR_SET_THREE_LEVELS: songkhya = 1;
@@ -2019,16 +2019,15 @@ bastobayon Sparkline {
   kaj bar_set(&ami, kind: songkhya) -> songkhya {
     ferot rsp_set_bar_set(ami.st, kind);
   }
-  // upstream bar_set(custom Set): the nine glyphs in
-  // ascending order, empty first, full last. Only used
-  // with the Bar marker, as upstream.
-  kaj bar_set_custom(&ami, empty: &lekha, one_eighth: &lekha,
-      one_quarter: &lekha, three_eighths: &lekha, half: &lekha,
-      five_eighths: &lekha, three_quarters: &lekha,
-      seven_eighths: &lekha, full: &lekha) -> songkhya {
-    ferot rsp_set_bar_custom(ami.st, empty, one_eighth, one_quarter,
-      three_eighths, half, five_eighths, three_quarters,
-      seven_eighths, full);
+  // upstream bar_set(custom Set), one glyph per call:
+  // level 0 (empty) .. 8 (full). A single nine-&lekha
+  // call is impossible on Pirbaba 0.13.1 (12 argument
+  // words max, &lekha counts 2; RT4). Only used with
+  // the Bar marker, as upstream. Unknown levels return
+  // 0 and change nothing.
+  kaj bar_set_custom_glyph(&ami, level: songkhya,
+      glyph: &lekha) -> songkhya {
+    ferot rsp_set_bar_glyph(ami.st, level, glyph);
   }
   kaj get_bar_set(&ami) -> songkhya {
     ferot rtw_w(ami.st, 6);
@@ -6853,50 +6852,49 @@ kaj rsp_set_direction(st: songkhya, kind: songkhya) -> songkhya {
   ferot 0;
 }
 
-// the nine bar glyphs in ascending order, empty first
-kaj rsp_apply_bar_glyphs(st: songkhya, empty: &lekha,
-    one_eighth: &lekha, one_quarter: &lekha, three_eighths: &lekha,
-    half: &lekha, five_eighths: &lekha, three_quarters: &lekha,
-    seven_eighths: &lekha, full: &lekha) -> songkhya {
-  dhoro a0: songkhya = rsp_set_text(st, 19, 20, empty);
-  dhoro a1: songkhya = rsp_set_text(st, 21, 22, one_eighth);
-  dhoro a2: songkhya = rsp_set_text(st, 23, 24, one_quarter);
-  dhoro a3: songkhya = rsp_set_text(st, 25, 26, three_eighths);
-  dhoro a4: songkhya = rsp_set_text(st, 27, 28, half);
-  dhoro a5: songkhya = rsp_set_text(st, 29, 30, five_eighths);
-  dhoro a6: songkhya = rsp_set_text(st, 31, 32, three_quarters);
-  dhoro a7: songkhya = rsp_set_text(st, 33, 34, seven_eighths);
-  dhoro a8: songkhya = rsp_set_text(st, 35, 36, full);
-  ferot 1;
+// one bar glyph by level 0 (empty) .. 8 (full); the
+// glyph words sit at 19 + 2*level (ptr) and 20 + 2*level
+// (len) in the Sparkline layout
+kaj rsp_set_bar_glyph(st: songkhya, level: songkhya,
+    glyph: &lekha) -> songkhya {
+  jodi level < 0 { ferot 0; }
+  jodi level > 8 { ferot 0; }
+  dhoro a: songkhya = rsp_set_text(st, 19 + 2 * level,
+    20 + 2 * level, glyph);
+  ferot rtw_wset(st, 6, RAT_BAR_SET_CUSTOM);
 }
 
 // upstream symbols::bar presets. NINE_LEVELS is the
 // default set; THREE_LEVELS maps ticks 0..8 to
 // space, space, half, half, half, half, half, full,
 // full. CUSTOM and unknown kinds return 0 unchanged:
-// a custom set only enters through bar_set_custom.
+// a custom set only enters through bar_set_custom_glyph.
 kaj rsp_set_bar_set(st: songkhya, kind: songkhya) -> songkhya {
   jodi kind == RAT_BAR_SET_NINE_LEVELS {
-    dhoro a: songkhya = rsp_apply_bar_glyphs(st, " ", "▁", "▂", "▃",
-      "▄", "▅", "▆", "▇", "█");
+    dhoro a0: songkhya = rsp_set_text(st, 19, 20, " ");
+    dhoro a1: songkhya = rsp_set_text(st, 21, 22, "▁");
+    dhoro a2: songkhya = rsp_set_text(st, 23, 24, "▂");
+    dhoro a3: songkhya = rsp_set_text(st, 25, 26, "▃");
+    dhoro a4: songkhya = rsp_set_text(st, 27, 28, "▄");
+    dhoro a5: songkhya = rsp_set_text(st, 29, 30, "▅");
+    dhoro a6: songkhya = rsp_set_text(st, 31, 32, "▆");
+    dhoro a7: songkhya = rsp_set_text(st, 33, 34, "▇");
+    dhoro a8: songkhya = rsp_set_text(st, 35, 36, "█");
     ferot rtw_wset(st, 6, kind);
   }
   jodi kind == RAT_BAR_SET_THREE_LEVELS {
-    dhoro b: songkhya = rsp_apply_bar_glyphs(st, " ", " ", "▄", "▄",
-      "▄", "▄", "▄", "█", "█");
+    dhoro b0: songkhya = rsp_set_text(st, 19, 20, " ");
+    dhoro b1: songkhya = rsp_set_text(st, 21, 22, " ");
+    dhoro b2: songkhya = rsp_set_text(st, 23, 24, "▄");
+    dhoro b3: songkhya = rsp_set_text(st, 25, 26, "▄");
+    dhoro b4: songkhya = rsp_set_text(st, 27, 28, "▄");
+    dhoro b5: songkhya = rsp_set_text(st, 29, 30, "▄");
+    dhoro b6: songkhya = rsp_set_text(st, 31, 32, "▄");
+    dhoro b7: songkhya = rsp_set_text(st, 33, 34, "█");
+    dhoro b8: songkhya = rsp_set_text(st, 35, 36, "█");
     ferot rtw_wset(st, 6, kind);
   }
   ferot 0;
-}
-
-kaj rsp_set_bar_custom(st: songkhya, empty: &lekha,
-    one_eighth: &lekha, one_quarter: &lekha, three_eighths: &lekha,
-    half: &lekha, five_eighths: &lekha, three_quarters: &lekha,
-    seven_eighths: &lekha, full: &lekha) -> songkhya {
-  dhoro a: songkhya = rsp_apply_bar_glyphs(st, empty, one_eighth,
-    one_quarter, three_eighths, half, five_eighths, three_quarters,
-    seven_eighths, full);
-  ferot rtw_wset(st, 6, RAT_BAR_SET_CUSTOM);
 }
 
 kaj rsp_set_marker(st: songkhya, kind: songkhya) -> songkhya {

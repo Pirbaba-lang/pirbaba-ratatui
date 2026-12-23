@@ -509,9 +509,10 @@ whole symbol in one cell.
   `is_absent(i) -> bul`, `max(v)`, `clear_max()`,
   `auto_max()`, `has_max() -> bul`, `max_value()`
   (-1 automatic), `direction(kind)`, `get_direction()`,
-  `bar_set(kind)`, `bar_set_custom(empty, one_eighth,
-  one_quarter, three_eighths, half, five_eighths,
-  three_quarters, seven_eighths, full)`, `get_bar_set()`,
+  `bar_set(kind)`, `bar_set_custom_glyph(level, glyph)`
+  (level 0 empty .. 8 full, one glyph per call; a
+  nine-string call exceeds the 12 argument-word
+  cap, RT4), `get_bar_set()`,
   `marker(kind)`, `marker_custom(cp)`, `get_marker()`,
   `style(&Style)`, `absent_value_style(&Style)`,
   `absent_value_symbol(&lekha)` (default one space),

@@ -3020,7 +3020,16 @@ kaj sparkline_cases(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("sparkline bar set unchanged", three.get_bar_set(), RAT_BAR_SET_THREE_LEVELS);
   // custom set, glyphs in ascending tick order
   dhoro bodlano custom: Sparkline = rat_sparkline_new();
-  z = custom.bar_set_custom("a", "b", "c", "d", "e", "f", "g", "h", "i");
+  z = custom.bar_set_custom_glyph(0, "a");
+  z = custom.bar_set_custom_glyph(1, "b");
+  z = custom.bar_set_custom_glyph(2, "c");
+  z = custom.bar_set_custom_glyph(3, "d");
+  z = custom.bar_set_custom_glyph(4, "e");
+  z = custom.bar_set_custom_glyph(5, "f");
+  z = custom.bar_set_custom_glyph(6, "g");
+  z = custom.bar_set_custom_glyph(7, "h");
+  z = custom.bar_set_custom_glyph(8, "i");
+  t = t + 1; p = p + eq_num("sparkline custom glyph bad level", custom.bar_set_custom_glyph(9, "z"), 0);
   dhoro bodlano custom_i: songkhya = 0;
   jotokkhon custom_i <= 8 { z = custom.push_value(custom_i); custom_i = custom_i + 1; }
   dhoro bodlano custom_buf: Buffer = rat_buffer_empty(9, 1);
