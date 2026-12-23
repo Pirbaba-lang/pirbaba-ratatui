@@ -31,6 +31,13 @@ Pirbaba 0.13.1.
   0 missing, 47 rows); Style extras, Symbols sets,
   Buffer extras and Paragraph extras reasons
   narrowed in docs/PARITY.md.
+- Proven in CI 51301945200 (pirbaba-ratatui job
+  green; differential exact except the known
+  degenerate layout record, 1819/1820): cases
+  3848/3848, run_tests 31/31, buffer scenes 91/91,
+  byte scenes 39/39 in both NO_COLOR modes, serde
+  103/103 with both roundtrips, pty PASS in
+  crossterm, termion, termina and termwiz modes.
 - Not 1.0, no API freeze, no registry publish
   (RT7 blocks prebuilt).
 
