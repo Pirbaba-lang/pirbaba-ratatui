@@ -5,13 +5,21 @@
 Step 9: parity hardening (Table and Tabs partial ->
 have), on released Pirbaba 0.13.1.
 
-**CI pending:** not yet proven. Expected on green:
-cases 2189/2189 (1878 prior + 311 Step 9), buffer
-scenes 77/77 (61 prior + 16 Step 9), byte scenes
-9/9, both repeated under NO_COLOR=1, layout matrix
-1820/1820 (degenerate-record flip caveat stands),
-pty harness PASS. Lib 19,527 lines / 824,867
-bytes.
+Proven in CI run 51275587221 (both jobs green) on
+Pirbaba 0.13.1: cases 2195/2195 (1878 prior + 317
+Step 9), run_tests 27/27, buffer scenes 77/77
+(61 prior + 16 Step 9), byte scenes 9/9, both
+repeated under NO_COLOR=1, layout matrix 1820/1820
+(degenerate-record flip caveat stands), pty harness
+PASS. Lib 19,530 lines / 825,197 bytes. Fix rounds:
+51274170576 (corner cells missing buf argument),
+51274614645 (cases 2185/2189), 51274965928,
+51275217213 (layout degenerate flip 1819/1820),
+51275399469 (hex diagnostic). The hex cases exposed
+a pre-existing color-encoding overlap: indexed base
+2097152 sat inside the RGB range, so large-RGB
+colors decoded as indexed; indexed base is now
+17825792, above the RGB maximum.
 
 - Core extras: Buffer with_lines/filled/resize (flat
   reflow, upstream semantics)/merge plus diff_len +
