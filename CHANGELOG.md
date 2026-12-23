@@ -48,8 +48,19 @@ termina 0.3.3, on released Pirbaba 0.13.1.
   1004 present, keys, SIGWINCH resize, exact-reverse
   restore, termios). Cases +423 termina section
   (2986 + 423 = 3409 by construction);
-  run_tests 29 -> 30 (demo termina line). Counts
-  pending CI verification.
+  run_tests 29 -> 30 (demo termina line).
+- Proven (CI 51293526743, Pirbaba 0.13.1):
+  pirbaba-ratatui job green (cases 3409/3409,
+  run_tests 30/30); differential scenes 89/89,
+  byte scenes 29/29 in both NO_COLOR modes, serde
+  103/103 with both roundtrips, pty PASS in
+  crossterm, termion and termina modes; layout
+  matrix 1819/1820 on the known degenerate
+  f0-fam34 record alone (oracle vertex flip,
+  documented in docs/PARITY.md; matrix not
+  weakened). First push CI 51293276835 was red on
+  oracle compile errors + one case byte count,
+  fixed in 370ca63.
 - Parity: termwiz/termina missing row split into
   termina partial + termwiz missing (22 have /
   24 partial / 1 missing, 47 rows). Divergences in
