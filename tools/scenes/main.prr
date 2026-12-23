@@ -3620,13 +3620,23 @@ kaj bytes_termina_viewport_fixed() -> songkhya {
 // sized to the buffer area, matching the oracle PTY
 // surface. NO_COLOR is probed at backend construction
 // (MonoChrome), mirroring the oracle's forced
-// ColorLevel under NO_COLOR=1.
+// ColorLevel under NO_COLOR=1. Otherwise the level
+// is pinned TrueColor, matching the oracle's forced
+// COLORTERM=truecolor hint (CI has no COLORTERM, so
+// the env probe alone would degrade RGB to default).
+kaj pin_termwiz_level(backend: &TermwizBackend) -> songkhya {
+  jodi rat_termwiz_no_color(backend) == 0 {
+    ferot rat_termwiz_set_color_level(backend, 3);
+  }
+  ferot 0;
+}
 kaj print_termwiz_draw_bytescene(name: &lekha,
     cur: &Buffer) -> songkhya {
   dhoro bodlano prev: Buffer =
     rat_buffer_empty(cur.width(), cur.height());
   dhoro bodlano backend: TermwizBackend =
     rat_termwiz_new_sized(1, cur.width(), cur.height());
+  dhoro pin: songkhya = pin_termwiz_level(&backend);
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
   dhoro sent: songkhya =
@@ -3772,6 +3782,7 @@ kaj bytes_termwiz_clear_cursor() -> songkhya {
   // default, not overridden).
   dhoro bodlano backend: TermwizBackend =
     rat_termwiz_new_sized(1, 20, 6);
+  dhoro pin: songkhya = pin_termwiz_level(&backend);
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
   dhoro c1: songkhya = rat_termwiz_clear_to(&backend, &bodlano out);
@@ -3833,6 +3844,7 @@ kaj bytes_termwiz_viewport_fixed() -> songkhya {
   dhoro c1: songkhya = frame.set_cursor_position(4, 2);
   dhoro bodlano backend: TermwizBackend =
     rat_termwiz_new_sized(1, 80, 24);
+  dhoro pin: songkhya = pin_termwiz_level(&backend);
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
   dhoro n: songkhya = rat_terminal_draw_termwiz_to(
@@ -3857,6 +3869,7 @@ kaj bytes_termwiz_seq() -> songkhya {
   dhoro bodlano prev: Buffer = rat_buffer_empty(12, 2);
   dhoro bodlano backend: TermwizBackend =
     rat_termwiz_new_sized(1, 12, 2);
+  dhoro pin: songkhya = pin_termwiz_level(&backend);
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
   dhoro sent_a: songkhya =

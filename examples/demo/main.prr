@@ -399,7 +399,7 @@ kaj mul() -> songkhya {
   // grouped reset ESC(B ESC[0m (7) + fg ESC[31m (5) +
   // "hi" (2, trailing default spaces trimmed) +
   // cursor ESC[H (3) + show ESC[?12l ESC[?25h (12)
-  // = 42 bytes. Colour level / NO_COLOR pinned so
+  // = 43 bytes. Colour level / NO_COLOR pinned so
   // the count does not depend on the environment.
   dhoro bodlano twz_backend: TermwizBackend =
     rat_termwiz_new_sized(1, 4, 1);

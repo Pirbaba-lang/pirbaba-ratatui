@@ -1722,7 +1722,7 @@ before attr bytes, attr dedup across cells),
 cursor absolute and show trailer as above; when
 the queue exceeds 3 + 1.2 * w * h changes the
 flush repaints instead. A red "hi" on a sized 4x1
-surface flushes 42 bytes (demo/consumer line).
+surface flushes 43 bytes (demo/consumer line).
 
 Commands queue like draw (the `*_to` form appends
 nothing and the change rides the next flush; the

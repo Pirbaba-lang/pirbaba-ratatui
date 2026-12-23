@@ -11825,19 +11825,22 @@ kaj twz_str(s: &lekha) -> Event {
     rat_termwiz_event_parser_new();
   dhoro n: songkhya = rat_termwiz_event_parser_feed(
     &bodlano p, s);
-  ferot rat_termwiz_event_parser_next(&bodlano p);
+  dhoro ev: Event = rat_termwiz_event_parser_next(&bodlano p);
+  ferot ev;
 }
 kaj twz_esc(s: &lekha) -> Event {
   dhoro bodlano p: TermwizEventParser =
     rat_termwiz_event_parser_new();
   dhoro n: songkhya = twz_feed_esc(&bodlano p, s);
-  ferot rat_termwiz_event_parser_next(&bodlano p);
+  dhoro ev: Event = rat_termwiz_event_parser_next(&bodlano p);
+  ferot ev;
 }
 kaj twz_byte(byte: songkhya) -> Event {
   dhoro bodlano p: TermwizEventParser =
     rat_termwiz_event_parser_new();
   dhoro n: songkhya = twz_feed_byte(&bodlano p, byte);
-  ferot rat_termwiz_event_parser_next(&bodlano p);
+  dhoro ev: Event = rat_termwiz_event_parser_next(&bodlano p);
+  ferot ev;
 }
 kaj twz_key(name: &lekha, ev: &Event, code: songkhya,
     ch: songkhya, mods: songkhya) -> songkhya {

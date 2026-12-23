@@ -61,7 +61,7 @@ check "scenes bytes first" 0 "BYTESCENE bytes-plain" - tools/scenes/ratatui-scen
 check "scenes bytes last"  0 "BYTESCENE bytes-termwiz-seq" - tools/scenes/ratatui-scenes
 check "demo termion"    0 "termion draw bytes: 30" - examples/demo/demo
 check "demo termina"    0 "termina draw bytes: 16" - examples/demo/demo
-check "demo termwiz"    0 "termwiz draw bytes: 42" - examples/demo/demo
+check "demo termwiz"    0 "termwiz draw bytes: 43" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

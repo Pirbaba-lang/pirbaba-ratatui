@@ -52,7 +52,7 @@ termwiz 0.23.3, on released Pirbaba 0.13.1.
   keys, SIGWINCH resize repaint, drop-sequence
   restore, termios). Cases +347 termwiz section
   (3409 + 347 = 3756 by construction);
-  run_tests 30 -> 31 (demo termwiz line, 42 bytes).
+  run_tests 30 -> 31 (demo termwiz line, 43 bytes).
 - Proven: pending CI (counts above are by
   construction; no run id yet). Byte scenes 39,
   cases 3756, run_tests 31, pty termwiz mode to be

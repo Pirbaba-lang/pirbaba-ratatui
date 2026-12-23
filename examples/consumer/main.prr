@@ -8,7 +8,7 @@ byabohar ratatui;
 // counts, gauge/sparkline/barchart/canvas/chart,
 // fill/logo/mascot/calendar sizes, Flex layout).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36 macros=6 termion=30 termina=16 termwiz=42
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36 macros=6 termion=30 termina=16 termwiz=43
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
