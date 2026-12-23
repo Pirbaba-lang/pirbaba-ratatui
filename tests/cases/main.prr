@@ -270,12 +270,13 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("layout shrink min floor", shrink_min.rect_at(1).width(), 5);
   // Flex modes (Step 7), upstream-verified (x, width)
   // values. Length(25) + Length(25) in width 100;
-  // the default flex is Legacy.
+  // the default flex is Start (ratatui-core default).
   dhoro bodlano area100: Rect = rat_rect_new(0, 0, 100, 4);
   dhoro bodlano flex2: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = flex2.add_length(25);
   z = flex2.add_length(25);
-  t = t + 1; p = p + eq_num("layout flex default legacy", flex2.flex(), RAT_FLEX_LEGACY);
+  t = t + 1; p = p + eq_num("layout flex default start", flex2.flex(), RAT_FLEX_START);
+  z = flex2.set_flex(RAT_FLEX_LEGACY);
   z = flex2.split(&area100);
   t = t + 1; p = p + eq_num("flex legacy pair x0", flex2.rect_at(0).x(), 0);
   t = t + 1; p = p + eq_num("flex legacy pair w0", flex2.rect_at(0).width(), 25);
@@ -380,6 +381,7 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano fill_len: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = fill_len.add_fill(0);
   z = fill_len.add_length(10);
+  z = fill_len.set_flex(RAT_FLEX_LEGACY);
   z = fill_len.split(&area100);
   t = t + 1; p = p + eq_num("flex legacy fill0 len x0", fill_len.rect_at(0).x(), 0);
   t = t + 1; p = p + eq_num("flex legacy fill0 len w0", fill_len.rect_at(0).width(), 80);
@@ -389,6 +391,7 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = fill_fill_pct.add_fill(0);
   z = fill_fill_pct.add_fill(0);
   z = fill_fill_pct.add_percentage(20);
+  z = fill_fill_pct.set_flex(RAT_FLEX_LEGACY);
   z = fill_fill_pct.split(&area100);
   t = t + 1; p = p + eq_num("flex legacy fill fill pct x0", fill_fill_pct.rect_at(0).x(), 0);
   t = t + 1; p = p + eq_num("flex legacy fill fill pct w0", fill_fill_pct.rect_at(0).width(), 40);
@@ -489,15 +492,32 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("layout set flex unknown", flex_rt.set_flex(99), RAT_FLEX_LEGACY);
   t = t + 1; p = p + eq_num("layout flex unknown legacy", flex_rt.flex(), RAT_FLEX_LEGACY);
   t = t + 1; p = p + eq_num("layout set flex negative", flex_rt.set_flex(0 - 1), RAT_FLEX_LEGACY);
-  // Zero constraints: no segments, one spacer = area.
+  // Zero constraints: no segments, one spacer. The
+  // Start default gives an empty spacer at the start;
+  // Center / SpaceEvenly / SpaceAround give the full
+  // area, the other modes an empty spacer.
   dhoro bodlano empty_layout: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   dhoro bodlano area_empty: Rect = rat_rect_new(3, 2, 40, 6);
   t = t + 1; p = p + eq_num("layout empty split count", empty_layout.split(&area_empty), 0);
   t = t + 1; p = p + eq_num("layout empty spacer count", empty_layout.spacer_count(), 1);
   t = t + 1; p = p + eq_num("layout empty spacer x", empty_layout.spacer_at(0).x(), 3);
   t = t + 1; p = p + eq_num("layout empty spacer y", empty_layout.spacer_at(0).y(), 2);
-  t = t + 1; p = p + eq_num("layout empty spacer w", empty_layout.spacer_at(0).width(), 40);
+  t = t + 1; p = p + eq_num("layout empty spacer w", empty_layout.spacer_at(0).width(), 0);
   t = t + 1; p = p + eq_num("layout empty spacer h", empty_layout.spacer_at(0).height(), 6);
+  dhoro bodlano empty_mode: songkhya = 0;
+  jotokkhon empty_mode <= 6 {
+    dhoro bodlano want_w: songkhya = 0;
+    jodi empty_mode == RAT_FLEX_CENTER { want_w = 40; }
+    jodi empty_mode == RAT_FLEX_SPACE_EVENLY { want_w = 40; }
+    jodi empty_mode == RAT_FLEX_SPACE_AROUND { want_w = 40; }
+    z = empty_layout.set_flex(empty_mode);
+    t = t + 1; p = p + eq_num("layout empty flex split count", empty_layout.split(&area_empty), 0);
+    t = t + 1; p = p + eq_num("layout empty flex spacer count", empty_layout.spacer_count(), 1);
+    t = t + 1; p = p + eq_num("layout empty flex spacer x", empty_layout.spacer_at(0).x(), 3);
+    t = t + 1; p = p + eq_num("layout empty flex spacer w", empty_layout.spacer_at(0).width(), want_w);
+    t = t + 1; p = p + eq_num("layout empty flex spacer h", empty_layout.spacer_at(0).height(), 6);
+    empty_mode = empty_mode + 1;
+  }
   // Vertical flex sanity: Center in height 100.
   dhoro bodlano vert_center: Layout = rat_layout_new(RAT_DIR_VERTICAL);
   z = vert_center.add_length(10);

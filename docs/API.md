@@ -27,8 +27,9 @@ reusing).
   `RAT_ALIGN_RIGHT` (2)
 - Constraint kinds: `RAT_CON_LENGTH`, `RAT_CON_PERCENTAGE`,
   `RAT_CON_RATIO`, `RAT_CON_MIN`, `RAT_CON_MAX`, `RAT_CON_FILL`
-- Flex modes: `RAT_FLEX_LEGACY` (0, Layout default),
-  `RAT_FLEX_START` (1, Table default), `RAT_FLEX_END` (2),
+- Flex modes: `RAT_FLEX_LEGACY` (0),
+  `RAT_FLEX_START` (1, Layout and Table default),
+  `RAT_FLEX_END` (2),
   `RAT_FLEX_CENTER` (3), `RAT_FLEX_SPACE_BETWEEN` (4),
   `RAT_FLEX_SPACE_EVENLY` (5), `RAT_FLEX_SPACE_AROUND` (6);
   trilingual names (`rat_flex_shuru`, `রাট_ফ্লেক্স_শুরু`, ...)
@@ -127,7 +128,7 @@ Unset fg/bg in a Style or Cell is `-1`, distinct from
 - Methods: `direction()`, `spacing()`,
   `set_spacing(n)` (signed; negative overlaps segments,
   upstream `Spacing::Overlap`), `flex()`,
-  `set_flex(mode)` (default `RAT_FLEX_LEGACY`, unknown
+  `set_flex(mode)` (default `RAT_FLEX_START`, unknown
   modes normalise to Legacy), `margin_horizontal()`,
   `margin_vertical()`, `set_margin(h, v)`,
   `add_length(n)`, `add_percentage(n)`,

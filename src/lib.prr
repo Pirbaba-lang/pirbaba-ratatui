@@ -868,7 +868,7 @@ bastobayon Margin {
 // ================= Layout =================
 // Flex layout with upstream ratatui-core 0.1.2
 // semantics. Upstream builds a cassowary system over
-// 2n+1 boundary positions (spacers and segments
+// 2n+2 boundary positions (spacers and segments
 // alternating) and solves it with kasuari. This copy
 // builds the same weighted constraint system -- same
 // configure order, same strengths (scaled by 1e-6),
@@ -900,8 +900,9 @@ bastobayon Margin {
 // spacer grow 0.00001, all-segment-equal 0.000001,
 // spacer-empty 1001.001 (REQUIRED - WEAK, scaled).
 //
-// Default flex is Legacy (upstream Flex::default):
-// excess goes into the lowest-priority segment(s).
+// Default flex is Start (ratatui-core Flex::default):
+// excess goes into the trailing spacer. Legacy puts
+// excess into the lowest-priority segment(s).
 // Spacing is signed: negative spacing overlaps
 // segments (upstream Spacing::Overlap). Percentage and
 // Ratio are proportions of the full extent, spacing
@@ -942,6 +943,7 @@ kaj rat_layout_new(direction: songkhya) -> Layout {
   dhoro bodlano dir: songkhya = RAT_DIR_VERTICAL;
   jodi direction == RAT_DIR_HORIZONTAL { dir = RAT_DIR_HORIZONTAL; }
   dhoro z1: songkhya = rt_wset(buf, 0, dir);
+  dhoro z2: songkhya = rt_wset(buf, 8, RAT_FLEX_START);
   ferot Layout { st: buf };
 }
 kaj rt_layout_add(buf: songkhya, kind: songkhya, a: songkhya, b: songkhya) -> songkhya {
@@ -975,8 +977,8 @@ kaj rt_flex_norm(flex: songkhya) -> songkhya {
 // Matrix rows are <= rows over nonbasic columns plus a
 // rhs column at index vars_cap + 1. The objective row
 // sits at row m once solving starts. Variable indices:
-// positions v1..v(2n-1) are 0..2n-2 (v0 = 0 and
-// v(2n) = extent are substituted out), error variables
+// positions v1..v(2n) are 0..2n-1 (v0 = 0 and
+// v(2n+1) = extent are substituted out), error variables
 // follow in creation order, slacks are next_var.. and
 // the artificial variable is next_var + m.
 // Relations: 0 soft EQ, 1 soft LE, 2 soft GE,
@@ -1001,7 +1003,7 @@ kaj rt_lp_new(n: songkhya, extent: songkhya,
   dhoro z1: songkhya = rt_wset(lp, 1, extent);
   dhoro z2: songkhya = rt_wset(lp, 2, flex);
   dhoro z3: songkhya = rt_wset(lp, 3, spacing);
-  dhoro z4: songkhya = rt_wset(lp, 4, 2 * n - 1);
+  dhoro z4: songkhya = rt_wset(lp, 4, 2 * n);
   dhoro z5: songkhya = rt_wset(lp, 6, rt_buf((rows_cap + 2) * stride));
   dhoro z6: songkhya = rt_wset(lp, 7, stride);
   dhoro z7: songkhya = rt_wset(lp, 8, rt_buf(vars_cap + 2));
@@ -1030,12 +1032,12 @@ kaj rt_lp_row_begin(lp: songkhya, rel: songkhya,
   ferot 1;
 }
 // add coef * v(pos) to the current row. v(0) = 0 drops
-// out; v(2n) = extent moves to the right-hand side.
+// out; v(2n+1) = extent moves to the right-hand side.
 kaj rt_lp_term(lp: songkhya, pos: songkhya,
     coef: doshomik64) -> songkhya {
   dhoro n: songkhya = rt_w(lp, 0);
   jodi pos == 0 { ferot 0; }
-  jodi pos == 2 * n {
+  jodi pos == 2 * n + 1 {
     dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
     dhoro prod: doshomik64 = coef * extent_f;
     dhoro rhs: doshomik64 = rt_f64_at(lp, 12);
@@ -1701,7 +1703,7 @@ kaj rt_lp_solve(lp: songkhya) -> songkhya {
   }
   ferot rt_lp_simplex(lp);
 }
-// write boundary positions v0..v(2n) as f64 into out
+// write boundary positions v0..v(2n+1) as f64 into out
 kaj rt_lp_positions(lp: songkhya, out: songkhya) -> songkhya {
   dhoro n: songkhya = rt_w(lp, 0);
   dhoro extent: songkhya = rt_w(lp, 1);
@@ -1727,9 +1729,9 @@ kaj rt_lp_positions(lp: songkhya, out: songkhya) -> songkhya {
     i = i + 1;
   }
   dhoro z0: songkhya = rt_f64_set(out, 0, 0.0);
-  dhoro z1: songkhya = rt_f64_set(out, 2 * n, extent_f);
+  dhoro z1: songkhya = rt_f64_set(out, 2 * n + 1, extent_f);
   dhoro bodlano pos: songkhya = 1;
-  jotokkhon pos < 2 * n {
+  jotokkhon pos < 2 * n + 1 {
     dhoro var_p: songkhya = pos - 1;
     dhoro row: songkhya = rt_w(var_row, var_p);
     dhoro bodlano value: doshomik64 = 0.0;
@@ -1762,12 +1764,34 @@ kaj rt_layout_solve(buf: songkhya, area: &Rect) -> songkhya {
     cross_size = inner.height();
   }
   jodi n == 0 {
-    // upstream: no segments, one spacer = the area
+    // upstream: no segments, one spacer. Center /
+    // SpaceEvenly / SpaceAround give the full area;
+    // Legacy / Start / End / SpaceBetween give an
+    // empty spacer at the start.
+    dhoro empty_flex: songkhya = rt_flex_norm(rt_w(buf, 8));
+    dhoro bodlano spacer_w: songkhya = inner.width();
+    dhoro bodlano spacer_h: songkhya = inner.height();
+    jodi empty_flex == RAT_FLEX_LEGACY {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_START {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_END {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_SPACE_BETWEEN {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
     dhoro rec: songkhya = rt_arr_push(buf, 9, 4);
     dhoro a1: songkhya = rt_wset(rec, 0, inner.x());
     dhoro a2: songkhya = rt_wset(rec, 1, inner.y());
-    dhoro a3: songkhya = rt_wset(rec, 2, inner.width());
-    dhoro a4: songkhya = rt_wset(rec, 3, inner.height());
+    dhoro a3: songkhya = rt_wset(rec, 2, spacer_w);
+    dhoro a4: songkhya = rt_wset(rec, 3, spacer_h);
     ferot 0;
   }
   dhoro flex: songkhya = rt_flex_norm(rt_w(buf, 8));
@@ -1777,7 +1801,7 @@ kaj rt_layout_solve(buf: songkhya, area: &Rect) -> songkhya {
   // required: positions inside the area, segment sizes
   // non-negative (upstream configure_variable_*)
   dhoro bodlano pos: songkhya = 1;
-  jotokkhon pos < 2 * n {
+  jotokkhon pos < 2 * n + 1 {
     dhoro z2: songkhya = rt_lp_row_begin(lp, 3, extent_f, 0.0);
     dhoro z3: songkhya = rt_lp_term(lp, pos, 1.0);
     dhoro z4: songkhya = rt_lp_row_end(lp);
@@ -1796,7 +1820,7 @@ kaj rt_layout_solve(buf: songkhya, area: &Rect) -> songkhya {
   dhoro f3: songkhya = rt_lp_fill_constraints(lp, buf);
   dhoro f4: songkhya = rt_lp_all_segment_constraints(lp);
   dhoro solved: songkhya = rt_lp_solve(lp);
-  dhoro positions: songkhya = rt_buf(2 * n + 1);
+  dhoro positions: songkhya = rt_buf(2 * n + 2);
   dhoro f5: songkhya = rt_lp_positions(lp, positions);
   // segment rects: rounded boundary positions
   i = 0;
@@ -11812,8 +11836,8 @@ kaj rat_map_notun(resolution: songkhya, color: songkhya) -> Map {
 // Ratio = floor(avail*a/b), Min/Fill = avail, the
 // upstream flex-start single-constraint result and the
 // documented Min always-show rule) rather than through
-// rat_layout, whose Legacy default gives a lone
-// constraint the whole extent. Style storage keeps the effective
+// rat_layout, whose Start default leaves excess in
+// the trailing spacer. Style storage keeps the effective
 // modifier mask only, as everywhere in this library.
 
 // ---- doshomik64 storage (the rtg ratio pattern) ----
@@ -15534,7 +15558,7 @@ kaj rcal_render(st: songkhya, buf: &bodlano Buffer,
   dhoro clip_right: songkhya = ix + iw;
   // upstream vertical layout [Length(month?1:0),
   // Length(weekday?1:0), Fill(1)] over the inner area,
-  // solved by the real Layout solver (Legacy default)
+  // solved by the real Layout solver (Start default)
   dhoro bodlano cal_layout: Layout = rat_layout_new(RAT_DIR_VERTICAL);
   dhoro bodlano month_len: songkhya = 0;
   jodi rtw_w(st, 13) == 1 { month_len = 1; }

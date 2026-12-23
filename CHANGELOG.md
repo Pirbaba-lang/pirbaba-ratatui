@@ -16,7 +16,7 @@ indexing in the LP is off by one (extent substituted
 at v(2n) instead of v(2n+1)); see docs/PARITY.md.
 Last proven release remains 0.6.0.
 
-- Flex modes Legacy (Layout default) / Start (Table
+- Flex modes Legacy / Start (Layout and Table
   default) / End / Center / SpaceBetween /
   SpaceEvenly / SpaceAround, with spacers
   (spacer_count/spacer_at), signed spacing (negative
