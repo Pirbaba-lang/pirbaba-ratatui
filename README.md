@@ -87,11 +87,12 @@ and diffs the 25 scenes.
 
 ## Status
 
-0.2.0, Step 2 widgets breadth. Counts by construction:
-in-binary cases 413 (235 Step 1 + 51 List + 52 Table +
-31 Tabs + 44 Scrollbar), run_tests 17 checks,
-differential scenes 25 (12 Step 1 + 13 new). CI verdict
-for this release is recorded here once the run lands.
+0.2.0, Step 2 widgets breadth. Proven in CI run
+51219970972 (commit dc551fb, Pirbaba 0.13.1, both jobs
+green): in-binary cases PASS 413/413 (235 Step 1 + 51
+List + 52 Table + 31 Tabs + 44 Scrollbar), run_tests
+17/17, differential scenes exact 25/25 vs real ratatui
+0.30.2 (12 Step 1 + 13 new).
 Free-function aliases: 55 English / 55 Banglish / 55
 Bangla (type names English-only, CL1; method names
 English-only). Parity vs 0.30.2: 17 have / 15 partial /
