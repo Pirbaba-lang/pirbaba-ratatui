@@ -12481,7 +12481,6 @@ kaj cases_termwiz() -> songkhya {
     &out, &exp);
   // drop: cnorm, paste off, mouse off, modifyOtherKeys
   // off, leave alternate screen (51 bytes)
-  dhoro bodlano b_drop: TermwizBackend = twz_backend(4, 1);
   z = nijlekha_khali(&bodlano out);
   z = nijlekha_khali(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[?12l");
@@ -12492,7 +12491,7 @@ kaj cases_termwiz() -> songkhya {
   z = backend_exp_esc(&bodlano exp, "[>4;0m");
   z = backend_exp_esc(&bodlano exp, "[?1049l");
   t = t + 1; p = p + eq_num("termwiz drop bytes",
-    rat_termwiz_drop_to(&b_drop, &bodlano out), 51);
+    rat_termwiz_drop_to(&bodlano out), 51);
   t = t + 1; p = p + backend_eq_buf("termwiz drop seq",
     &out, &exp);
 
