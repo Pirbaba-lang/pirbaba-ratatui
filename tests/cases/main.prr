@@ -2059,17 +2059,19 @@ kaj scrollbar_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano mbuf: Buffer = rat_buffer_empty(5, 1);
   z = mbar.render(&bodlano mbuf, &area5x1, &mst);
   z = snap(&mbuf, out);
-  t = t + 1; p = p + eq_text("scrollbar thumb small track", out, "--#--");
-  // content 10 viewport 2, position 8 = fully scrolled
+  t = t + 1; p = p + eq_text("scrollbar thumb small track", out, "---#-");
+  // content 10 viewport 2, position 8 = fully scrolled;
+  // 0.30.2 thumb start 7 (not flush; flush is a later
+  // upstream fix, issue 1681)
   dhoro bodlano mst2: ScrollbarState = rat_scrollbar_state_new(10);
   z = mst2.viewport_content_length(2);
   z = mst2.position(8);
   dhoro bodlano mbuf2: Buffer = rat_buffer_empty(10, 1);
   z = mbar.render(&bodlano mbuf2, &area10x1, &mst2);
   z = snap(&mbuf2, out);
-  t = t + 1; p = p + eq_text("scrollbar thumb flush at end", out, "--------##");
+  t = t + 1; p = p + eq_text("scrollbar thumb near end", out, "-------##-");
   // content 20 viewport 6 position 7, height 10 with
-  // arrows: track 8, thumb 2 starting at track cell 3
+  // arrows: track 8, thumb 2 starting at track cell 2
   dhoro bodlano gst: ScrollbarState = rat_scrollbar_state_new(20);
   z = gst.viewport_content_length(6);
   z = gst.position(7);
@@ -2077,7 +2079,7 @@ kaj scrollbar_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano gbuf: Buffer = rat_buffer_empty(1, 10);
   z = vbar.render(&bodlano gbuf, &area1x10, &gst);
   z = snap(&gbuf, out);
-  t = t + 1; p = p + eq_text("scrollbar thumb ratio", out, "▲\n║\n║\n║\n█\n█\n║\n║\n║\n▼");
+  t = t + 1; p = p + eq_text("scrollbar thumb ratio", out, "▲\n║\n║\n█\n█\n║\n║\n║\n║\n▼");
   // ---- per-part styles ----
   dhoro bodlano ybar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
   dhoro bodlano red: Style = rat_style_new();

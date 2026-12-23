@@ -45,7 +45,7 @@ Counts: **17 have, 15 partial, 13 missing** (45 rows).
 | Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
 | Chart | missing | later step |
 | Canvas | missing | later step |
-| Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, exact thumb math; state values clamp at 1e9, no orientation_and_symbol |
+| Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, 0.30.2 thumb math (not upstream main's later flush-at-end fix); state values clamp at 1e9, no orientation_and_symbol |
 | Sparkline | missing | later step |
 | BarChart | missing | later step |
 | Gauge / LineGauge | missing | later step |

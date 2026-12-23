@@ -19,7 +19,7 @@ Step 2: widgets breadth, on released Pirbaba 0.13.1.
   block, highlight on title cells.
 - Scrollbar/ScrollbarState: four orientations, four
   symbol sets, custom/removed parts, per-part styles,
-  exact upstream thumb math, state navigation helpers.
+  0.30.2 thumb math, state navigation helpers.
 - Frame gains render_list/render_table/render_tabs/
   render_scrollbar (+ stateful variants). Demo dashboard
   shows the new widgets; consumer proof extended.

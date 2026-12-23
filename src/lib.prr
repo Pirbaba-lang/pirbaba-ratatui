@@ -5363,9 +5363,10 @@ kaj rts_put(st: songkhya, buf: &bodlano Buffer, x: songkhya, y: songkhya,
 //   right/left column or bottom/top row, begin first
 // - viewport = state viewport, or the full extent (not
 //   the track) when unset
-// - thumb length / start from part_lengths exactly,
-//   including the two thumb-start branches (content
-//   fits viewport vs scrollable) and both clamps
+// - thumb length / start from 0.30.2 part_lengths
+//   exactly (historical thumb-start formula; upstream
+//   main's later travel-over-max-scroll fix is not in
+//   0.30.2) and both clamps
 // - a removed track leaves its cells untouched; a
 //   removed begin/end consumes no cell
 // Returns 1 when the bar was drawn, 0 on an early out.
@@ -5398,13 +5399,13 @@ kaj rts_render(st: songkhya, buf: &bodlano Buffer, area: &Rect, state_st: songkh
     thumb_len = rts_rounded_ratio(viewport, track_len, max_viewport_position);
     thumb_len = rtw_min(rtw_max(thumb_len, 1), track_len);
     dhoro travel: songkhya = rtw_sub(track_len, thumb_len);
-    dhoro max_scroll: songkhya = rtw_sub(content, viewport);
-    jodi max_scroll == 0 {
-      // content fits the viewport: historical placement
-      thumb_start = rts_rounded_ratio(start_position, track_len, max_viewport_position);
-    } nahole {
-      thumb_start = rts_rounded_ratio(rtw_min(start_position, max_scroll), travel, max_scroll);
-    }
+    // ratatui 0.30.2 thumb start (the oracle version):
+    // rounded_ratio over max_viewport_position for every
+    // position. Upstream main later changed scrollable
+    // content to travel over content - viewport (issue
+    // 1681, thumb flush at the end); that is NOT 0.30.2
+    // behaviour and the differential scenes pin 0.30.2.
+    thumb_start = rts_rounded_ratio(start_position, track_len, max_viewport_position);
     thumb_start = rtw_min(rtw_max(thumb_start, 0), travel);
   }
   // edge origin and step

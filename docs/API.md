@@ -359,8 +359,11 @@ type aliases, CL1).
   `scroll_forward()`, `scroll_backward()`
 - `rat_scrollbar_render(&Scrollbar, &bodlano Buffer,
   &Rect, &ScrollbarState)`
-- Thumb start/length follow upstream's part_lengths
-  arithmetic exactly, including both placement
-  branches and clamps. State values clamp to
+- Thumb start/length follow ratatui 0.30.2's
+  part_lengths arithmetic exactly (historical
+  thumb-start formula; upstream main later made the
+  thumb travel over content - viewport so it sits
+  flush at the end, issue 1681 — not 0.30.2 behaviour,
+  and the differential scenes pin 0.30.2). State values clamp to
   0..1000000000 (upstream usize extremes are not
   reproduced). Viewport 0 means the render area extent.
