@@ -1,0 +1,1050 @@
+// pirbaba-ratatui internal module: barchart
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= BarChart / BarGroup / Bar =================
+// BarChart slice body, for src/lib.prr after the
+// scrollbar slice. Independent reimplementation of
+// upstream ratatui 0.30.2 BarChart / BarGroup / Bar
+// (ratatui-widgets/src/barchart.rs, barchart/bar.rs,
+// barchart/bar_group.rs) and the symbols::bar sets; no
+// Rust source copied. Handle structs over word buffers
+// (layouts in types_impls.prr); internal helpers are
+// rbc_-prefixed. Uses only the rtw_ helpers, Block
+// inner/render, Buffer set_string/set_style and
+// rat_char_width from the earlier slices.
+//
+// The upstream math is integer tick math, no floats:
+// a cell is 8 ticks, a bar's ticks are
+// min(value * (max_length * 8) / max, max_length * 8)
+// with max floored at 1 (scale_ticks /
+// maximum_data_value). Vertical bars paint the bottom
+// cell from the remaining ticks (0 empty, 1..7 the
+// lower-eighths glyph, 8+ full) and subtract 8 per row
+// upward; horizontal bars paint ticks / 8 full cells
+// and drop the partial eighth. Note rat_symbol_block
+// is the symbols::block LEFT-eighths set, a different
+// glyph family, so the bar glyphs are rbc_glyph here.
+//
+// Defaults are upstream: bar_width 1, bar_gap 1,
+// group_gap 0, NINE_LEVELS, vertical, no block, no
+// explicit max, all styles unset.
+
+kaj rbc_clamp_value(v: songkhya) -> songkhya {
+  jodi v < 0 { ferot 0; }
+  jodi v > 1000000000000 { ferot 1000000000000; }
+  ferot v;
+}
+kaj rbc_clamp_dim(v: songkhya) -> songkhya {
+  jodi v < 0 { ferot 0; }
+  jodi v > 65535 { ferot 65535; }
+  ferot v;
+}
+kaj rbc_set_text(st: songkhya, pidx: songkhya, lidx: songkhya,
+    text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, pidx, rtw_dup_lekha(text));
+  dhoro b: songkhya = rtw_wset(st, lidx, text.doirgho());
+  ferot 1;
+}
+// push one word onto the vec at (poff, noff, coff) in
+// base; returns the new count (the rtt_push1 shape).
+kaj rbc_push1(base: songkhya, poff: songkhya, noff: songkhya,
+    coff: songkhya, value: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(base, noff);
+  dhoro cap: songkhya = rtw_w(base, coff);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(base, poff);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(base, poff, np);
+    dhoro z2: songkhya = rtw_wset(base, coff, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(rtw_w(base, poff) + n * 8, 0, value);
+  dhoro z4: songkhya = rtw_wset(base, noff, n + 1);
+  ferot n + 1;
+}
+// display width of ptr/len text, codepoint by codepoint
+// (the core rat_str_width rule; invalid bytes from
+// rtw_utf8_decode decode as themselves, width 1).
+kaj rbc_text_width(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro dec: songkhya = rtw_utf8_decode(p, len, i);
+    dhoro cp: songkhya = dec / 8;
+    dhoro blen: songkhya = dec % 8;
+    total = total + rat_char_width(cp);
+    i = i + blen;
+  }
+  ferot total;
+}
+
+// ---- Bar ----
+
+kaj rbc_bar_make(value: songkhya) -> songkhya {
+  dhoro st: songkhya = rtw_buf(20);
+  dhoro a: songkhya = rtw_wset(st, 0, rbc_clamp_value(value));
+  dhoro b: songkhya = rtw_style_blank(st, 7);
+  dhoro c: songkhya = rtw_style_blank(st, 10);
+  dhoro d: songkhya = rtw_style_blank(st, 13);
+  ferot st;
+}
+kaj rbc_bar_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rbc_bar_make(rtw_w(src, 0));
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon i < 20 {
+    dhoro a: songkhya = rtw_wset(st, i, rtw_w(src, i));
+    i = i + 1;
+  }
+  // text is re-duplicated so the copy owns its bytes
+  jodi rtw_w(src, 3) != 0 {
+    dhoro p: songkhya = rtw_dup(rtw_w(src, 1), rtw_w(src, 2));
+    dhoro b: songkhya = rtw_wset(st, 1, p);
+  }
+  jodi rtw_w(src, 6) != 0 {
+    dhoro q: songkhya = rtw_dup(rtw_w(src, 4), rtw_w(src, 5));
+    dhoro c: songkhya = rtw_wset(st, 4, q);
+  }
+  jodi rtw_w(src, 17) != 0 {
+    dhoro e: songkhya = rtw_wset(st, 16,
+      rt_line_copy(rtw_w(src, 16)));
+  }
+  ferot st;
+}
+kaj rat_bar_new(value: songkhya) -> Bar {
+  ferot Bar { st: rbc_bar_make(value) };
+}
+kaj rat_bar_with_label(label: &lekha, value: songkhya) -> Bar {
+  dhoro st: songkhya = rbc_bar_make(value);
+  dhoro a: songkhya = rbc_set_text(st, 1, 2, label);
+  dhoro b: songkhya = rtw_wset(st, 3, 1);
+  ferot Bar { st: st };
+}
+
+// upstream Bar::with_label(Line, value)
+kaj rat_bar_with_label_line(label: &Line,
+    value: songkhya) -> Bar {
+  dhoro st: songkhya = rbc_bar_make(value);
+  dhoro a: songkhya = rbc_bar_set_label_line(st, label);
+  ferot Bar { st: st };
+}
+kaj rbc_bar_set_label_line(bar_st: songkhya,
+    line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(bar_st, 16,
+    rt_line_copy(line.st));
+  dhoro b: songkhya = rtw_wset(bar_st, 17, 1);
+  ferot rtw_wset(bar_st, 3, 1);
+}
+kaj rbc_bar_label_width(bar_st: songkhya) -> songkhya {
+  jodi rtw_w(bar_st, 3) == 0 { ferot 0; }
+  jodi rtw_w(bar_st, 17) != 0 {
+    dhoro line: Line = Line { st: rtw_w(bar_st, 16) };
+    ferot line.width();
+  }
+  ferot rbc_text_width(rtw_w(bar_st, 1), rtw_w(bar_st, 2));
+}
+
+// ---- BarGroup ----
+
+kaj rbc_group_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(12);
+  dhoro a: songkhya = rtw_wset(st, 6, RAT_ALIGN_LEFT);
+  dhoro b: songkhya = rtw_style_blank(st, 7);
+  ferot st;
+}
+kaj rbc_group_push_bar(group_st: songkhya, bar_st: songkhya) -> songkhya {
+  ferot rbc_push1(group_st, 0, 1, 2, rbc_bar_copy(bar_st));
+}
+kaj rbc_group_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rbc_group_make();
+  dhoro a: songkhya = rtw_wset(st, 5, rtw_w(src, 5));
+  dhoro b: songkhya = rtw_wset(st, 6, rtw_w(src, 6));
+  dhoro c: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro d: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro e: songkhya = rtw_wset(st, 9, rtw_w(src, 9));
+  jodi rtw_w(src, 5) != 0 {
+    dhoro p: songkhya = rtw_dup(rtw_w(src, 3), rtw_w(src, 4));
+    dhoro f: songkhya = rtw_wset(st, 3, p);
+    dhoro g: songkhya = rtw_wset(st, 4, rtw_w(src, 4));
+  }
+  dhoro g2: songkhya = rtw_wset(st, 11, rtw_w(src, 11));
+  jodi rtw_w(src, 11) != 0 {
+    dhoro g3: songkhya = rtw_wset(st, 10,
+      rt_line_copy(rtw_w(src, 10)));
+  }
+  dhoro n: songkhya = rtw_w(src, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro bar_st: songkhya = rtw_w(rtw_w(src, 0) + i * 8, 0);
+    dhoro h: songkhya = rbc_group_push_bar(st, bar_st);
+    i = i + 1;
+  }
+  ferot st;
+}
+kaj rat_bar_group_new() -> BarGroup {
+  ferot BarGroup { st: rbc_group_make() };
+}
+// upstream BarGroup::with_label(label, bars) shape
+// without the bulk bars: label set, refill push_bar
+kaj rat_bar_group_with_label(label: &lekha) -> BarGroup {
+  dhoro st: songkhya = rbc_group_make();
+  dhoro a: songkhya = rbc_set_text(st, 3, 4, label);
+  dhoro b: songkhya = rtw_wset(st, 5, 1);
+  ferot BarGroup { st: st };
+}
+kaj rat_bar_group_with_label_line(label: &Line) -> BarGroup {
+  dhoro st: songkhya = rbc_group_make();
+  dhoro a: songkhya = rbc_group_set_label_line(st, label);
+  ferot BarGroup { st: st };
+}
+kaj rbc_group_set_label_line(group_st: songkhya,
+    line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(group_st, 10,
+    rt_line_copy(line.st));
+  dhoro b: songkhya = rtw_wset(group_st, 11, 1);
+  dhoro c: songkhya = rtw_wset(group_st, 6, line.alignment());
+  ferot rtw_wset(group_st, 5, 1);
+}
+kaj rbc_group_label_width(group_st: songkhya) -> songkhya {
+  jodi rtw_w(group_st, 5) == 0 { ferot 0; }
+  jodi rtw_w(group_st, 11) != 0 {
+    dhoro line: Line = Line { st: rtw_w(group_st, 10) };
+    ferot line.width();
+  }
+  ferot rbc_text_width(rtw_w(group_st, 3), rtw_w(group_st, 4));
+}
+
+kaj rbc_group_at(chart_st: songkhya, gi: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(chart_st, 0) + gi * 8, 0);
+}
+kaj rbc_bar_at(group_st: songkhya, bi: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(group_st, 0) + bi * 8, 0);
+}
+
+// ---- BarChart ----
+
+kaj rat_bar_chart_new() -> BarChart {
+  dhoro st: songkhya = rtw_buf(48);
+  dhoro a: songkhya = rtw_wset(st, 5, 1);
+  dhoro b: songkhya = rtw_wset(st, 6, 1);
+  dhoro c: songkhya = rtw_wset(st, 8, RAT_DIR_VERTICAL);
+  dhoro e: songkhya = rtw_style_blank(st, 12);
+  dhoro f: songkhya = rtw_style_blank(st, 15);
+  dhoro g: songkhya = rtw_style_blank(st, 18);
+  dhoro h: songkhya = rtw_style_blank(st, 21);
+  dhoro k: songkhya = rbc_apply_bar_set(st,
+    RAT_BAR_SET_NINE_LEVELS);
+  ferot BarChart { st: st };
+}
+// upstream BarChart::horizontal(bars) shape without
+// the bulk bars: horizontal direction, refill
+// push_group. rat_bar_chart_new is the vertical /
+// Default shape, as before.
+kaj rat_bar_chart_horizontal() -> BarChart {
+  dhoro chart: BarChart = rat_bar_chart_new();
+  dhoro a: songkhya = rtw_wset(chart.st, 8, RAT_DIR_HORIZONTAL);
+  ferot chart;
+}
+// glyph words at 24 + 2*level (ptr) / 25 + 2*level
+// (len), the Sparkline rsp_set_bar_glyph shape
+kaj rbc_set_glyph_word(chart_st: songkhya, level: songkhya,
+    glyph: &lekha) -> songkhya {
+  ferot rbc_set_text(chart_st, 24 + 2 * level,
+    25 + 2 * level, glyph);
+}
+kaj rbc_apply_bar_set(chart_st: songkhya,
+    kind: songkhya) -> songkhya {
+  jodi kind == RAT_BAR_SET_NINE_LEVELS {
+    dhoro a0: songkhya = rbc_set_glyph_word(chart_st, 0, " ");
+    dhoro a1: songkhya = rbc_set_glyph_word(chart_st, 1, "▁");
+    dhoro a2: songkhya = rbc_set_glyph_word(chart_st, 2, "▂");
+    dhoro a3: songkhya = rbc_set_glyph_word(chart_st, 3, "▃");
+    dhoro a4: songkhya = rbc_set_glyph_word(chart_st, 4, "▄");
+    dhoro a5: songkhya = rbc_set_glyph_word(chart_st, 5, "▅");
+    dhoro a6: songkhya = rbc_set_glyph_word(chart_st, 6, "▆");
+    dhoro a7: songkhya = rbc_set_glyph_word(chart_st, 7, "▇");
+    dhoro a8: songkhya = rbc_set_glyph_word(chart_st, 8, "█");
+    dhoro a9: songkhya = rtw_wset(chart_st, 11, kind);
+    ferot 1;
+  }
+  jodi kind == RAT_BAR_SET_THREE_LEVELS {
+    dhoro b0: songkhya = rbc_set_glyph_word(chart_st, 0, " ");
+    dhoro b1: songkhya = rbc_set_glyph_word(chart_st, 1, " ");
+    dhoro b2: songkhya = rbc_set_glyph_word(chart_st, 2, "▄");
+    dhoro b3: songkhya = rbc_set_glyph_word(chart_st, 3, "▄");
+    dhoro b4: songkhya = rbc_set_glyph_word(chart_st, 4, "▄");
+    dhoro b5: songkhya = rbc_set_glyph_word(chart_st, 5, "▄");
+    dhoro b6: songkhya = rbc_set_glyph_word(chart_st, 6, "▄");
+    dhoro b7: songkhya = rbc_set_glyph_word(chart_st, 7, "█");
+    dhoro b8: songkhya = rbc_set_glyph_word(chart_st, 8, "█");
+    dhoro b9: songkhya = rtw_wset(chart_st, 11, kind);
+    ferot 1;
+  }
+  ferot 0;
+}
+kaj rbc_set_custom_glyph(chart_st: songkhya, level: songkhya,
+    glyph: &lekha) -> songkhya {
+  jodi level < 0 { ferot 0; }
+  jodi level > 8 { ferot 0; }
+  dhoro a: songkhya = rbc_set_glyph_word(chart_st, level, glyph);
+  ferot rtw_wset(chart_st, 11, RAT_BAR_SET_CUSTOM);
+}
+// empty groups are dropped, upstream data() /
+// non_empty_groups; the count comes back unchanged.
+kaj rbc_chart_push_group(chart_st: songkhya, group_st: songkhya) -> songkhya {
+  jodi rtw_w(group_st, 1) == 0 {
+    ferot rtw_w(chart_st, 1);
+  }
+  ferot rbc_push1(chart_st, 0, 1, 2, rbc_group_copy(group_st));
+}
+
+// width of count bars and the gaps between them
+// (upstream bars_width; count is at least 1 here).
+kaj rbc_bars_width(chart_st: songkhya, count: songkhya) -> songkhya {
+  jodi count <= 0 { ferot 0; }
+  ferot count * rtw_w(chart_st, 5)
+    + (count - 1) * rtw_w(chart_st, 6);
+}
+// upstream maximum_data_value: the explicit max if set,
+// else the largest bar value in the whole data (visible
+// or not), floored at 1 either way.
+kaj rbc_max_value(chart_st: songkhya) -> songkhya {
+  dhoro bodlano best: songkhya = 0;
+  jodi rtw_w(chart_st, 10) != 0 {
+    best = rtw_w(chart_st, 9);
+  } nahole {
+    dhoro gn: songkhya = rtw_w(chart_st, 1);
+    dhoro bodlano gi: songkhya = 0;
+    jotokkhon gi < gn {
+      dhoro group_st: songkhya = rbc_group_at(chart_st, gi);
+      dhoro bn: songkhya = rtw_w(group_st, 1);
+      dhoro bodlano bi: songkhya = 0;
+      jotokkhon bi < bn {
+        dhoro v: songkhya = rtw_w(rbc_bar_at(group_st, bi), 0);
+        jodi v > best { best = v; }
+        bi = bi + 1;
+      }
+      gi = gi + 1;
+    }
+  }
+  jodi best < 1 { ferot 1; }
+  ferot best;
+}
+// upstream scale_ticks: min(value * (len * 8) / max,
+// len * 8), exact integer math. value >= max caps at
+// len * 8 by the min, so only value < max divides;
+// that quotient is computed bit-serially so no product
+// can overflow (value and max are capped at 10^12, the
+// running remainder stays under 3 * max). This is
+// provably the same floor division upstream does in
+// u128, not a float approximation.
+kaj rbc_scale(value: songkhya, maxv: songkhya, len: songkhya) -> songkhya {
+  jodi len <= 0 { ferot 0; }
+  dhoro mt: songkhya = len * 8;
+  jodi value >= maxv { ferot mt; }
+  dhoro bodlano bit: songkhya = 1;
+  jotokkhon bit * 2 <= mt { bit = bit * 2; }
+  dhoro bodlano q: songkhya = 0;
+  dhoro bodlano rem: songkhya = 0;
+  jotokkhon bit >= 1 {
+    q = q * 2;
+    rem = rem * 2;
+    jodi (mt / bit) % 2 == 1 { rem = rem + value; }
+    jotokkhon rem >= maxv {
+      rem = rem - maxv;
+      q = q + 1;
+    }
+    bit = bit / 2;
+  }
+  ferot q;
+}
+// upstream group_ticks: walk the groups against the
+// available space along the bar axis (width vertical,
+// height horizontal), deciding how many bars of each
+// group are visible, and fill counts[gi] plus the ticks
+// of the visible bars (flattened in data order) scaled
+// to bar_max_length. A group that fits whole consumes
+// its width plus group_gap plus bar_gap (the trailing
+// bar gap the render walk also advances); a group that
+// does not fit shows as many whole bar slots as the
+// remaining space holds and ends the walk, as does a
+// group with room for no slot at all. Groups past the
+// end of the walk get count 0. bar_width is at least 1
+// here (render returns early on 0), so the slot width
+// is never 0.
+kaj rbc_group_ticks(chart_st: songkhya, available: songkhya,
+    bar_max_length: songkhya, counts: songkhya,
+    ticks: songkhya) -> songkhya {
+  dhoro maxv: songkhya = rbc_max_value(chart_st);
+  dhoro bw: songkhya = rtw_w(chart_st, 5);
+  dhoro bg: songkhya = rtw_w(chart_st, 6);
+  dhoro gg: songkhya = rtw_w(chart_st, 7);
+  dhoro gn: songkhya = rtw_w(chart_st, 1);
+  dhoro bodlano space: songkhya = available;
+  dhoro bodlano stopped: songkhya = 0;
+  dhoro bodlano offset: songkhya = 0;
+  dhoro bodlano gi: songkhya = 0;
+  jotokkhon gi < gn {
+    dhoro group_st: songkhya = rbc_group_at(chart_st, gi);
+    dhoro bn: songkhya = rtw_w(group_st, 1);
+    dhoro bodlano count: songkhya = 0;
+    jodi stopped == 0 {
+      jodi space == 0 {
+        stopped = 1;
+      } nahole {
+        dhoro gw: songkhya = rbc_bars_width(chart_st, bn);
+        jodi space > gw {
+          count = bn;
+          space = rtw_sub(space, gw + gg + bg);
+        } nahole {
+          dhoro slot: songkhya = bw + bg;
+          dhoro max_bars: songkhya = (space + bg) / slot;
+          jodi max_bars > 0 {
+            count = rtw_min(max_bars, bn);
+            space = 0;
+          } nahole {
+            stopped = 1;
+          }
+        }
+      }
+    }
+    dhoro a: songkhya = rtw_wset(counts, gi, count);
+    dhoro bodlano bi: songkhya = 0;
+    jotokkhon bi < count {
+      dhoro v: songkhya = rtw_w(rbc_bar_at(group_st, bi), 0);
+      dhoro t: songkhya = rbc_scale(v, maxv, bar_max_length);
+      dhoro b: songkhya = rtw_wset(ticks, offset + bi, t);
+      bi = bi + 1;
+    }
+    offset = offset + bn;
+    gi = gi + 1;
+  }
+  ferot 1;
+}
+kaj rbc_total_bars(chart_st: songkhya) -> songkhya {
+  dhoro bodlano total: songkhya = 0;
+  dhoro gn: songkhya = rtw_w(chart_st, 1);
+  dhoro bodlano gi: songkhya = 0;
+  jotokkhon gi < gn {
+    total = total + rtw_w(rbc_group_at(chart_st, gi), 1);
+    gi = gi + 1;
+  }
+  ferot total;
+}
+
+// ---- glyphs and cells ----
+
+// bar glyph for a remaining-ticks level 0..8, appended
+// to out. Levels outside 0..8 clamp, as the old ladder
+// did (<= 0 empty, >= 8 full).
+kaj rbc_glyph(chart_st: songkhya, level: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano lv: songkhya = level;
+  jodi lv < 0 { lv = 0; }
+  jodi lv > 8 { lv = 8; }
+  ferot rtw_jog_ptr(out, rtw_w(chart_st, 24 + 2 * lv),
+    rtw_w(chart_st, 25 + 2 * lv));
+}
+// one bar cell: symbol plus style, the upstream
+// set_symbol().set_style() pair (set_string patches the
+// style into the cell, same semantics).
+kaj rbc_cell(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    chart_st: songkhya, level: songkhya,
+    style: &Style) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro a: songkhya = rbc_glyph(chart_st, level, &bodlano tmp);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot 1;
+}
+// chart style word offset patched under a bar/group
+// style word offset, as a Style handle.
+kaj rbc_patched(chart_st: songkhya, chart_off: songkhya,
+    own_st: songkhya, own_off: songkhya) -> Style {
+  dhoro base: Style = rtw_style_at(chart_st, chart_off);
+  dhoro own: Style = rtw_style_at(own_st, own_off);
+  // rt_style_patch_buf directly, drop checker (see
+  // rsp_bar_style)
+  ferot Style { st: rt_style_patch_buf(base.st, own.st) };
+}
+// the text a bar shows for its value: text_value if
+// set (even empty), else the formatted value. Appended
+// to out; returns the display width.
+kaj rbc_value_text(bar_st: songkhya,
+    out: &bodlano nijlekha) -> songkhya {
+  jodi rtw_w(bar_st, 6) != 0 {
+    dhoro a: songkhya = rtw_jog_ptr(out, rtw_w(bar_st, 4),
+      rtw_w(bar_st, 5));
+    ferot rbc_text_width(rtw_w(bar_st, 4), rtw_w(bar_st, 5));
+  }
+  dhoro b: songkhya = rtw_jog_num(out, rtw_w(bar_st, 0));
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(out); }
+  ferot rbc_text_width(ptr, nijlekha_doirgho(out));
+}
+
+// styled label Line into the placed label area
+// (x, y, width, 1): base style fills the area first
+// (upstream set_style with the chart label_style,
+// here already patched with the bar/group style),
+// then the Line renders over it with upstream
+// Line::render semantics via rtl_render_line (line
+// style fill, alignment indent/truncation, spans
+// patched under the line style). A zero-width Line
+// paints nothing, not even the base fill, exactly
+// upstream (render_label still set_styles an empty
+// area, a no-op).
+kaj rbc_render_label_line(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, width: songkhya, line_st: songkhya,
+    base: &Style) -> songkhya {
+  dhoro line: Line = Line { st: line_st };
+  jodi line.width() == 0 { ferot 0; }
+  dhoro rect: Rect = rat_rect_new(x, y, width, 1);
+  dhoro ss: songkhya = buf.set_style(&rect, base);
+  ferot rtl_render_line(buf, x, y, width, &line);
+}
+// styled label Line with set_line semantics (horizontal
+// bar labels): no fill, alignment ignored, each span
+// style is base patched under the line style patched
+// under the span style. The rtb_render_line shape with
+// an extra base style.
+kaj rbc_render_label_spans(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, line_st: songkhya, clip_w: songkhya,
+    base: &Style) -> songkhya {
+  dhoro line: Line = Line { st: line_st };
+  dhoro line_style: Style = line.style();
+  dhoro bodlano base_st: songkhya =
+    rt_style_patch_buf(base.st, line_style.st);
+  dhoro bodlano cx: songkhya = x;
+  dhoro n: songkhya = line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jodi clip_w <= 0 { cholbe = 0; }
+  jotokkhon cholbe == 1 {
+    jodi i >= n { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro span: Span = line.span_at(i);
+      dhoro span_style: Style = span.style();
+      dhoro eff_st: songkhya =
+        rt_style_patch_buf(base_st, span_style.st);
+      dhoro eff: Style = Style { st: eff_st };
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro ok: bul = span.content(&bodlano tmp);
+      dhoro len: songkhya = nijlekha_doirgho(&tmp);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+      dhoro owned: songkhya = rtw_dup(ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro used: songkhya = rtw_render_clip(buf, cx, y, owned,
+        len, 0, clip_w - (cx - x), &eff);
+      cx = cx + used;
+      i = i + 1;
+      jodi cx - x >= clip_w { cholbe = 0; }
+    }
+  }
+  ferot cx - x;
+}
+
+// group label inside (x, y, area_w, 1): truncated to
+// the area, placed by label_alignment, style is the
+// chart label_style patched by the group style
+// (upstream BarGroup::render_label: set_style on the
+// label rect only, then the label Line over it).
+kaj rbc_group_label(buf: &bodlano Buffer, chart_st: songkhya,
+    group_st: songkhya, x: songkhya, y: songkhya,
+    area_w: songkhya) -> songkhya {
+  jodi rtw_w(group_st, 5) == 0 { ferot 0; }
+  jodi area_w <= 0 { ferot 0; }
+  dhoro lw: songkhya = rbc_group_label_width(group_st);
+  dhoro width: songkhya = rtw_min(lw, area_w);
+  dhoro bodlano off: songkhya = 0;
+  jodi rtw_w(group_st, 6) == RAT_ALIGN_CENTER {
+    off = (area_w - width) / 2;
+  }
+  jodi rtw_w(group_st, 6) == RAT_ALIGN_RIGHT {
+    off = area_w - width;
+  }
+  dhoro eff: Style = rbc_patched(chart_st, 21, group_st, 7);
+  jodi rtw_w(group_st, 11) != 0 {
+    ferot rbc_render_label_line(buf, x + off, y, width,
+      rtw_w(group_st, 10), &eff);
+  }
+  dhoro rect: Rect = rat_rect_new(x + off, y, width, 1);
+  dhoro ss: songkhya = buf.set_style(&rect, &eff);
+  ferot rtw_render_clip(buf, x + off, y, rtw_w(group_st, 3),
+    rtw_w(group_st, 4), 0, width, &eff);
+}
+// vertical bar label under its bar: centered in the bar
+// width, truncated to it, style is the chart label_style
+// patched by the bar label_style (upstream
+// Bar::render_label). A bar with no label paints
+// nothing, not even the style.
+kaj rbc_bar_label(buf: &bodlano Buffer, chart_st: songkhya,
+    bar_st: songkhya, bw: songkhya, x: songkhya,
+    y: songkhya) -> songkhya {
+  jodi rtw_w(bar_st, 3) == 0 { ferot 0; }
+  dhoro lw: songkhya = rbc_bar_label_width(bar_st);
+  dhoro width: songkhya = rtw_min(lw, bw);
+  dhoro off: songkhya = (bw - width) / 2;
+  dhoro eff: Style = rbc_patched(chart_st, 21, bar_st, 13);
+  jodi rtw_w(bar_st, 17) != 0 {
+    ferot rbc_render_label_line(buf, x + off, y, width,
+      rtw_w(bar_st, 16), &eff);
+  }
+  dhoro rect: Rect = rat_rect_new(x + off, y, width, 1);
+  dhoro ss: songkhya = buf.set_style(&rect, &eff);
+  ferot rtw_render_clip(buf, x + off, y, rtw_w(bar_st, 1),
+    rtw_w(bar_st, 2), 0, width, &eff);
+}
+// vertical value text on the bottom bar row, centered
+// in the bar width (upstream Bar::render_value): never
+// printed for a zero value, even with a text_value;
+// printed only when it is narrower than the bar, or
+// exactly bar-wide with at least one full cell of ticks
+// under it. Style is the chart value_style patched by
+// the bar value_style.
+kaj rbc_value_vertical(buf: &bodlano Buffer, chart_st: songkhya,
+    bar_st: songkhya, bw: songkhya, x: songkhya,
+    y: songkhya, ticks: songkhya) -> songkhya {
+  jodi rtw_w(bar_st, 0) == 0 { ferot 0; }
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro width: songkhya = rbc_value_text(bar_st, &bodlano tmp);
+  dhoro bodlano show: songkhya = 0;
+  jodi width < bw { show = 1; }
+  jodi width == bw {
+    jodi ticks >= 8 { show = 1; }
+  }
+  dhoro bodlano used: songkhya = 0;
+  jodi show == 1 {
+    dhoro eff: Style = rbc_patched(chart_st, 18, bar_st, 10);
+    dhoro bodlano ptr: songkhya = 0;
+    onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+    used = rtw_render_clip(buf, x + (bw - width) / 2, y, ptr,
+      nijlekha_doirgho(&tmp), 0, width, &eff);
+  }
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot used;
+}
+// horizontal value text from the bar's left edge
+// (upstream Bar::render_value_with_different_styles):
+// printed even for a zero value; an empty text_value
+// paints nothing and leaves the bar fill. The part
+// inside the filled length takes the chart value_style
+// patched by the bar value_style, the overflow past it
+// takes the chart bar_style patched by the bar style.
+// The split is by display width over whole codepoints
+// (upstream splits over grapheme clusters; combining
+// marks stay with their base here because they are
+// zero-width, joined emoji/flags are the documented
+// grapheme divergence). Control codepoints are skipped
+// by the buffer write, as upstream filters them.
+kaj rbc_value_horizontal(buf: &bodlano Buffer, chart_st: songkhya,
+    bar_st: songkhya, x: songkhya, y: songkhya,
+    area_w: songkhya, bar_length: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro width: songkhya = rbc_value_text(bar_st, &bodlano tmp);
+  dhoro len: songkhya = nijlekha_doirgho(&tmp);
+  jodi len == 0 {
+    dhoro f0: songkhya = nijlekha_mukto(&bodlano tmp);
+    ferot 0;
+  }
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+  // first codepoint that would cross bar_length starts
+  // the second part; used is the width before it
+  dhoro bodlano used: songkhya = 0;
+  dhoro bodlano split: songkhya = len;
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano scanning: songkhya = 1;
+  jotokkhon scanning == 1 {
+    jodi i >= len { scanning = 0; }
+    jodi scanning == 1 {
+      dhoro dec: songkhya = rtw_utf8_decode(ptr, len, i);
+      dhoro cp: songkhya = dec / 8;
+      dhoro blen: songkhya = dec % 8;
+      dhoro cw: songkhya = rat_char_width(cp);
+      jodi used + cw > bar_length {
+        split = i;
+        scanning = 0;
+      } nahole {
+        used = used + cw;
+        i = i + blen;
+      }
+    }
+  }
+  dhoro eff_in: Style = rbc_patched(chart_st, 18, bar_st, 10);
+  dhoro a: songkhya = rtw_render_clip(buf, x, y, ptr, split,
+    0, bar_length, &eff_in);
+  dhoro bodlano b: songkhya = 0;
+  jodi split < len {
+    dhoro eff_out: Style = rbc_patched(chart_st, 15, bar_st, 7);
+    b = rtw_render_clip(buf, x + used, y, ptr + split,
+      len - split, 0, rtw_sub(area_w, used), &eff_out);
+  }
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot a + b;
+}
+
+// ---- vertical render ----
+
+// upstream render_vertical + render_vertical_bars +
+// render_labels_and_values. Label rows are decided by
+// label_info(height - 1): no room at height 1 (values
+// paint over the single bar row); at height 2 bar
+// labels win over group labels; otherwise one row per
+// label kind present anywhere in the data. The bars
+// area is what is left; values paint on its bottom row,
+// bar labels under it, group labels on the last row.
+kaj rbc_render_vertical(chart_st: songkhya, buf: &bodlano Buffer,
+    inner: &Rect) -> songkhya {
+  dhoro bw: songkhya = rtw_w(chart_st, 5);
+  dhoro bg: songkhya = rtw_w(chart_st, 6);
+  dhoro gg: songkhya = rtw_w(chart_st, 7);
+  dhoro gn: songkhya = rtw_w(chart_st, 1);
+  // label visibility over the whole data
+  dhoro bodlano any_bar_label: songkhya = 0;
+  dhoro bodlano any_group_label: songkhya = 0;
+  dhoro bodlano gi0: songkhya = 0;
+  jotokkhon gi0 < gn {
+    dhoro g0: songkhya = rbc_group_at(chart_st, gi0);
+    jodi rtw_w(g0, 5) != 0 { any_group_label = 1; }
+    dhoro bn0: songkhya = rtw_w(g0, 1);
+    dhoro bodlano bi0: songkhya = 0;
+    jotokkhon bi0 < bn0 {
+      jodi rtw_w(rbc_bar_at(g0, bi0), 3) != 0 {
+        any_bar_label = 1;
+      }
+      bi0 = bi0 + 1;
+    }
+    gi0 = gi0 + 1;
+  }
+  dhoro avail_h: songkhya = rtw_sub(inner.height(), 1);
+  dhoro bodlano bar_label_vis: songkhya = 0;
+  dhoro bodlano group_label_vis: songkhya = 0;
+  jodi avail_h > 0 {
+    jodi avail_h == 1 {
+      jodi any_bar_label == 1 {
+        bar_label_vis = 1;
+      } nahole {
+        group_label_vis = any_group_label;
+      }
+    } nahole {
+      bar_label_vis = any_bar_label;
+      group_label_vis = any_group_label;
+    }
+  }
+  dhoro label_h: songkhya = bar_label_vis + group_label_vis;
+  dhoro bars_h: songkhya = inner.height() - label_h;
+  dhoro counts: songkhya = rtw_buf(gn);
+  dhoro ticks: songkhya = rtw_buf(rbc_total_bars(chart_st));
+  dhoro gt: songkhya = rbc_group_ticks(chart_st, inner.width(),
+    bars_h, counts, ticks);
+  // bars: every visible bar column is painted over the
+  // full bars height, empty cells included, with the
+  // chart bar_style patched by the bar style
+  dhoro bodlano bar_x: songkhya = inner.x();
+  dhoro bodlano offset: songkhya = 0;
+  dhoro bodlano walking: songkhya = 1;
+  dhoro bodlano gi: songkhya = 0;
+  jotokkhon walking == 1 {
+    jodi gi >= gn { walking = 0; }
+    jodi walking == 1 {
+      dhoro count: songkhya = rtw_w(counts, gi);
+      jodi count == 0 {
+        walking = 0;
+      } nahole {
+        dhoro group_st: songkhya = rbc_group_at(chart_st, gi);
+        dhoro bodlano bi: songkhya = 0;
+        jotokkhon bi < count {
+          dhoro bar_st: songkhya = rbc_bar_at(group_st, bi);
+          dhoro eff: Style = rbc_patched(chart_st, 15, bar_st, 7);
+          dhoro draw_w: songkhya = rtw_min(bw,
+            rtw_sub(inner.right(), bar_x));
+          dhoro bodlano rem: songkhya = rtw_w(ticks, offset + bi);
+          dhoro bodlano row: songkhya = bars_h;
+          jotokkhon row > 0 {
+            row = row - 1;
+            dhoro level: songkhya = rtw_min(rem, 8);
+            dhoro bodlano dx: songkhya = 0;
+            jotokkhon dx < draw_w {
+              dhoro c: songkhya = rbc_cell(buf, bar_x + dx,
+                inner.y() + row, chart_st, level, &eff);
+              dx = dx + 1;
+            }
+            rem = rtw_sub(rem, 8);
+          }
+          bar_x = bar_x + bg + bw;
+          bi = bi + 1;
+        }
+        bar_x = bar_x + gg;
+        offset = offset + rtw_w(group_st, 1);
+        gi = gi + 1;
+      }
+    }
+  }
+  // labels and values in one walk over the same columns
+  dhoro bar_y: songkhya = inner.bottom() - label_h - 1;
+  dhoro bodlano lx: songkhya = inner.x();
+  dhoro bodlano loffset: songkhya = 0;
+  dhoro bodlano lwalking: songkhya = 1;
+  dhoro bodlano lgi: songkhya = 0;
+  jotokkhon lwalking == 1 {
+    jodi lgi >= gn { lwalking = 0; }
+    jodi lwalking == 1 {
+      dhoro lcount: songkhya = rtw_w(counts, lgi);
+      jodi lcount == 0 {
+        lwalking = 0;
+      } nahole {
+        dhoro lgroup: songkhya = rbc_group_at(chart_st, lgi);
+        jodi group_label_vis == 1 {
+          dhoro gw: songkhya = rbc_bars_width(chart_st, lcount);
+          dhoro clip_w: songkhya = rtw_min(gw,
+            rtw_sub(inner.right(), lx));
+          dhoro gl: songkhya = rbc_group_label(buf, chart_st,
+            lgroup, lx, inner.bottom() - 1, clip_w);
+        }
+        dhoro bodlano lbi: songkhya = 0;
+        jotokkhon lbi < lcount {
+          dhoro lbar: songkhya = rbc_bar_at(lgroup, lbi);
+          jodi bar_label_vis == 1 {
+            dhoro bl: songkhya = rbc_bar_label(buf, chart_st,
+              lbar, bw, lx, bar_y + 1);
+          }
+          dhoro vv: songkhya = rbc_value_vertical(buf, chart_st,
+            lbar, bw, lx, bar_y, rtw_w(ticks, loffset + lbi));
+          lx = lx + bg + bw;
+          lbi = lbi + 1;
+        }
+        lx = lx + gg;
+        loffset = loffset + rtw_w(lgroup, 1);
+        lgi = lgi + 1;
+      }
+    }
+  }
+  ferot 1;
+}
+
+// ---- horizontal render ----
+
+// upstream render_horizontal. The label column is as
+// wide as the longest bar label in the whole data
+// (clamped to the area), plus one margin column when
+// any label exists; bars fill the rest of the width.
+// Each bar is bar_width rows tall: the whole bars width
+// is painted full/empty with the bar style, the label
+// and the value paint on the middle row
+// (bar_y + bar_width / 2). The bar label takes only the
+// bar's own label_style here, NOT the chart label_style
+// (upstream set_line with the label Line; the chart
+// label_style reaches group labels and vertical bar
+// labels only). A group label paints in the first gap
+// row after its group, across the full bars width, and
+// only when group_gap leaves that row; without the row
+// the walk does not advance by group_gap either.
+kaj rbc_render_horizontal(chart_st: songkhya, buf: &bodlano Buffer,
+    inner: &Rect) -> songkhya {
+  dhoro bw: songkhya = rtw_w(chart_st, 5);
+  dhoro bg: songkhya = rtw_w(chart_st, 6);
+  dhoro gg: songkhya = rtw_w(chart_st, 7);
+  dhoro gn: songkhya = rtw_w(chart_st, 1);
+  dhoro bodlano label_size: songkhya = 0;
+  dhoro bodlano gi0: songkhya = 0;
+  jotokkhon gi0 < gn {
+    dhoro g0: songkhya = rbc_group_at(chart_st, gi0);
+    dhoro bn0: songkhya = rtw_w(g0, 1);
+    dhoro bodlano bi0: songkhya = 0;
+    jotokkhon bi0 < bn0 {
+      dhoro b0: songkhya = rbc_bar_at(g0, bi0);
+      jodi rtw_w(b0, 3) != 0 {
+        dhoro lw: songkhya = rbc_bar_label_width(b0);
+        jodi lw > label_size { label_size = lw; }
+      }
+      bi0 = bi0 + 1;
+    }
+    gi0 = gi0 + 1;
+  }
+  label_size = rtw_min(label_size, inner.width());
+  dhoro bodlano margin: songkhya = 0;
+  jodi label_size != 0 { margin = 1; }
+  dhoro bars_x: songkhya = inner.x() + label_size + margin;
+  dhoro bars_w: songkhya = rtw_sub(rtw_sub(inner.width(),
+    label_size), margin);
+  dhoro counts: songkhya = rtw_buf(gn);
+  dhoro ticks: songkhya = rtw_buf(rbc_total_bars(chart_st));
+  dhoro gt: songkhya = rbc_group_ticks(chart_st, inner.height(),
+    bars_w, counts, ticks);
+  dhoro bodlano bar_y: songkhya = inner.y();
+  dhoro bodlano offset: songkhya = 0;
+  dhoro bodlano walking: songkhya = 1;
+  dhoro bodlano gi: songkhya = 0;
+  jotokkhon walking == 1 {
+    jodi gi >= gn { walking = 0; }
+    jodi walking == 1 {
+      dhoro count: songkhya = rtw_w(counts, gi);
+      jodi count == 0 {
+        walking = 0;
+      } nahole {
+        dhoro group_st: songkhya = rbc_group_at(chart_st, gi);
+        dhoro bodlano bi: songkhya = 0;
+        jotokkhon bi < count {
+          dhoro bar_st: songkhya = rbc_bar_at(group_st, bi);
+          dhoro bar_length: songkhya =
+            rtw_w(ticks, offset + bi) / 8;
+          dhoro eff: Style = rbc_patched(chart_st, 15, bar_st, 7);
+          dhoro bodlano dy: songkhya = 0;
+          jotokkhon dy < bw {
+            dhoro y: songkhya = bar_y + dy;
+            jodi y < inner.bottom() {
+              dhoro bodlano dx: songkhya = 0;
+              jotokkhon dx < bars_w {
+                dhoro bodlano level: songkhya = 0;
+                jodi dx < bar_length { level = 8; }
+                dhoro c: songkhya = rbc_cell(buf, bars_x + dx, y,
+                  chart_st, level, &eff);
+                dx = dx + 1;
+              }
+            }
+            dy = dy + 1;
+          }
+          dhoro value_y: songkhya = bar_y + bw / 2;
+          jodi value_y < inner.bottom() {
+            jodi rtw_w(bar_st, 3) != 0 {
+              dhoro lab_eff: Style = rtw_style_at(bar_st, 13);
+              dhoro bodlano lab: songkhya = 0;
+              jodi rtw_w(bar_st, 17) != 0 {
+                lab = rbc_render_label_spans(buf, inner.x(),
+                  value_y, rtw_w(bar_st, 16), label_size,
+                  &lab_eff);
+              } nahole {
+                lab = rtw_render_clip(buf, inner.x(),
+                  value_y, rtw_w(bar_st, 1), rtw_w(bar_st, 2), 0,
+                  label_size, &lab_eff);
+              }
+            }
+            dhoro vv: songkhya = rbc_value_horizontal(buf, chart_st,
+              bar_st, bars_x, value_y, bars_w, bar_length);
+          }
+          bar_y = bar_y + bg + bw;
+          bi = bi + 1;
+        }
+        dhoro label_y: songkhya = rtw_sub(bar_y, bg);
+        jodi gg > 0 {
+          jodi label_y < inner.bottom() {
+            dhoro gl: songkhya = rbc_group_label(buf, chart_st,
+              group_st, bars_x, label_y, bars_w);
+            bar_y = bar_y + gg;
+          }
+        }
+        offset = offset + rtw_w(group_st, 1);
+        gi = gi + 1;
+      }
+    }
+  }
+  ferot 1;
+}
+
+// upstream Widget render: intersect with the buffer
+// (empty: return 0), apply the chart style to the whole
+// clipped area, render the block over it, then the bars
+// in the block inner area. An empty inner area, no
+// groups or bar_width 0 still leaves the style and the
+// block painted, and returns 1. Writes are clipped to
+// the inner area; upstream indexes the buffer directly
+// and relies on the tick walk for bounds.
+kaj rbc_render(chart_st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro chart_style: Style = rtw_style_at(chart_st, 12);
+  dhoro ss: songkhya = buf.set_style(&clipped, &chart_style);
+  dhoro bodlano inner: Rect = rat_rect_new(clipped.x(), clipped.y(),
+    clipped.width(), clipped.height());
+  jodi rtw_w(chart_st, 4) != 0 {
+    dhoro br: songkhya = rtw_block_render(rtw_w(chart_st, 3), buf,
+      &clipped);
+    inner = rtw_block_inner(rtw_w(chart_st, 3), &clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  jodi rtw_w(chart_st, 1) == 0 { ferot 1; }
+  jodi rtw_w(chart_st, 5) == 0 { ferot 1; }
+  jodi rtw_w(chart_st, 8) == RAT_DIR_HORIZONTAL {
+    ferot rbc_render_horizontal(chart_st, buf, &inner);
+  }
+  ferot rbc_render_vertical(chart_st, buf, &inner);
+}
+kaj rat_bar_chart_render(chart: &BarChart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rbc_render(chart.st, buf, area);
+}
+
+// ---- barchart aliases (Banglish + Bangla, 1:1:1) ----
+// Type and method names stay English, as in Step 1.
+kaj rat_bar_notun(value: songkhya) -> Bar {
+  ferot rat_bar_new(value);
+}
+কাজ রাট_বার_নতুন(value: songkhya) -> Bar {
+  ferot rat_bar_new(value);
+}
+kaj rat_bar_label_soho(label: &lekha, value: songkhya) -> Bar {
+  ferot rat_bar_with_label(label, value);
+}
+কাজ রাট_বার_লেবেল_সহ(label: &lekha, value: songkhya) -> Bar {
+  ferot rat_bar_with_label(label, value);
+}
+kaj rat_bar_group_notun() -> BarGroup {
+  ferot rat_bar_group_new();
+}
+কাজ রাট_বার_গ্রুপ_নতুন() -> BarGroup {
+  ferot rat_bar_group_new();
+}
+kaj rat_bar_chart_notun() -> BarChart {
+  ferot rat_bar_chart_new();
+}
+কাজ রাট_বার_চার্ট_নতুন() -> BarChart {
+  ferot rat_bar_chart_new();
+}
+kaj rat_bar_chart_anko(chart: &BarChart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_bar_chart_render(chart, buf, area);
+}
+কাজ রাট_বার_চার্ট_লেখা_করো(chart: &BarChart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_bar_chart_render(chart, buf, area);
+}
+kaj rat_bar_line_label_soho(label: &Line,
+    value: songkhya) -> Bar {
+  ferot rat_bar_with_label_line(label, value);
+}
+কাজ রাট_বার_লাইন_লেবেল_সহ(label: &Line,
+    value: songkhya) -> Bar {
+  ferot rat_bar_with_label_line(label, value);
+}
+kaj rat_bar_group_label_soho(label: &lekha) -> BarGroup {
+  ferot rat_bar_group_with_label(label);
+}
+কাজ রাট_বার_গ্রুপ_লেবেল_সহ(label: &lekha) -> BarGroup {
+  ferot rat_bar_group_with_label(label);
+}
+kaj rat_bar_group_line_label_soho(label: &Line) -> BarGroup {
+  ferot rat_bar_group_with_label_line(label);
+}
+কাজ রাট_বার_গ্রুপ_লাইন_লেবেল_সহ(label: &Line) -> BarGroup {
+  ferot rat_bar_group_with_label_line(label);
+}
+kaj rat_bar_chart_anubhumik() -> BarChart {
+  ferot rat_bar_chart_horizontal();
+}
+কাজ রাট_বার_চার্ট_আনুভূমিক() -> BarChart {
+  ferot rat_bar_chart_horizontal();
+}
+

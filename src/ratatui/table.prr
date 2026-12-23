@@ -1,0 +1,850 @@
+// pirbaba-ratatui internal module: table
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Step 2: table =================
+// pirbaba-ratatui Step 2 TABLE slice fragment.
+// Upstream reference: ratatui 0.30.2 (MIT),
+// ratatui-widgets/src/table.rs and table/{cell,row,state,
+// highlight_spacing}.rs. Independent reimplementation; no
+// Rust source copied. The table cell type is TableCell
+// because the buffer Cell type already exists and Pirbaba
+// has no type aliases (CL1); upstream calls it Cell.
+// Handle structs over word buffers (rtw_ helpers from the
+// widgets slice); internal helpers here are rtt_-prefixed.
+// Setters mutate in place and return 1, push/add return
+// the new count (the Step 1 convention).
+//
+// Word layouts:
+// TableCell: 0 text handle 1..3 style fg/bg/modifier
+//   4 column_span
+// Row: 0 cells_p 1 cells_n 2 cells_cap 3 height
+//   4 top_margin 5 bottom_margin 6..8 style fg/bg/modifier
+//   cell record (1 word): TableCell handle
+// Table: 0 rows_p 1 rows_n 2 rows_cap
+//   3 header handle 4 has_header 5 footer handle
+//   6 has_footer 7 widths_p 8 widths_n 9 widths_cap
+//   10 column_spacing 11 block handle 12 has_block
+//   13..15 style 16..18 row highlight style
+//   19..21 column highlight style 22..24 cell highlight
+//   style 25 highlight symbol_p 26 highlight symbol_l
+//   27 highlight_spacing kind 28 flex (default Start)
+//   row record (1 word): Row handle
+//   width record (3 words): 0 kind (RAT_CON_*) 1 a 2 b
+// TableState: 0 offset 1 selected (-1 none)
+//   2 selected_column (-1 none)
+//   3 row count at last render (-1 never rendered)
+//   4 column count at last render (-1 never rendered)
+// ---- vec helpers (records of 1 or 3 words) ----
+
+// push one word onto the vec at (poff, noff, coff) in
+// base; returns the new count.
+kaj rtt_push1(base: songkhya, poff: songkhya, noff: songkhya,
+    coff: songkhya, value: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(base, noff);
+  dhoro cap: songkhya = rtw_w(base, coff);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(base, poff);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(base, poff, np);
+    dhoro z2: songkhya = rtw_wset(base, coff, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(rtw_w(base, poff) + n * 8, 0, value);
+  dhoro z4: songkhya = rtw_wset(base, noff, n + 1);
+  ferot n + 1;
+}
+// push a 3-word width record; returns the new count.
+kaj rtt_push3(base: songkhya, a: songkhya, b: songkhya,
+    c: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(base, 8);
+  dhoro cap: songkhya = rtw_w(base, 9);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap * 3);
+    dhoro op: songkhya = rtw_w(base, 7);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro m: songkhya = memkopi(np, op, n * 24); } }
+    }
+    dhoro z: songkhya = rtw_wset(base, 7, np);
+    dhoro z2: songkhya = rtw_wset(base, 9, ncap);
+  }
+  dhoro rec: songkhya = rtw_w(base, 7) + n * 24;
+  dhoro z3: songkhya = rtw_wset(rec, 0, a);
+  dhoro z4: songkhya = rtw_wset(rec, 1, b);
+  dhoro z5: songkhya = rtw_wset(rec, 2, c);
+  dhoro z6: songkhya = rtw_wset(base, 8, n + 1);
+  ferot n + 1;
+}
+
+// ---- TableCell ----
+
+// deep copy of a Text through the public API (lines,
+// spans, span styles, line alignment and line style).
+// The Text-level style has no public accessor in the core
+// slice, so it does not survive the copy (documented).
+kaj rtt_text_copy(src: &Text) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro n: songkhya = src.line_count();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro bodlano line: Line = src.line_at(i);
+    dhoro bodlano nl: Line = rat_line_new();
+    dhoro a: songkhya = nl.set_alignment(line.alignment());
+    dhoro line_style: Style = line.style();
+    dhoro b: songkhya = nl.set_style(&line_style);
+    dhoro sn: songkhya = line.span_count();
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < sn {
+      dhoro span: Span = line.span_at(j);
+      dhoro c: songkhya = nl.push_span(&span);
+      j = j + 1;
+    }
+    dhoro d: songkhya = out.push_line(&nl);
+    i = i + 1;
+  }
+  ferot out;
+}
+kaj rtt_cell_make(text_st: songkhya) -> songkhya {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 0, text_st);
+  dhoro b: songkhya = rtw_style_blank(st, 1);
+  dhoro c: songkhya = rtw_wset(st, 4, 1);
+  ferot st;
+}
+kaj rtt_cell_copy(src: songkhya) -> songkhya {
+  dhoro src_text: Text = Text { st: rtw_w(src, 0) };
+  dhoro copied: Text = rtt_text_copy(&src_text);
+  dhoro st: songkhya = rtt_cell_make(copied.st);
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(src, 1));
+  dhoro b: songkhya = rtw_wset(st, 2, rtw_w(src, 2));
+  dhoro c: songkhya = rtw_wset(st, 3, rtw_w(src, 3));
+  dhoro d: songkhya = rtw_wset(st, 4, rtw_w(src, 4));
+  ferot st;
+}
+kaj rat_table_cell_new(content: &lekha) -> TableCell {
+  dhoro text: Text = rat_text_from(content);
+  ferot TableCell { st: rtt_cell_make(text.st) };
+}
+kaj rat_table_cell_from_text(content: &Text) -> TableCell {
+  dhoro copied: Text = rtt_text_copy(content);
+  ferot TableCell { st: rtt_cell_make(copied.st) };
+}
+
+// ---- Row ----
+
+kaj rtt_row_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(12);
+  dhoro a: songkhya = rtw_wset(st, 3, 1);
+  dhoro b: songkhya = rtw_style_blank(st, 6);
+  ferot st;
+}
+// cells are copied in, so later edits to the caller's
+// TableCell do not change the row (upstream moves/clones).
+kaj rtt_row_push_cell(row_st: songkhya, cell_st: songkhya) -> songkhya {
+  ferot rtt_push1(row_st, 0, 1, 2, rtt_cell_copy(cell_st));
+}
+kaj rtt_row_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rtt_row_make();
+  dhoro a: songkhya = rtw_wset(st, 3, rtw_w(src, 3));
+  dhoro b: songkhya = rtw_wset(st, 4, rtw_w(src, 4));
+  dhoro c: songkhya = rtw_wset(st, 5, rtw_w(src, 5));
+  dhoro d: songkhya = rtw_wset(st, 6, rtw_w(src, 6));
+  dhoro e: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro f: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro n: songkhya = rtw_w(src, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro cell_st: songkhya = rtw_w(rtw_w(src, 0) + i * 8, 0);
+    dhoro g: songkhya = rtt_row_push_cell(st, cell_st);
+    i = i + 1;
+  }
+  ferot st;
+}
+kaj rat_row_new() -> Row {
+  ferot Row { st: rtt_row_make() };
+}
+kaj rtt_row_height_with_margin(row_st: songkhya) -> songkhya {
+  ferot rtw_w(row_st, 3) + rtw_w(row_st, 4) + rtw_w(row_st, 5);
+}
+kaj rtt_row_at(table_st: songkhya, i: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(table_st, 0) + i * 8, 0);
+}
+
+// ---- Table ----
+
+kaj rat_table_new() -> Table {
+  dhoro st: songkhya = rtw_buf(32);
+  dhoro a: songkhya = rtw_wset(st, 10, 1);
+  dhoro b: songkhya = rtw_style_blank(st, 13);
+  dhoro c: songkhya = rtw_style_blank(st, 16);
+  dhoro d: songkhya = rtw_style_blank(st, 19);
+  dhoro e: songkhya = rtw_style_blank(st, 22);
+  dhoro f: songkhya = rtw_wset(st, 27,
+    RAT_HIGHLIGHT_SPACING_WHEN_SELECTED);
+  dhoro g: songkhya = rtw_wset(st, 28, RAT_FLEX_START);
+  ferot Table { st: st };
+}
+// rows are copied in, as with cells into a row.
+kaj rtt_table_push_row(table_st: songkhya, row_st: songkhya) -> songkhya {
+  ferot rtt_push1(table_st, 0, 1, 2, rtt_row_copy(row_st));
+}
+// Upstream asserts percentages are at most 100; here the
+// value clamps into 0..100 instead of panicking.
+kaj rtt_table_add_width(table_st: songkhya, kind: songkhya,
+    a: songkhya, b: songkhya) -> songkhya {
+  dhoro bodlano va: songkhya = rtw_max(a, 0);
+  jodi kind == RAT_CON_PERCENTAGE { va = rtw_min(va, 100); }
+  ferot rtt_push3(table_st, kind, va, rtw_max(b, 0));
+}
+
+kaj rtt_widths_begin(table_st: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(table_st, 8, 0);
+  ferot 0;
+}
+kaj rtt_widths_push(table_st: songkhya, kind: songkhya,
+    a: songkhya, b: songkhya) -> songkhya {
+  jodi kind < RAT_CON_LENGTH { ferot 0; }
+  jodi kind > RAT_CON_FILL { ferot 0; }
+  ferot rtt_table_add_width(table_st, kind, a, b);
+}
+kaj rtt_width_at(table_st: songkhya, i: songkhya,
+    off: songkhya) -> songkhya {
+  jodi i < 0 { ferot 0 - 1; }
+  jodi i >= rtw_w(table_st, 8) { ferot 0 - 1; }
+  dhoro rec: songkhya = rtw_w(table_st, 7) + i * 24;
+  ferot rtw_w(rec, off);
+}
+
+// ---- TableState ----
+
+kaj rat_table_state_new() -> TableState {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 1, 0 - 1);
+  dhoro b: songkhya = rtw_wset(st, 2, 0 - 1);
+  dhoro c: songkhya = rtw_wset(st, 3, 0 - 1);
+  dhoro d: songkhya = rtw_wset(st, 4, 0 - 1);
+  ferot TableState { st: st };
+}
+kaj rtt_state_select(st: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 {
+    dhoro a: songkhya = rtw_wset(st, 1, 0 - 1);
+    dhoro b: songkhya = rtw_wset(st, 0, 0);
+    ferot 1;
+  }
+  dhoro c: songkhya = rtw_wset(st, 1, i);
+  ferot 1;
+}
+kaj rtt_state_select_column(st: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 {
+    dhoro a: songkhya = rtw_wset(st, 2, 0 - 1);
+    ferot 1;
+  }
+  dhoro b: songkhya = rtw_wset(st, 2, i);
+  ferot 1;
+}
+kaj rtt_state_select_cell(st: songkhya, row: songkhya,
+    col: songkhya) -> songkhya {
+  dhoro bodlano clear: songkhya = 0;
+  jodi row < 0 { clear = 1; }
+  jodi col < 0 { clear = 1; }
+  jodi clear == 1 {
+    dhoro a: songkhya = rtw_wset(st, 0, 0);
+    dhoro b: songkhya = rtw_wset(st, 1, 0 - 1);
+    dhoro c: songkhya = rtw_wset(st, 2, 0 - 1);
+    ferot 1;
+  }
+  dhoro d: songkhya = rtw_wset(st, 1, row);
+  dhoro e: songkhya = rtw_wset(st, 2, col);
+  ferot 1;
+}
+// last index for select_last / select_previous-from-none:
+// the count stored by the last render (word count_off)
+// when known, else a sentinel the next render clamps.
+kaj rtt_state_last(st: songkhya, count_off: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_w(st, count_off);
+  jodi count > 0 { ferot count - 1; }
+  ferot 2147483647;
+}
+
+// ---- highlight symbol (a Text upstream; ptr/len here) ----
+
+// widest line, like upstream Text::width on the symbol.
+kaj rtt_symbol_width(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano best: songkhya = 0;
+  dhoro bodlano start: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= len {
+    dhoro bodlano emit: songkhya = 0;
+    jodi i == len { jodi start < len { emit = 1; } }
+    jodi i < len { jodi rtw_b(p, i) == 10 { emit = 1; } }
+    jodi emit == 1 {
+      dhoro bodlano end: songkhya = i;
+      jodi end > start {
+        jodi rtw_b(p, end - 1) == 13 { end = end - 1; }
+      }
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, p + start, end - start);
+      dhoro view: &lekha = nijlekha_lekha(&tmp);
+      dhoro w: songkhya = rat_str_width(view);
+      jodi w > best { best = w; }
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  ferot best;
+}
+// symbol lines into the selection area, each truncated to
+// its width (upstream renders the symbol Text there).
+kaj rtt_render_symbol(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    w: songkhya, h: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro blank: Style = rat_style_new();
+  dhoro bodlano line_i: songkhya = 0;
+  dhoro bodlano start: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= len {
+    dhoro bodlano emit: songkhya = 0;
+    jodi i == len { jodi start < len { emit = 1; } }
+    jodi i < len { jodi rtw_b(p, i) == 10 { emit = 1; } }
+    jodi emit == 1 {
+      jodi line_i < h {
+        dhoro bodlano end: songkhya = i;
+        jodi end > start {
+          jodi rtw_b(p, end - 1) == 13 { end = end - 1; }
+        }
+        dhoro z: songkhya = rtw_render_clip(buf, x, y + line_i,
+          p + start, end - start, 0, w, &blank);
+      }
+      line_i = line_i + 1;
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// ---- cell / row rendering ----
+
+// upstream Cell::render: cell style over the whole cell
+// area, then the content Text line by line. Each line:
+// line style over the cell width, alignment indent when
+// the line fits, left truncation (skip) when it does not
+// (center/right), spans truncated to the cell width.
+// The Text-level style is not modelled (no accessor).
+kaj rtt_render_cell(buf: &bodlano Buffer, cell_st: songkhya,
+    x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhya {
+  jodi w <= 0 { ferot 0; }
+  jodi h <= 0 { ferot 0; }
+  dhoro cell_style: Style = rtw_style_at(cell_st, 1);
+  dhoro area: Rect = rat_rect_new(x, y, w, h);
+  dhoro ss: songkhya = buf.set_style(&area, &cell_style);
+  dhoro text: Text = Text { st: rtw_w(cell_st, 0) };
+  dhoro line_n: songkhya = rtw_min(text.line_count(), h);
+  dhoro bodlano li: songkhya = 0;
+  jotokkhon li < line_n {
+    dhoro bodlano line: Line = text.line_at(li);
+    dhoro line_w: songkhya = line.width();
+    jodi line_w > 0 {
+      dhoro line_style: Style = line.style();
+      dhoro line_area: Rect = rat_rect_new(x, y + li, w, 1);
+      dhoro ls: songkhya = buf.set_style(&line_area, &line_style);
+      dhoro align: songkhya = line.alignment();
+      dhoro bodlano indent: songkhya = 0;
+      dhoro bodlano skip: songkhya = 0;
+      jodi line_w <= w {
+        jodi align == RAT_ALIGN_CENTER { indent = (w - line_w) / 2; }
+        jodi align == RAT_ALIGN_RIGHT { indent = w - line_w; }
+      } nahole {
+        jodi align == RAT_ALIGN_CENTER { skip = (line_w - w) / 2; }
+        jodi align == RAT_ALIGN_RIGHT { skip = line_w - w; }
+      }
+      dhoro bodlano cx: songkhya = x + indent;
+      dhoro bodlano remaining: songkhya = w - indent;
+      dhoro bodlano skip_left: songkhya = skip;
+      dhoro span_n: songkhya = line.span_count();
+      dhoro bodlano si: songkhya = 0;
+      jotokkhon si < span_n {
+        dhoro span: Span = line.span_at(si);
+        dhoro span_style: Style = span.style();
+        dhoro bodlano tmp: nijlekha = nijlekha_notun();
+        dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+        dhoro ok: bul = span.content(&bodlano tmp);
+        dhoro view: &lekha = nijlekha_lekha(&tmp);
+        dhoro span_w: songkhya = rat_str_width(view);
+        jodi remaining > 0 {
+          jodi skip_left < span_w {
+            dhoro used: songkhya = rtw_render_clip(buf, cx, y + li,
+              rtw_lekha_ptr(view), view.doirgho(), skip_left,
+              remaining, &span_style);
+            cx = cx + used;
+            remaining = remaining - used;
+          }
+        }
+        jodi skip_left >= span_w {
+          skip_left = skip_left - span_w;
+        } nahole {
+          skip_left = 0;
+        }
+        dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+        si = si + 1;
+      }
+    }
+    li = li + 1;
+  }
+  ferot 1;
+}
+
+// cells consume column rects in order; a cell spanning k
+// columns takes k rects and the spacing between them
+// (upstream get_cell_area). Span 0 renders nothing and
+// consumes no column; cells past the last rect are
+// dropped.
+kaj rtt_render_row_cells(buf: &bodlano Buffer, row_st: songkhya,
+    col_xs: songkhya, col_ws: songkhya, ncols: songkhya,
+    spacing: songkhya, y: songkhya, h: songkhya) -> songkhya {
+  dhoro cell_n: songkhya = rtw_w(row_st, 1);
+  dhoro bodlano col_i: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cell_n {
+    dhoro cell_st: songkhya = rtw_w(rtw_w(row_st, 0) + i * 8, 0);
+    dhoro span: songkhya = rtw_w(cell_st, 4);
+    jodi span > 0 {
+      jodi col_i < ncols {
+        dhoro taken: songkhya = rtw_min(span, ncols - col_i);
+        dhoro bodlano width: songkhya = (taken - 1) * spacing;
+        dhoro bodlano j: songkhya = 0;
+        jotokkhon j < taken {
+          width = width + rtw_w(col_ws, col_i + j);
+          j = j + 1;
+        }
+        dhoro z: songkhya = rtt_render_cell(buf, cell_st,
+          rtw_w(col_xs, col_i), y, width, h);
+        col_i = col_i + taken;
+      }
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// header/footer row: row style over the full table width,
+// then the cells (upstream render_header/render_footer).
+kaj rtt_render_edge_row(buf: &bodlano Buffer, row_st: songkhya,
+    x: songkhya, y: songkhya, w: songkhya, h: songkhya,
+    col_xs: songkhya, col_ws: songkhya, ncols: songkhya,
+    spacing: songkhya) -> songkhya {
+  jodi h <= 0 { ferot 0; }
+  dhoro row_style: Style = rtw_style_at(row_st, 6);
+  dhoro area: Rect = rat_rect_new(x, y, w, h);
+  dhoro ss: songkhya = buf.set_style(&area, &row_style);
+  ferot rtt_render_row_cells(buf, row_st, col_xs, col_ws,
+    ncols, spacing, y, h);
+}
+
+// ---- column widths ----
+
+// Column rects from the width constraints through the
+// Layout solver with the table flex mode (upstream
+// default Flex::Start), over the table width minus
+// the selection column, with column_spacing between
+// columns. No widths set: equal Length(table width /
+// column count) columns, as upstream. Writes absolute x
+// and width per rect into out_xs/out_ws; returns the rect
+// count (the widths count, or the column count when no
+// widths are set).
+kaj rtt_column_rects(table_st: songkhya, inner_x: songkhya,
+    inner_w: songkhya, selection_w: songkhya,
+    col_count: songkhya, out_xs: songkhya,
+    out_ws: songkhya) -> songkhya {
+  dhoro bodlano layout: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro sp: songkhya = layout.set_spacing(rtw_w(table_st, 10));
+  dhoro fx: songkhya = layout.set_flex(rtw_w(table_st, 28));
+  dhoro widths_n: songkhya = rtw_w(table_st, 8);
+  dhoro bodlano n: songkhya = widths_n;
+  jodi widths_n == 0 {
+    n = col_count;
+    dhoro bodlano each: songkhya = 0;
+    jodi col_count > 0 { each = inner_w / col_count; }
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < col_count {
+      dhoro z: songkhya = layout.add_length(each);
+      i = i + 1;
+    }
+  } nahole {
+    dhoro bodlano i2: songkhya = 0;
+    jotokkhon i2 < widths_n {
+      dhoro rec: songkhya = rtw_w(table_st, 7) + i2 * 24;
+      dhoro kind: songkhya = rtw_w(rec, 0);
+      dhoro a: songkhya = rtw_w(rec, 1);
+      dhoro b: songkhya = rtw_w(rec, 2);
+      dhoro bodlano z2: songkhya = 0;
+      jodi kind == RAT_CON_LENGTH { z2 = layout.add_length(a); }
+      jodi kind == RAT_CON_PERCENTAGE { z2 = layout.add_percentage(a); }
+      jodi kind == RAT_CON_RATIO { z2 = layout.add_ratio(a, b); }
+      jodi kind == RAT_CON_MIN { z2 = layout.add_min(a); }
+      jodi kind == RAT_CON_MAX { z2 = layout.add_max(a); }
+      jodi kind == RAT_CON_FILL { z2 = layout.add_fill(a); }
+      i2 = i2 + 1;
+    }
+  }
+  dhoro cols_area: Rect = rat_rect_new(inner_x + selection_w, 0,
+    rtw_sub(inner_w, selection_w), 1);
+  dhoro split_n: songkhya = layout.split(&cols_area);
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < n {
+    dhoro r: Rect = layout.rect_at(j);
+    dhoro zx: songkhya = rtw_wset(out_xs, j, r.x());
+    dhoro zw: songkhya = rtw_wset(out_ws, j, r.width());
+    j = j + 1;
+  }
+  ferot n;
+}
+
+// widest row (body, header, footer) in cells, upstream
+// column_count. Column spans do not count extra.
+kaj rtt_column_count(table_st: songkhya) -> songkhya {
+  dhoro bodlano best: songkhya = 0;
+  dhoro rows_n: songkhya = rtw_w(table_st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < rows_n {
+    dhoro c: songkhya = rtw_w(rtt_row_at(table_st, i), 1);
+    jodi c > best { best = c; }
+    i = i + 1;
+  }
+  jodi rtw_w(table_st, 4) == 1 {
+    dhoro ch: songkhya = rtw_w(rtw_w(table_st, 3), 1);
+    jodi ch > best { best = ch; }
+  }
+  jodi rtw_w(table_st, 6) == 1 {
+    dhoro cf: songkhya = rtw_w(rtw_w(table_st, 5), 1);
+    jodi cf > best { best = cf; }
+  }
+  ferot best;
+}
+
+// ---- visible rows (upstream visible_rows, scroll
+// padding 0; the scroll_padding builder is not in this
+// slice) ----
+
+// writes start/end into out words 0/1.
+kaj rtt_visible_rows(table_st: songkhya, state_st: songkhya,
+    area_h: songkhya, out: songkhya) -> songkhya {
+  dhoro rows_n: songkhya = rtw_w(table_st, 1);
+  dhoro last: songkhya = rows_n - 1;
+  dhoro bodlano start: songkhya = rtw_min(rtw_w(state_st, 0), last);
+  dhoro selected: songkhya = rtw_w(state_st, 1);
+  jodi selected >= 0 { start = rtw_min(start, selected); }
+  dhoro bodlano end: songkhya = start;
+  dhoro bodlano height: songkhya = 0;
+  dhoro bodlano i: songkhya = start;
+  dhoro bodlano filling: songkhya = 1;
+  jotokkhon filling == 1 {
+    jodi i >= rows_n { filling = 0; }
+    jodi filling == 1 {
+      dhoro row_st: songkhya = rtt_row_at(table_st, i);
+      jodi height + rtw_w(row_st, 3) > area_h {
+        filling = 0;
+      } nahole {
+        height = height + rtt_row_height_with_margin(row_st);
+        end = end + 1;
+        i = i + 1;
+      }
+    }
+  }
+  jodi selected >= 0 {
+    dhoro sel: songkhya = rtw_min(selected, last);
+    jotokkhon sel >= end {
+      height = height
+        + rtt_row_height_with_margin(rtt_row_at(table_st, end));
+      end = end + 1;
+      jotokkhon height > area_h {
+        height = height
+          - rtt_row_height_with_margin(rtt_row_at(table_st, start));
+        start = start + 1;
+      }
+    }
+    jotokkhon sel < start {
+      start = start - 1;
+      height = height
+        + rtt_row_height_with_margin(rtt_row_at(table_st, start));
+      jotokkhon height > area_h {
+        end = end - 1;
+        height = height
+          - rtt_row_height_with_margin(rtt_row_at(table_st, end));
+      }
+    }
+  }
+  jodi height < area_h {
+    jodi end < rows_n { end = end + 1; }
+  }
+  dhoro za: songkhya = rtw_wset(out, 0, start);
+  dhoro zb: songkhya = rtw_wset(out, 1, end);
+  ferot 1;
+}
+
+// ---- render ----
+
+// Upstream StatefulWidget render order: table style over
+// the area, block, clamp the selection into the row and
+// column counts (empty rows clear the selection and the
+// offset; no columns clears the column selection), header
+// at the top with its margins, body rows between with
+// offset scrolling keeping the selected row visible,
+// footer at the bottom with its margins. Row style covers
+// the full row width; the highlight symbol sits in the
+// selection column in front of the selected row; after
+// all rows, row highlight, then column highlight over the
+// body area, then cell highlight at their intersection,
+// so cell wins over column wins over row. state_st 0
+// renders with a fresh default state (upstream Widget).
+// Returns 1 when rendered, 0 for an empty clipped area.
+kaj rtt_table_render(table_st: songkhya, buf: &bodlano Buffer,
+    area: &Rect, state_in: songkhya) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro table_style: Style = rtw_style_at(table_st, 13);
+  dhoro ss: songkhya = buf.set_style(&clipped, &table_style);
+  dhoro bodlano inner: Rect = rat_rect_new(clipped.x(), clipped.y(),
+    clipped.width(), clipped.height());
+  jodi rtw_w(table_st, 12) == 1 {
+    dhoro bodlano blk: Block = Block { st: rtw_w(table_st, 11) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro bodlano state_st: songkhya = state_in;
+  jodi state_st == 0 {
+    dhoro fresh: TableState = rat_table_state_new();
+    state_st = fresh.st;
+  }
+  dhoro rows_n: songkhya = rtw_w(table_st, 1);
+  dhoro col_count: songkhya = rtt_column_count(table_st);
+  dhoro kc1: songkhya = rtw_wset(state_st, 3, rows_n);
+  dhoro kc2: songkhya = rtw_wset(state_st, 4, col_count);
+  dhoro bodlano selected: songkhya = rtw_w(state_st, 1);
+  jodi selected >= rows_n {
+    jodi selected >= 0 {
+      selected = rows_n - 1;
+      dhoro z1: songkhya = rtw_wset(state_st, 1, selected);
+    }
+  }
+  jodi rows_n == 0 {
+    selected = 0 - 1;
+    dhoro z2: songkhya = rtt_state_select(state_st, 0 - 1);
+  }
+  dhoro bodlano sel_col: songkhya = rtw_w(state_st, 2);
+  jodi sel_col >= col_count {
+    jodi sel_col >= 0 {
+      sel_col = col_count - 1;
+      dhoro z3: songkhya = rtw_wset(state_st, 2, sel_col);
+    }
+  }
+  jodi col_count == 0 {
+    sel_col = 0 - 1;
+    dhoro z4: songkhya = rtw_wset(state_st, 2, 0 - 1);
+  }
+  // selection column width from the spacing rule
+  dhoro symbol_w: songkhya = rtt_symbol_width(
+    rtw_w(table_st, 25), rtw_w(table_st, 26));
+  dhoro spacing_kind: songkhya = rtw_w(table_st, 27);
+  dhoro bodlano selection_w: songkhya = 0;
+  jodi spacing_kind == RAT_HIGHLIGHT_SPACING_ALWAYS {
+    selection_w = symbol_w;
+  }
+  jodi spacing_kind == RAT_HIGHLIGHT_SPACING_WHEN_SELECTED {
+    jodi selected >= 0 { selection_w = symbol_w; }
+  }
+  selection_w = rtw_min(selection_w, inner.width());
+  // column rects
+  dhoro widths_n: songkhya = rtw_w(table_st, 8);
+  dhoro bodlano rect_cap: songkhya = rtw_max(widths_n, col_count);
+  jodi rect_cap < 1 { rect_cap = 1; }
+  dhoro col_xs: songkhya = rtw_buf(rect_cap);
+  dhoro col_ws: songkhya = rtw_buf(rect_cap);
+  dhoro ncols: songkhya = rtt_column_rects(table_st, inner.x(),
+    inner.width(), selection_w, col_count, col_xs, col_ws);
+  dhoro spacing: songkhya = rtw_w(table_st, 10);
+  // vertical split: header parts from the top, footer
+  // parts from the bottom, body rows between. Exact when
+  // everything fits (upstream layout); clamped in that
+  // order when it does not.
+  dhoro top: songkhya = inner.y();
+  dhoro bottom: songkhya = inner.bottom();
+  dhoro bodlano h_top_m: songkhya = 0;
+  dhoro bodlano h_h: songkhya = 0;
+  dhoro bodlano h_bot_m: songkhya = 0;
+  jodi rtw_w(table_st, 4) == 1 {
+    dhoro header_st: songkhya = rtw_w(table_st, 3);
+    h_top_m = rtw_w(header_st, 4);
+    h_h = rtw_w(header_st, 3);
+    h_bot_m = rtw_w(header_st, 5);
+  }
+  dhoro bodlano f_top_m: songkhya = 0;
+  dhoro bodlano f_h: songkhya = 0;
+  dhoro bodlano f_bot_m: songkhya = 0;
+  jodi rtw_w(table_st, 6) == 1 {
+    dhoro footer_st: songkhya = rtw_w(table_st, 5);
+    f_top_m = rtw_w(footer_st, 4);
+    f_h = rtw_w(footer_st, 3);
+    f_bot_m = rtw_w(footer_st, 5);
+  }
+  dhoro header_y: songkhya = rtw_min(top + h_top_m, bottom);
+  dhoro header_h: songkhya = rtw_min(h_h, bottom - header_y);
+  dhoro rows_top: songkhya = rtw_min(header_y + header_h + h_bot_m,
+    bottom);
+  dhoro footer_end: songkhya = rtw_max(bottom - f_bot_m, rows_top);
+  dhoro footer_y: songkhya = rtw_max(footer_end - f_h, rows_top);
+  dhoro footer_h: songkhya = footer_end - footer_y;
+  dhoro bodlano rows_bottom: songkhya = rtw_max(footer_y - f_top_m, rows_top);
+  jodi rtw_w(table_st, 6) == 0 { rows_bottom = bottom; }
+  dhoro rows_h: songkhya = rows_bottom - rows_top;
+  // header
+  jodi rtw_w(table_st, 4) == 1 {
+    dhoro zh: songkhya = rtt_render_edge_row(buf,
+      rtw_w(table_st, 3), inner.x(), header_y, inner.width(),
+      header_h, col_xs, col_ws, ncols, spacing);
+  }
+  // body rows
+  dhoro bodlano sel_row_y: songkhya = 0 - 1;
+  dhoro bodlano sel_row_h: songkhya = 0;
+  jodi rows_n > 0 {
+    dhoro range: songkhya = rtw_buf(2);
+    dhoro zv: songkhya = rtt_visible_rows(table_st, state_st,
+      rows_h, range);
+    dhoro start: songkhya = rtw_w(range, 0);
+    dhoro end: songkhya = rtw_w(range, 1);
+    dhoro zo: songkhya = rtw_wset(state_st, 0, start);
+    dhoro bodlano y_offset: songkhya = 0;
+    dhoro bodlano i: songkhya = start;
+    jotokkhon i < end {
+      dhoro row_st: songkhya = rtt_row_at(table_st, i);
+      dhoro y: songkhya = rows_top + y_offset + rtw_w(row_st, 4);
+      dhoro bodlano row_h: songkhya = rtw_min(y + rtw_w(row_st, 3),
+        rows_bottom) - y;
+      jodi row_h < 0 { row_h = 0; }
+      dhoro row_style: Style = rtw_style_at(row_st, 6);
+      dhoro row_area: Rect = rat_rect_new(inner.x(), y,
+        inner.width(), row_h);
+      dhoro rs: songkhya = buf.set_style(&row_area, &row_style);
+      dhoro bodlano is_selected: songkhya = 0;
+      jodi selected == i { is_selected = 1; }
+      jodi is_selected == 1 {
+        jodi selection_w > 0 {
+          dhoro sel_area: Rect = rat_rect_new(inner.x(), y,
+            rtw_min(selection_w, inner.width()), row_h);
+          dhoro sss: songkhya = buf.set_style(&sel_area, &row_style);
+          dhoro sym: songkhya = rtt_render_symbol(buf, inner.x(), y,
+            selection_w, row_h, rtw_w(table_st, 25),
+            rtw_w(table_st, 26));
+        }
+      }
+      dhoro zc: songkhya = rtt_render_row_cells(buf, row_st,
+        col_xs, col_ws, ncols, spacing, y, row_h);
+      jodi is_selected == 1 {
+        sel_row_y = y;
+        sel_row_h = row_h;
+      }
+      y_offset = y_offset + rtt_row_height_with_margin(row_st);
+      i = i + 1;
+    }
+    // highlight styles after the cells: row, column, cell
+    dhoro bodlano has_col_area: songkhya = 0;
+    dhoro bodlano col_area_x: songkhya = 0;
+    dhoro bodlano col_area_w: songkhya = 0;
+    jodi sel_col >= 0 {
+      jodi sel_col < ncols {
+        has_col_area = 1;
+        col_area_x = rtw_w(col_xs, sel_col);
+        col_area_w = rtw_w(col_ws, sel_col);
+      }
+    }
+    jodi sel_row_y >= 0 {
+      dhoro hl_row: Style = rtw_style_at(table_st, 16);
+      dhoro hl_row_area: Rect = rat_rect_new(inner.x(), sel_row_y,
+        inner.width(), sel_row_h);
+      dhoro hs1: songkhya = buf.set_style(&hl_row_area, &hl_row);
+    }
+    jodi has_col_area == 1 {
+      dhoro hl_col: Style = rtw_style_at(table_st, 19);
+      dhoro hl_col_area: Rect = rat_rect_new(col_area_x, rows_top,
+        col_area_w, rows_h);
+      dhoro hs2: songkhya = buf.set_style(&hl_col_area, &hl_col);
+    }
+    jodi sel_row_y >= 0 {
+      jodi has_col_area == 1 {
+        dhoro hl_cell: Style = rtw_style_at(table_st, 22);
+        dhoro cell_area: Rect = rat_rect_new(col_area_x, sel_row_y,
+          col_area_w, sel_row_h);
+        dhoro hs3: songkhya = buf.set_style(&cell_area, &hl_cell);
+      }
+    }
+  }
+  // footer
+  jodi rtw_w(table_st, 6) == 1 {
+    dhoro zf: songkhya = rtt_render_edge_row(buf,
+      rtw_w(table_st, 5), inner.x(), footer_y, inner.width(),
+      footer_h, col_xs, col_ws, ncols, spacing);
+  }
+  ferot 1;
+}
+kaj rat_table_render(table: &Table, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rtt_table_render(table.st, buf, area, 0);
+}
+kaj rat_table_render_stateful(table: &Table, buf: &bodlano Buffer,
+    area: &Rect, state: &TableState) -> songkhya {
+  ferot rtt_table_render(table.st, buf, area, state.st);
+}
+
+// ---- table aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1 law; type names stay English, method aliases
+// omitted as in Step 1).
+kaj rat_table_cell_notun(content: &lekha) -> TableCell {
+  ferot rat_table_cell_new(content);
+}
+কাজ রাট_টেবিল_সেল_নতুন(content: &lekha) -> TableCell {
+  ferot rat_table_cell_new(content);
+}
+kaj rat_table_cell_lekha_theke(content: &Text) -> TableCell {
+  ferot rat_table_cell_from_text(content);
+}
+কাজ রাট_টেবিল_সেল_লেখা_থেকে(content: &Text) -> TableCell {
+  ferot rat_table_cell_from_text(content);
+}
+kaj rat_sari_notun() -> Row { ferot rat_row_new(); }
+কাজ রাট_সারি_নতুন() -> Row { ferot rat_row_new(); }
+kaj rat_table_notun() -> Table { ferot rat_table_new(); }
+কাজ রাট_টেবিল_নতুন() -> Table { ferot rat_table_new(); }
+kaj rat_table_state_notun() -> TableState {
+  ferot rat_table_state_new();
+}
+কাজ রাট_টেবিল_অবস্থা_নতুন() -> TableState {
+  ferot rat_table_state_new();
+}
+kaj rat_table_anko(table: &Table, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_table_render(table, buf, area);
+}
+কাজ রাট_টেবিল_লেখা_করো(table: &Table, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_table_render(table, buf, area);
+}
+kaj rat_table_state_soho_anko(table: &Table, buf: &bodlano Buffer,
+    area: &Rect, state: &TableState) -> songkhya {
+  ferot rat_table_render_stateful(table, buf, area, state);
+}
+কাজ রাট_টেবিল_অবস্থা_সহ_লেখা_করো(table: &Table,
+    buf: &bodlano Buffer, area: &Rect,
+    state: &TableState) -> songkhya {
+  ferot rat_table_render_stateful(table, buf, area, state);
+}
+

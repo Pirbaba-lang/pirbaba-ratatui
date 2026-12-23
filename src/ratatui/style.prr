@@ -1,0 +1,786 @@
+// pirbaba-ratatui internal module: style
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Style =================
+// A style is a change, not a final appearance (upstream
+// semantics): fg/bg are -1 when unset, and the add/sub
+// modifier masks say which modifiers turn on/off when
+// the style is applied. fg/bg/add_modifier/sub_modifier
+// mutate in place and return 1 (builder-style chaining
+// is by statement, since handles are not values here).
+kaj rt_style_buf() -> songkhya {
+  dhoro buf: songkhya = rt_buf(5);
+  dhoro z1: songkhya = rt_wset(buf, 0, 0 - 1);
+  dhoro z2: songkhya = rt_wset(buf, 1, 0 - 1);
+  dhoro z3: songkhya = rt_wset(buf, 4, 0 - 1);
+  ferot buf;
+}
+kaj rt_style_copy(src: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_buf();
+  jodi src != 0 {
+    dhoro z1: songkhya = rt_wset(buf, 0, rt_w(src, 0));
+    dhoro z2: songkhya = rt_wset(buf, 1, rt_w(src, 1));
+    dhoro z3: songkhya = rt_wset(buf, 2, rt_w(src, 2));
+    dhoro z4: songkhya = rt_wset(buf, 3, rt_w(src, 3));
+    dhoro z5: songkhya = rt_wset(buf, 4, rt_w(src, 4));
+  }
+  ferot buf;
+}
+// upstream Style::patch: other's set fg/bg win;
+// add' = (self.add - other.sub) + other.add;
+// sub' = (self.sub - other.add) + other.sub.
+kaj rt_style_patch_buf(self_buf: songkhya, other_buf: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_copy(self_buf);
+  jodi other_buf == 0 { ferot buf; }
+  jodi rt_w(other_buf, 0) != 0 - 1 {
+    dhoro z1: songkhya = rt_wset(buf, 0, rt_w(other_buf, 0));
+  }
+  jodi rt_w(other_buf, 1) != 0 - 1 {
+    dhoro z2: songkhya = rt_wset(buf, 1, rt_w(other_buf, 1));
+  }
+  jodi rt_w(other_buf, 4) != 0 - 1 {
+    dhoro z5: songkhya = rt_wset(buf, 4, rt_w(other_buf, 4));
+  }
+  dhoro self_add: songkhya = rt_w(buf, 2);
+  dhoro self_sub: songkhya = rt_w(buf, 3);
+  dhoro other_add: songkhya = rt_w(other_buf, 2);
+  dhoro other_sub: songkhya = rt_w(other_buf, 3);
+  dhoro z3: songkhya = rt_wset(buf, 2,
+    rt_or(rt_without(self_add, other_sub), other_add));
+  dhoro z4: songkhya = rt_wset(buf, 3,
+    rt_or(rt_without(self_sub, other_add), other_sub));
+  ferot buf;
+}
+kaj rat_style_new() -> Style {
+  ferot Style { st: rt_style_buf() };
+}
+bastobayon Style {
+  kaj fg(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 0, color);
+    ferot 1;
+  }
+  kaj bg(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 1, color);
+    ferot 1;
+  }
+  kaj set_underline_color(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 4, color);
+    ferot 1;
+  }
+  // upstream add_modifier: bits move from sub to add.
+  kaj add_modifier(&ami, bits: songkhya) -> songkhya {
+    dhoro b: songkhya = rt_clamp0(bits);
+    dhoro z1: songkhya = rt_wset(ami.st, 3, rt_without(rt_w(ami.st, 3), b));
+    dhoro z2: songkhya = rt_wset(ami.st, 2, rt_or(rt_w(ami.st, 2), b));
+    ferot 1;
+  }
+  // upstream remove_modifier: bits move from add to sub.
+  kaj sub_modifier(&ami, bits: songkhya) -> songkhya {
+    dhoro b: songkhya = rt_clamp0(bits);
+    dhoro z1: songkhya = rt_wset(ami.st, 2, rt_without(rt_w(ami.st, 2), b));
+    dhoro z2: songkhya = rt_wset(ami.st, 3, rt_or(rt_w(ami.st, 3), b));
+    ferot 1;
+  }
+  kaj patch(&ami, other: &Style) -> Style {
+    ferot Style { st: rt_style_patch_buf(ami.st, other.st) };
+  }
+  kaj has_fg(&ami) -> bul {
+    jodi rt_w(ami.st, 0) == 0 - 1 { ferot mittha; }
+    ferot sotto;
+  }
+  kaj has_bg(&ami) -> bul {
+    jodi rt_w(ami.st, 1) == 0 - 1 { ferot mittha; }
+    ferot sotto;
+  }
+  kaj fg_color(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj bg_color(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj has_underline_color(&ami) -> bul {
+    jodi rt_w(ami.st, 4) == 0 - 1 { ferot mittha; }
+    ferot sotto;
+  }
+  kaj underline_color(&ami) -> songkhya { ferot rt_w(ami.st, 4); }
+  // effective modifier mask: add without sub
+  kaj modifier(&ami) -> songkhya {
+    ferot rt_without(rt_w(ami.st, 2), rt_w(ami.st, 3));
+  }
+}
+
+// ================= Span / Line / Text =================
+kaj rt_span_buf(p: songkhya, len: songkhya, style_buf: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_buf(3);
+  dhoro z1: songkhya = rt_set_text(buf, 0, 1, p, len);
+  dhoro z2: songkhya = rt_wset(buf, 2, rt_style_copy(style_buf));
+  ferot buf;
+}
+kaj rt_span_copy(src: songkhya) -> songkhya {
+  jodi src == 0 { ferot rt_span_buf(0, 0, 0); }
+  ferot rt_span_buf(rt_w(src, 0), rt_w(src, 1), rt_w(src, 2));
+}
+kaj rat_span_new(content: &lekha) -> Span {
+  ferot Span { st: rt_span_buf(rt_lekha_ptr(content), content.doirgho(), 0) };
+}
+kaj rat_span_styled(content: &lekha, style: &Style) -> Span {
+  ferot Span { st: rt_span_buf(rt_lekha_ptr(content), content.doirgho(), style.st) };
+}
+bastobayon Span {
+  kaj width(&ami) -> songkhya {
+    ferot rt_ptr_width(rt_w(ami.st, 0), rt_w(ami.st, 1));
+  }
+  kaj content(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = rt_jog_ptr(out, rt_w(ami.st, 0), rt_w(ami.st, 1));
+    ferot sotto;
+  }
+  kaj style(&ami) -> Style {
+    ferot Style { st: rt_style_copy(rt_w(ami.st, 2)) };
+  }
+}
+kaj rt_line_buf() -> songkhya {
+  dhoro buf: songkhya = rt_buf(5);
+  dhoro z1: songkhya = rt_wset(buf, 3, RAT_ALIGN_LEFT);
+  dhoro z2: songkhya = rt_wset(buf, 4, rt_style_buf());
+  ferot buf;
+}
+kaj rt_line_push_span(buf: songkhya, span_buf: songkhya) -> songkhya {
+  dhoro rec: songkhya = rt_arr_push(buf, 0, 1);
+  dhoro z: songkhya = rt_wset(rec, 0, rt_span_copy(span_buf));
+  ferot rt_w(buf, 1);
+}
+kaj rt_line_copy(src: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_line_buf();
+  jodi src == 0 { ferot buf; }
+  dhoro z1: songkhya = rt_wset(buf, 3, rt_w(src, 3));
+  dhoro z2: songkhya = rt_wset(buf, 4, rt_style_copy(rt_w(src, 4)));
+  dhoro n: songkhya = rt_w(src, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro c: songkhya = rt_line_push_span(buf, rt_w(rt_w(src, 0) + i * 8, 0));
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj rat_line_new() -> Line {
+  ferot Line { st: rt_line_buf() };
+}
+kaj rat_line_from(content: &lekha) -> Line {
+  dhoro buf: songkhya = rt_line_buf();
+  dhoro span: songkhya = rt_span_buf(rt_lekha_ptr(content), content.doirgho(), 0);
+  dhoro c: songkhya = rt_line_push_span(buf, span);
+  ferot Line { st: buf };
+}
+bastobayon Line {
+  kaj push_span(&ami, span: &Span) -> songkhya {
+    ferot rt_line_push_span(ami.st, span.st);
+  }
+  kaj span_count(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj span_at(&ami, i: songkhya) -> Span {
+    jodi i < 0 { ferot rat_span_new(""); }
+    jodi i >= rt_w(ami.st, 1) { ferot rat_span_new(""); }
+    ferot Span { st: rt_span_copy(rt_w(rt_w(ami.st, 0) + i * 8, 0)) };
+  }
+  kaj width(&ami) -> songkhya {
+    dhoro bodlano total: songkhya = 0;
+    dhoro n: songkhya = rt_w(ami.st, 1);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro sp: songkhya = rt_w(rt_w(ami.st, 0) + i * 8, 0);
+      total = total + rt_ptr_width(rt_w(sp, 0), rt_w(sp, 1));
+      i = i + 1;
+    }
+    ferot total;
+  }
+  kaj set_alignment(&ami, a: songkhya) -> songkhya {
+    dhoro bodlano v: songkhya = RAT_ALIGN_LEFT;
+    jodi a == RAT_ALIGN_CENTER { v = RAT_ALIGN_CENTER; }
+    jodi a == RAT_ALIGN_RIGHT { v = RAT_ALIGN_RIGHT; }
+    dhoro z: songkhya = rt_wset(ami.st, 3, v);
+    ferot v;
+  }
+  kaj alignment(&ami) -> songkhya { ferot rt_w(ami.st, 3); }
+  kaj style(&ami) -> Style {
+    ferot Style { st: rt_style_copy(rt_w(ami.st, 4)) };
+  }
+  kaj set_style(&ami, style: &Style) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 4, rt_style_copy(style.st));
+    ferot 1;
+  }
+}
+kaj rt_text_buf() -> songkhya {
+  dhoro buf: songkhya = rt_buf(4);
+  dhoro z: songkhya = rt_wset(buf, 3, rt_style_buf());
+  ferot buf;
+}
+kaj rt_text_push_line(buf: songkhya, line_buf: songkhya) -> songkhya {
+  dhoro rec: songkhya = rt_arr_push(buf, 0, 1);
+  dhoro z: songkhya = rt_wset(rec, 0, rt_line_copy(line_buf));
+  ferot rt_w(buf, 1);
+}
+// upstream Text::raw line splitting (Rust str::lines):
+// "" is one empty line, a trailing newline does not add
+// a line, and a trailing carriage return is stripped
+// from each line.
+kaj rt_text_from_ptr(p: songkhya, len: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_text_buf();
+  jodi len == 0 {
+    dhoro e: songkhya = rt_line_buf();
+    dhoro c0: songkhya = rt_text_push_line(buf, e);
+    ferot buf;
+  }
+  dhoro bodlano start: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i <= len {
+    dhoro bodlano at_end: bul = mittha;
+    jodi i == len { at_end = sotto; }
+    dhoro bodlano is_nl: bul = mittha;
+    jodi i < len {
+      jodi rt_b(p, i) == 10 { is_nl = sotto; }
+    }
+    dhoro bodlano emit: bul = mittha;
+    jodi is_nl { emit = sotto; }
+    jodi at_end {
+      jodi start < len { emit = sotto; }
+    }
+    jodi emit {
+      dhoro bodlano end: songkhya = i;
+      jodi end > start {
+        jodi rt_b(p, end - 1) == 13 { end = end - 1; }
+      }
+      dhoro line: songkhya = rt_line_buf();
+      dhoro span: songkhya = rt_span_buf(p + start, end - start, 0);
+      dhoro c1: songkhya = rt_line_push_span(line, span);
+      dhoro c2: songkhya = rt_text_push_line(buf, line);
+      start = i + 1;
+    }
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj rat_text_new() -> Text {
+  ferot Text { st: rt_text_buf() };
+}
+kaj rat_text_from(content: &lekha) -> Text {
+  ferot Text { st: rt_text_from_ptr(rt_lekha_ptr(content), content.doirgho()) };
+}
+bastobayon Text {
+  kaj push_line(&ami, line: &Line) -> songkhya {
+    ferot rt_text_push_line(ami.st, line.st);
+  }
+  kaj line_count(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj line_at(&ami, i: songkhya) -> Line {
+    jodi i < 0 { ferot rat_line_new(); }
+    jodi i >= rt_w(ami.st, 1) { ferot rat_line_new(); }
+    ferot Line { st: rt_line_copy(rt_w(rt_w(ami.st, 0) + i * 8, 0)) };
+  }
+  // widest line, like upstream Text::width
+  kaj width(&ami) -> songkhya {
+    dhoro bodlano best: songkhya = 0;
+    dhoro n: songkhya = rt_w(ami.st, 1);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro ln: songkhya = rt_w(rt_w(ami.st, 0) + i * 8, 0);
+      dhoro bodlano lw: songkhya = 0;
+      dhoro sn: songkhya = rt_w(ln, 1);
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < sn {
+        dhoro sp: songkhya = rt_w(rt_w(ln, 0) + j * 8, 0);
+        lw = lw + rt_ptr_width(rt_w(sp, 0), rt_w(sp, 1));
+        j = j + 1;
+      }
+      jodi lw > best { best = lw; }
+      i = i + 1;
+    }
+    ferot best;
+  }
+  kaj height(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+}
+
+// ---- style copy helpers for the Stylize shorthands ----
+// Upstream Stylize returns a modified copy and leaves
+// the original alone; these build the new style buffer
+// (fg/bg set, modifier bits moved between add and sub
+// exactly like Style::add_modifier / remove_modifier).
+kaj rt_style_with_fg(src: songkhya, color: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_copy(src);
+  dhoro z: songkhya = rt_wset(buf, 0, color);
+  ferot buf;
+}
+kaj rt_style_with_bg(src: songkhya, color: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_copy(src);
+  dhoro z: songkhya = rt_wset(buf, 1, color);
+  ferot buf;
+}
+kaj rt_style_with_add(src: songkhya, bits: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_copy(src);
+  dhoro b: songkhya = rt_clamp0(bits);
+  dhoro z1: songkhya = rt_wset(buf, 3, rt_without(rt_w(buf, 3), b));
+  dhoro z2: songkhya = rt_wset(buf, 2, rt_or(rt_w(buf, 2), b));
+  ferot buf;
+}
+kaj rt_style_with_remove(src: songkhya, bits: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_style_copy(src);
+  dhoro b: songkhya = rt_clamp0(bits);
+  dhoro z1: songkhya = rt_wset(buf, 2, rt_without(rt_w(buf, 2), b));
+  dhoro z2: songkhya = rt_wset(buf, 3, rt_or(rt_w(buf, 3), b));
+  ferot buf;
+}
+// upstream Style::reset: fg/bg/underline Reset, add
+// empty, sub = every modifier. This port models the
+// nine RAT_MOD_* bits, so sub is their union (511);
+// upstream Modifier::all() also carries the underline
+// variant bits, which this port does not model yet.
+kaj rt_style_reset_buf() -> songkhya {
+  dhoro buf: songkhya = rt_buf(5);
+  dhoro z1: songkhya = rt_wset(buf, 0, RAT_COLOR_RESET);
+  dhoro z2: songkhya = rt_wset(buf, 1, RAT_COLOR_RESET);
+  dhoro z3: songkhya = rt_wset(buf, 2, 0);
+  dhoro z4: songkhya = rt_wset(buf, 3, 511);
+  dhoro z5: songkhya = rt_wset(buf, 4, RAT_COLOR_RESET);
+  ferot buf;
+}
+kaj rt_span_with_style_buf(span_buf: songkhya, style_buf: songkhya) -> songkhya {
+  jodi span_buf == 0 { ferot rt_span_buf(0, 0, style_buf); }
+  ferot rt_span_buf(rt_w(span_buf, 0), rt_w(span_buf, 1), style_buf);
+}
+kaj rt_line_with_style_buf(line_buf: songkhya, style_buf: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_line_copy(line_buf);
+  dhoro z: songkhya = rt_wset(buf, 4, rt_style_copy(style_buf));
+  ferot buf;
+}
+kaj rt_text_copy(src: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_text_buf();
+  jodi src == 0 { ferot buf; }
+  dhoro z1: songkhya = rt_wset(buf, 3, rt_style_copy(rt_w(src, 3)));
+  dhoro n: songkhya = rt_w(src, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro c: songkhya = rt_text_push_line(buf, rt_w(rt_w(src, 0) + i * 8, 0));
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj rt_text_with_style_buf(text_buf: songkhya, style_buf: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_text_copy(text_buf);
+  dhoro z: songkhya = rt_wset(buf, 3, rt_style_copy(style_buf));
+  ferot buf;
+}
+// Text style accessors (upstream Text.style field; the
+// word was reserved in the Text layout). Note the
+// Paragraph renderer does not yet apply the text style
+// to the whole area the way upstream Text::render
+// does; the style is stored and readable here.
+kaj rat_text_style(text: &Text) -> Style {
+  ferot Style { st: rt_style_copy(rt_w(text.st, 3)) };
+}
+kaj rat_text_set_style(text: &bodlano Text, style: &Style) -> songkhya {
+  dhoro z: songkhya = rt_wset(text.st, 3, rt_style_copy(style.st));
+  ferot 1;
+}
+
+// ---- Masked (upstream text::Masked) ----
+// Free functions over the value string; no handle type
+// and the original value is NOT retained (upstream
+// Masked keeps it and even shows it in Debug; not
+// keeping a secret around is the deliberate divergence
+// here). The mask is the first codepoint of the mask
+// string (upstream takes a char); an empty or invalid
+// mask falls back to '*'. The masked form repeats the
+// mask once per CODEPOINT of the value -- upstream
+// Masked::value maps over chars(), so a combining
+// sequence counts per codepoint, not per grapheme --
+// and the width is mask width times codepoint count.
+// An invalid UTF-8 byte in the value counts as one
+// codepoint (upstream strings are always valid UTF-8).
+kaj rt_codepoint_count(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano n: songkhya = 0;
+  jotokkhon i < len {
+    dhoro d: songkhya = rt_utf8_decode(p, len, i);
+    jodi d < 0 {
+      i = i + 1;
+    } nahole {
+      i = i + (d % 4) + 1;
+    }
+    n = n + 1;
+  }
+  ferot n;
+}
+// mask byte pointer/length packed as ptr, with the
+// length recomputed by rt_mask_len; empty/invalid
+// mask means the "*" literal.
+kaj rt_mask_ptr(mask: &lekha) -> songkhya {
+  jodi mask.doirgho() == 0 { ferot rt_lekha_ptr("*"); }
+  dhoro d: songkhya = rt_utf8_decode(rt_lekha_ptr(mask), mask.doirgho(), 0);
+  jodi d < 0 { ferot rt_lekha_ptr("*"); }
+  ferot rt_lekha_ptr(mask);
+}
+kaj rt_mask_len(mask: &lekha) -> songkhya {
+  jodi mask.doirgho() == 0 { ferot 1; }
+  dhoro d: songkhya = rt_utf8_decode(rt_lekha_ptr(mask), mask.doirgho(), 0);
+  jodi d < 0 { ferot 1; }
+  ferot (d % 4) + 1;
+}
+kaj rt_mask_cp(mask: &lekha) -> songkhya {
+  jodi mask.doirgho() == 0 { ferot 42; }
+  dhoro d: songkhya = rt_utf8_decode(rt_lekha_ptr(mask), mask.doirgho(), 0);
+  jodi d < 0 { ferot 42; }
+  ferot d / 4;
+}
+// fresh buffer holding the masked bytes; the byte
+// length is count * mask byte length (callers recompute
+// it the same way, so no pair return is needed).
+kaj rt_masked_buf(value: &lekha, mask: &lekha) -> songkhya {
+  dhoro count: songkhya = rt_codepoint_count(rt_lekha_ptr(value), value.doirgho());
+  dhoro mp: songkhya = rt_mask_ptr(mask);
+  dhoro ml: songkhya = rt_mask_len(mask);
+  dhoro buf: songkhya = boraddo(count * ml + 1);
+  jodi buf == 0 { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < count {
+    jodi ml > 0 { onirapod { dhoro c: songkhya = memkopi(buf + i * ml, mp, ml); } }
+    i = i + 1;
+  }
+  onirapod { dhoro z: songkhya = lekho8(buf, count * ml, 0); }
+  ferot buf;
+}
+kaj rt_masked_len(value: &lekha, mask: &lekha) -> songkhya {
+  dhoro count: songkhya = rt_codepoint_count(rt_lekha_ptr(value), value.doirgho());
+  ferot count * rt_mask_len(mask);
+}
+// append the masked form to out (upstream
+// Masked::value / Display); sotto always.
+kaj rat_masked_value(value: &lekha, mask: &lekha, out: &bodlano nijlekha) -> bul {
+  dhoro buf: songkhya = rt_masked_buf(value, mask);
+  dhoro z: songkhya = rt_jog_ptr(out, buf, rt_masked_len(value, mask));
+  ferot sotto;
+}
+kaj rat_masked_width(value: &lekha, mask: &lekha) -> songkhya {
+  dhoro count: songkhya = rt_codepoint_count(rt_lekha_ptr(value), value.doirgho());
+  ferot count * rat_char_width(rt_mask_cp(mask));
+}
+kaj rat_masked_span(value: &lekha, mask: &lekha) -> Span {
+  dhoro buf: songkhya = rt_masked_buf(value, mask);
+  ferot Span { st: rt_span_buf(buf, rt_masked_len(value, mask), 0) };
+}
+// upstream From<Masked> for Text: one line, unstyled.
+kaj rat_masked_text(value: &lekha, mask: &lekha) -> Text {
+  dhoro buf: songkhya = rt_text_buf();
+  dhoro line: songkhya = rt_line_buf();
+  dhoro span: songkhya = rt_span_buf(rt_masked_buf(value, mask),
+    rt_masked_len(value, mask), 0);
+  dhoro c1: songkhya = rt_line_push_span(line, span);
+  dhoro c2: songkhya = rt_text_push_line(buf, line);
+  ferot Text { st: buf };
+}
+
+// ---- Stylize shorthand helpers (upstream style::Stylize) ----
+// rat_<type>_fg/bg/reset/add_modifier/remove_modifier
+// plus the nine modifier shorthands for Style, Span,
+// Line and Text, and the sixteen named-color fg/bg
+// shorthands for Span (rat_span_red, rat_span_on_blue,
+// ...). Each returns a modified copy; the argument is
+// unchanged, as upstream. For Line/Text the shorthand
+// sets the line/text style (upstream Styled set_style),
+// it does not restyle the spans inside. Not covered:
+// not_<modifier> forms (use remove_modifier), color
+// shorthands for Line/Text/Style (use fg/bg), the
+// underline-variant modifiers (not modelled yet), and
+// Stylize for widgets / &str (rat_span_* on a span made
+// with rat_span_new is the &str equivalent).
+kaj rat_style_fg(style: &Style, color: songkhya) -> Style {
+  ferot Style { st: rt_style_with_fg(style.st, color) };
+}
+kaj rat_style_bg(style: &Style, color: songkhya) -> Style {
+  ferot Style { st: rt_style_with_bg(style.st, color) };
+}
+kaj rat_style_reset(style: &Style) -> Style {
+  ferot Style { st: rt_style_reset_buf() };
+}
+kaj rat_style_add_modifier(style: &Style, bits: songkhya) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, bits) };
+}
+kaj rat_style_remove_modifier(style: &Style, bits: songkhya) -> Style {
+  ferot Style { st: rt_style_with_remove(style.st, bits) };
+}
+kaj rat_style_bold(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_BOLD) };
+}
+kaj rat_style_dim(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_DIM) };
+}
+kaj rat_style_italic(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_ITALIC) };
+}
+kaj rat_style_underlined(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_UNDERLINED) };
+}
+kaj rat_style_slow_blink(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_SLOW_BLINK) };
+}
+kaj rat_style_rapid_blink(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_RAPID_BLINK) };
+}
+kaj rat_style_reversed(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_REVERSED) };
+}
+kaj rat_style_hidden(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_HIDDEN) };
+}
+kaj rat_style_crossed_out(style: &Style) -> Style {
+  ferot Style { st: rt_style_with_add(style.st, RAT_MOD_CROSSED_OUT) };
+}
+kaj rat_span_fg(span: &Span, color: songkhya) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_fg(rt_w(span.st, 2), color)) };
+}
+kaj rat_span_bg(span: &Span, color: songkhya) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_bg(rt_w(span.st, 2), color)) };
+}
+kaj rat_span_reset(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_reset_buf()) };
+}
+kaj rat_span_add_modifier(span: &Span, bits: songkhya) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), bits)) };
+}
+kaj rat_span_remove_modifier(span: &Span, bits: songkhya) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_remove(rt_w(span.st, 2), bits)) };
+}
+kaj rat_span_bold(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_BOLD)) };
+}
+kaj rat_span_dim(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_DIM)) };
+}
+kaj rat_span_italic(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_ITALIC)) };
+}
+kaj rat_span_underlined(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_span_slow_blink(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_span_rapid_blink(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_span_reversed(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_REVERSED)) };
+}
+kaj rat_span_hidden(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_HIDDEN)) };
+}
+kaj rat_span_crossed_out(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st, rt_style_with_add(rt_w(span.st, 2), RAT_MOD_CROSSED_OUT)) };
+}
+kaj rat_line_fg(line: &Line, color: songkhya) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_fg(rt_w(line.st, 4), color)) };
+}
+kaj rat_line_bg(line: &Line, color: songkhya) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_bg(rt_w(line.st, 4), color)) };
+}
+kaj rat_line_reset(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_reset_buf()) };
+}
+kaj rat_line_add_modifier(line: &Line, bits: songkhya) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), bits)) };
+}
+kaj rat_line_remove_modifier(line: &Line, bits: songkhya) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_remove(rt_w(line.st, 4), bits)) };
+}
+kaj rat_line_bold(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_BOLD)) };
+}
+kaj rat_line_dim(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_DIM)) };
+}
+kaj rat_line_italic(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_ITALIC)) };
+}
+kaj rat_line_underlined(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_line_slow_blink(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_line_rapid_blink(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_line_reversed(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_REVERSED)) };
+}
+kaj rat_line_hidden(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_HIDDEN)) };
+}
+kaj rat_line_crossed_out(line: &Line) -> Line {
+  ferot Line { st: rt_line_with_style_buf(line.st, rt_style_with_add(rt_w(line.st, 4), RAT_MOD_CROSSED_OUT)) };
+}
+kaj rat_text_fg(text: &Text, color: songkhya) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_fg(rt_w(text.st, 3), color)) };
+}
+kaj rat_text_bg(text: &Text, color: songkhya) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_bg(rt_w(text.st, 3), color)) };
+}
+kaj rat_text_reset(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_reset_buf()) };
+}
+kaj rat_text_add_modifier(text: &Text, bits: songkhya) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), bits)) };
+}
+kaj rat_text_remove_modifier(text: &Text, bits: songkhya) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_remove(rt_w(text.st, 3), bits)) };
+}
+kaj rat_text_bold(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_BOLD)) };
+}
+kaj rat_text_dim(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_DIM)) };
+}
+kaj rat_text_italic(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_ITALIC)) };
+}
+kaj rat_text_underlined(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_UNDERLINED)) };
+}
+kaj rat_text_slow_blink(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_SLOW_BLINK)) };
+}
+kaj rat_text_rapid_blink(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_RAPID_BLINK)) };
+}
+kaj rat_text_reversed(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_REVERSED)) };
+}
+kaj rat_text_hidden(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_HIDDEN)) };
+}
+kaj rat_text_crossed_out(text: &Text) -> Text {
+  ferot Text { st: rt_text_with_style_buf(text.st, rt_style_with_add(rt_w(text.st, 3), RAT_MOD_CROSSED_OUT)) };
+}
+kaj rat_span_black(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_BLACK)) };
+}
+kaj rat_span_on_black(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_BLACK)) };
+}
+kaj rat_span_red(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_RED)) };
+}
+kaj rat_span_on_red(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_RED)) };
+}
+kaj rat_span_green(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_GREEN)) };
+}
+kaj rat_span_on_green(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_GREEN)) };
+}
+kaj rat_span_yellow(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_YELLOW)) };
+}
+kaj rat_span_on_yellow(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_YELLOW)) };
+}
+kaj rat_span_blue(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_BLUE)) };
+}
+kaj rat_span_on_blue(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_BLUE)) };
+}
+kaj rat_span_magenta(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_span_on_magenta(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_MAGENTA)) };
+}
+kaj rat_span_cyan(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_CYAN)) };
+}
+kaj rat_span_on_cyan(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_CYAN)) };
+}
+kaj rat_span_gray(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_GRAY)) };
+}
+kaj rat_span_on_gray(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_GRAY)) };
+}
+kaj rat_span_dark_gray(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_span_on_dark_gray(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_DARKGRAY)) };
+}
+kaj rat_span_light_red(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_span_on_light_red(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTRED)) };
+}
+kaj rat_span_light_green(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_span_on_light_green(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTGREEN)) };
+}
+kaj rat_span_light_yellow(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_span_on_light_yellow(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTYELLOW)) };
+}
+kaj rat_span_light_blue(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_span_on_light_blue(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTBLUE)) };
+}
+kaj rat_span_light_magenta(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_span_on_light_magenta(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTMAGENTA)) };
+}
+kaj rat_span_light_cyan(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_span_on_light_cyan(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_LIGHTCYAN)) };
+}
+kaj rat_span_white(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_fg(rt_w(span.st, 2), RAT_COLOR_WHITE)) };
+}
+kaj rat_span_on_white(span: &Span) -> Span {
+  ferot Span { st: rt_span_with_style_buf(span.st,
+    rt_style_with_bg(rt_w(span.st, 2), RAT_COLOR_WHITE)) };
+}
+

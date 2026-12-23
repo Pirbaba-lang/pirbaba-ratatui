@@ -8695,5 +8695,374 @@ kaj cases_step8() -> songkhya {
   t = t + 1; p = p + eq_num("s8 alias viewport",
     alias_term.area().width() + alias_term2.area().width(), 10);
 
+  // ---- Step 10: widget style storage is lossless ----
+  // Underline colour and sub_modifier stored on a widget
+  // survive storage and apply at render (upstream
+  // Style::patch / Cell::set_style: a set underline
+  // colour wins, sub removes bits from the cell under
+  // it). Sub cases pre-fill the buffer bold+underlined,
+  // so the widget style must remove BOLD and leave
+  // UNDERLINED. Widget style setters return no getter
+  // (upstream has none either), so round-trip proof is
+  // the rendered cell, plus SparklineBar::get_style.
+  dhoro bodlano s10_pre: Style = rat_style_new();
+  z = s10_pre.add_modifier(RAT_MOD_BOLD + RAT_MOD_UNDERLINED);
+
+  // Block: style underline (named interior, RGB border)
+  dhoro bodlano s10_blk_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_area10x3: Rect = rat_rect_new(0, 0, 10, 3);
+  dhoro bodlano s10_blk: Block = rat_block_new();
+  z = s10_blk.borders(RAT_BORDER_ALL);
+  dhoro bodlano s10_blk_style: Style = rat_style_new();
+  z = s10_blk_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_blk_style.set_underline_color(
+    rat_color_named(RAT_COLOR_RED));
+  z = s10_blk.style(&s10_blk_style);
+  z = s10_blk.render(&bodlano s10_blk_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 block underline named",
+    s10_blk_buf.cell_underline_color(5, 1),
+    rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano s10_blk2_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_blk2: Block = rat_block_new();
+  z = s10_blk2.borders(RAT_BORDER_ALL);
+  dhoro bodlano s10_blk2_style: Style = rat_style_new();
+  z = s10_blk2_style.set_underline_color(rat_color_rgb(10, 20, 30));
+  z = s10_blk2.style(&s10_blk2_style);
+  z = s10_blk2.render(&bodlano s10_blk2_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 block underline rgb border",
+    s10_blk2_buf.cell_underline_color(0, 0),
+    rat_color_rgb(10, 20, 30));
+  // Block: sub_modifier removes bold under the fill
+  dhoro bodlano s10_blk3_buf: Buffer = rat_buffer_empty(10, 3);
+  z = s10_blk3_buf.set_style(&s10_area10x3, &s10_pre);
+  dhoro bodlano s10_blk3: Block = rat_block_new();
+  z = s10_blk3.borders(RAT_BORDER_ALL);
+  dhoro bodlano s10_sub_bold: Style = rat_style_new();
+  z = s10_sub_bold.sub_modifier(RAT_MOD_BOLD);
+  z = s10_blk3.style(&s10_sub_bold);
+  z = s10_blk3.render(&bodlano s10_blk3_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 block sub bold",
+    s10_blk3_buf.cell_modifier(5, 1), RAT_MOD_UNDERLINED);
+  // Block: border_style underline (indexed) stays on
+  // the border, interior unset
+  dhoro bodlano s10_blk4_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_blk4: Block = rat_block_new();
+  z = s10_blk4.borders(RAT_BORDER_ALL);
+  dhoro bodlano s10_border_style: Style = rat_style_new();
+  z = s10_border_style.set_underline_color(rat_color_indexed(200));
+  z = s10_blk4.border_style(&s10_border_style);
+  z = s10_blk4.render(&bodlano s10_blk4_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 block border underline indexed",
+    s10_blk4_buf.cell_underline_color(0, 0),
+    rat_color_indexed(200));
+  t = t + 1; p = p + eq_num("s10 block border underline interior",
+    s10_blk4_buf.cell_underline_color(5, 1), 0 - 1);
+  // Block: add + sub + underline in one stored style
+  dhoro bodlano s10_blk5_buf: Buffer = rat_buffer_empty(10, 3);
+  z = s10_blk5_buf.set_style(&s10_area10x3, &s10_pre);
+  dhoro bodlano s10_blk5: Block = rat_block_new();
+  z = s10_blk5.borders(RAT_BORDER_ALL);
+  dhoro bodlano s10_combo: Style = rat_style_new();
+  z = s10_combo.add_modifier(RAT_MOD_ITALIC);
+  z = s10_combo.sub_modifier(RAT_MOD_BOLD);
+  z = s10_combo.set_underline_color(
+    rat_color_named(RAT_COLOR_GREEN));
+  z = s10_blk5.style(&s10_combo);
+  z = s10_blk5.render(&bodlano s10_blk5_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 block combo modifier",
+    s10_blk5_buf.cell_modifier(5, 1),
+    RAT_MOD_ITALIC + RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("s10 block combo underline",
+    s10_blk5_buf.cell_underline_color(5, 1),
+    rat_color_named(RAT_COLOR_GREEN));
+
+  // Paragraph: style underline RGB on text and fill
+  dhoro bodlano s10_para_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano s10_area10x2: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano s10_para: Paragraph = rat_paragraph_new("hello");
+  dhoro bodlano s10_para_style: Style = rat_style_new();
+  z = s10_para_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_para_style.set_underline_color(rat_color_rgb(1, 2, 3));
+  z = s10_para.style(&s10_para_style);
+  z = s10_para.render(&bodlano s10_para_buf, &s10_area10x2);
+  t = t + 1; p = p + eq_num("s10 paragraph underline rgb text",
+    s10_para_buf.cell_underline_color(0, 0),
+    rat_color_rgb(1, 2, 3));
+  t = t + 1; p = p + eq_num("s10 paragraph underline rgb fill",
+    s10_para_buf.cell_underline_color(9, 1),
+    rat_color_rgb(1, 2, 3));
+  // Paragraph: sub_modifier on text and fill
+  dhoro bodlano s10_para2_buf: Buffer = rat_buffer_empty(10, 2);
+  z = s10_para2_buf.set_style(&s10_area10x2, &s10_pre);
+  dhoro bodlano s10_para2: Paragraph = rat_paragraph_new("hi");
+  z = s10_para2.style(&s10_sub_bold);
+  z = s10_para2.render(&bodlano s10_para2_buf, &s10_area10x2);
+  t = t + 1; p = p + eq_num("s10 paragraph sub bold text",
+    s10_para2_buf.cell_modifier(0, 0), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("s10 paragraph sub bold fill",
+    s10_para2_buf.cell_modifier(9, 1), RAT_MOD_UNDERLINED);
+  // Paragraph: fg and indexed underline together
+  dhoro bodlano s10_para3_buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano s10_area10x1: Rect = rat_rect_new(0, 0, 10, 1);
+  dhoro bodlano s10_para3: Paragraph = rat_paragraph_new("hi");
+  dhoro bodlano s10_para3_style: Style = rat_style_new();
+  z = s10_para3_style.fg(rat_color_named(RAT_COLOR_GREEN));
+  z = s10_para3_style.set_underline_color(rat_color_indexed(123));
+  z = s10_para3.style(&s10_para3_style);
+  z = s10_para3.render(&bodlano s10_para3_buf, &s10_area10x1);
+  t = t + 1; p = p + eq_num("s10 paragraph underline indexed",
+    s10_para3_buf.cell_underline_color(0, 0),
+    rat_color_indexed(123));
+  t = t + 1; p = p + eq_num("s10 paragraph underline keeps fg",
+    s10_para3_buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+
+  // List: style underline indexed on items and fill
+  dhoro bodlano s10_list_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_list: List = rat_list_new();
+  z = s10_list.push_text("one");
+  z = s10_list.push_text("two");
+  dhoro bodlano s10_list_style: Style = rat_style_new();
+  z = s10_list_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_list_style.set_underline_color(rat_color_indexed(99));
+  z = s10_list.style(&s10_list_style);
+  z = s10_list.render(&bodlano s10_list_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 list underline indexed item",
+    s10_list_buf.cell_underline_color(0, 0),
+    rat_color_indexed(99));
+  t = t + 1; p = p + eq_num("s10 list underline indexed fill",
+    s10_list_buf.cell_underline_color(9, 2),
+    rat_color_indexed(99));
+  // List: sub_modifier on items and fill
+  dhoro bodlano s10_list2_buf: Buffer = rat_buffer_empty(10, 3);
+  z = s10_list2_buf.set_style(&s10_area10x3, &s10_pre);
+  dhoro bodlano s10_list2: List = rat_list_new();
+  z = s10_list2.push_text("one");
+  z = s10_list2.push_text("two");
+  z = s10_list2.style(&s10_sub_bold);
+  z = s10_list2.render(&bodlano s10_list2_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 list sub bold item",
+    s10_list2_buf.cell_modifier(0, 0), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("s10 list sub bold fill",
+    s10_list2_buf.cell_modifier(9, 2), RAT_MOD_UNDERLINED);
+  // List: highlight_style underline on the selected
+  // row only
+  dhoro bodlano s10_list3_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_list3: List = rat_list_new();
+  z = s10_list3.push_text("one");
+  z = s10_list3.push_text("two");
+  dhoro bodlano s10_hl_style: Style = rat_style_new();
+  z = s10_hl_style.set_underline_color(
+    rat_color_named(RAT_COLOR_MAGENTA));
+  z = s10_list3.highlight_style(&s10_hl_style);
+  dhoro bodlano s10_list_state: ListState = rat_list_state_new();
+  z = s10_list_state.select(1);
+  z = rat_list_render_stateful(&s10_list3,
+    &bodlano s10_list3_buf, &s10_area10x3, &s10_list_state);
+  t = t + 1; p = p + eq_num("s10 list highlight underline",
+    s10_list3_buf.cell_underline_color(0, 1),
+    rat_color_named(RAT_COLOR_MAGENTA));
+  t = t + 1; p = p + eq_num("s10 list highlight underline other",
+    s10_list3_buf.cell_underline_color(0, 0), 0 - 1);
+  // List: item style underline patches over list style
+  dhoro bodlano s10_list4_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano s10_item: ListItem = rat_list_item_new("one");
+  dhoro bodlano s10_item_style: Style = rat_style_new();
+  z = s10_item_style.set_underline_color(
+    rat_color_named(RAT_COLOR_CYAN));
+  z = s10_item.style(&s10_item_style);
+  dhoro bodlano s10_list4: List = rat_list_new();
+  z = s10_list4.push_item(&s10_item);
+  z = s10_list4.render(&bodlano s10_list4_buf, &s10_area10x3);
+  t = t + 1; p = p + eq_num("s10 list item underline",
+    s10_list4_buf.cell_underline_color(0, 0),
+    rat_color_named(RAT_COLOR_CYAN));
+
+  // Table: style underline named on cells and fill
+  dhoro bodlano s10_tbl_buf: Buffer = rat_buffer_empty(11, 2);
+  dhoro bodlano s10_area11x2: Rect = rat_rect_new(0, 0, 11, 2);
+  dhoro bodlano s10_row: Row = rat_row_new();
+  z = s10_row.push_text("aa");
+  z = s10_row.push_text("bb");
+  dhoro bodlano s10_tbl: Table = rat_table_new();
+  z = s10_tbl.push_row(&s10_row);
+  z = s10_tbl.add_width_length(5);
+  z = s10_tbl.add_width_length(5);
+  dhoro bodlano s10_tbl_style: Style = rat_style_new();
+  z = s10_tbl_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_tbl_style.set_underline_color(
+    rat_color_named(RAT_COLOR_BLUE));
+  z = s10_tbl.style(&s10_tbl_style);
+  z = s10_tbl.render(&bodlano s10_tbl_buf, &s10_area11x2);
+  t = t + 1; p = p + eq_num("s10 table underline named cell",
+    s10_tbl_buf.cell_underline_color(0, 0),
+    rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("s10 table underline named fill",
+    s10_tbl_buf.cell_underline_color(10, 1),
+    rat_color_named(RAT_COLOR_BLUE));
+  // Table: sub_modifier on cells and fill
+  dhoro bodlano s10_tbl2_buf: Buffer = rat_buffer_empty(11, 2);
+  z = s10_tbl2_buf.set_style(&s10_area11x2, &s10_pre);
+  dhoro bodlano s10_row2: Row = rat_row_new();
+  z = s10_row2.push_text("aa");
+  z = s10_row2.push_text("bb");
+  dhoro bodlano s10_tbl2: Table = rat_table_new();
+  z = s10_tbl2.push_row(&s10_row2);
+  z = s10_tbl2.add_width_length(5);
+  z = s10_tbl2.add_width_length(5);
+  z = s10_tbl2.style(&s10_sub_bold);
+  z = s10_tbl2.render(&bodlano s10_tbl2_buf, &s10_area11x2);
+  t = t + 1; p = p + eq_num("s10 table sub bold cell",
+    s10_tbl2_buf.cell_modifier(0, 0), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("s10 table sub bold fill",
+    s10_tbl2_buf.cell_modifier(10, 1), RAT_MOD_UNDERLINED);
+  // Table: row style underline RGB, next row unset
+  dhoro bodlano s10_tbl3_buf: Buffer = rat_buffer_empty(11, 2);
+  dhoro bodlano s10_row3: Row = rat_row_new();
+  z = s10_row3.push_text("aa");
+  z = s10_row3.push_text("bb");
+  dhoro bodlano s10_row_style: Style = rat_style_new();
+  z = s10_row_style.set_underline_color(rat_color_rgb(9, 8, 7));
+  z = s10_row3.style(&s10_row_style);
+  dhoro bodlano s10_row4: Row = rat_row_new();
+  z = s10_row4.push_text("cc");
+  z = s10_row4.push_text("dd");
+  dhoro bodlano s10_tbl3: Table = rat_table_new();
+  z = s10_tbl3.push_row(&s10_row3);
+  z = s10_tbl3.push_row(&s10_row4);
+  z = s10_tbl3.add_width_length(5);
+  z = s10_tbl3.add_width_length(5);
+  z = s10_tbl3.render(&bodlano s10_tbl3_buf, &s10_area11x2);
+  t = t + 1; p = p + eq_num("s10 table row underline rgb",
+    s10_tbl3_buf.cell_underline_color(0, 0),
+    rat_color_rgb(9, 8, 7));
+  t = t + 1; p = p + eq_num("s10 table row underline other",
+    s10_tbl3_buf.cell_underline_color(0, 1), 0 - 1);
+  // Table: cell style underline indexed, neighbour unset
+  dhoro bodlano s10_tbl4_buf: Buffer = rat_buffer_empty(11, 2);
+  dhoro bodlano s10_cell: TableCell = rat_table_cell_new("aa");
+  dhoro bodlano s10_cell_style: Style = rat_style_new();
+  z = s10_cell_style.set_underline_color(rat_color_indexed(77));
+  z = s10_cell.style(&s10_cell_style);
+  dhoro bodlano s10_row5: Row = rat_row_new();
+  z = s10_row5.push_cell(&s10_cell);
+  z = s10_row5.push_text("bb");
+  dhoro bodlano s10_tbl4: Table = rat_table_new();
+  z = s10_tbl4.push_row(&s10_row5);
+  z = s10_tbl4.add_width_length(5);
+  z = s10_tbl4.add_width_length(5);
+  z = s10_tbl4.render(&bodlano s10_tbl4_buf, &s10_area11x2);
+  t = t + 1; p = p + eq_num("s10 table cell underline indexed",
+    s10_tbl4_buf.cell_underline_color(0, 0),
+    rat_color_indexed(77));
+  t = t + 1; p = p + eq_num("s10 table cell underline other",
+    s10_tbl4_buf.cell_underline_color(6, 0), 0 - 1);
+
+  // Tabs: style underline named on title and padding
+  dhoro bodlano s10_tabs_buf: Buffer = rat_buffer_empty(20, 1);
+  dhoro bodlano s10_area20x1: Rect = rat_rect_new(0, 0, 20, 1);
+  dhoro bodlano s10_tabs: Tabs = rat_tabs_new();
+  z = s10_tabs.push_title("Tab1");
+  z = s10_tabs.push_title("Tab2");
+  z = s10_tabs.select(0 - 1);
+  dhoro bodlano s10_tabs_style: Style = rat_style_new();
+  z = s10_tabs_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_tabs_style.set_underline_color(
+    rat_color_named(RAT_COLOR_YELLOW));
+  z = s10_tabs.style(&s10_tabs_style);
+  z = s10_tabs.render(&bodlano s10_tabs_buf, &s10_area20x1);
+  t = t + 1; p = p + eq_num("s10 tabs underline named title",
+    s10_tabs_buf.cell_underline_color(1, 0),
+    rat_color_named(RAT_COLOR_YELLOW));
+  t = t + 1; p = p + eq_num("s10 tabs underline named padding",
+    s10_tabs_buf.cell_underline_color(0, 0),
+    rat_color_named(RAT_COLOR_YELLOW));
+  // Tabs: sub_modifier on the title
+  dhoro bodlano s10_tabs2_buf: Buffer = rat_buffer_empty(20, 1);
+  z = s10_tabs2_buf.set_style(&s10_area20x1, &s10_pre);
+  dhoro bodlano s10_tabs2: Tabs = rat_tabs_new();
+  z = s10_tabs2.push_title("Tab1");
+  z = s10_tabs2.push_title("Tab2");
+  z = s10_tabs2.select(0 - 1);
+  z = s10_tabs2.style(&s10_sub_bold);
+  z = s10_tabs2.render(&bodlano s10_tabs2_buf, &s10_area20x1);
+  t = t + 1; p = p + eq_num("s10 tabs sub bold title",
+    s10_tabs2_buf.cell_modifier(1, 0), RAT_MOD_UNDERLINED);
+  // Tabs: highlight_style underline on selected title
+  // only (Tab2 title starts at x 8)
+  dhoro bodlano s10_tabs3_buf: Buffer = rat_buffer_empty(20, 1);
+  dhoro bodlano s10_tabs3: Tabs = rat_tabs_new();
+  z = s10_tabs3.push_title("Tab1");
+  z = s10_tabs3.push_title("Tab2");
+  dhoro bodlano s10_tabs_hl: Style = rat_style_new();
+  z = s10_tabs_hl.set_underline_color(
+    rat_color_named(RAT_COLOR_LIGHTRED));
+  z = s10_tabs3.highlight_style(&s10_tabs_hl);
+  z = s10_tabs3.render(&bodlano s10_tabs3_buf, &s10_area20x1);
+  t = t + 1; p = p + eq_num("s10 tabs highlight underline",
+    s10_tabs3_buf.cell_underline_color(1, 0),
+    rat_color_named(RAT_COLOR_LIGHTRED));
+  t = t + 1; p = p + eq_num("s10 tabs highlight underline other",
+    s10_tabs3_buf.cell_underline_color(8, 0), 0 - 1);
+
+  // Gauge: style underline RGB on filled and unfilled
+  dhoro bodlano s10_gauge_buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano s10_gauge: Gauge = rat_gauge_new();
+  z = s10_gauge.percent(50);
+  dhoro bodlano s10_gauge_style: Style = rat_style_new();
+  z = s10_gauge_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_gauge_style.set_underline_color(
+    rat_color_rgb(200, 100, 50));
+  z = s10_gauge.style(&s10_gauge_style);
+  z = s10_gauge.render(&bodlano s10_gauge_buf, &s10_area10x1);
+  t = t + 1; p = p + eq_num("s10 gauge underline rgb filled",
+    s10_gauge_buf.cell_underline_color(0, 0),
+    rat_color_rgb(200, 100, 50));
+  t = t + 1; p = p + eq_num("s10 gauge underline rgb unfilled",
+    s10_gauge_buf.cell_underline_color(9, 0),
+    rat_color_rgb(200, 100, 50));
+  // Gauge: sub_modifier on filled and unfilled
+  dhoro bodlano s10_gauge2_buf: Buffer = rat_buffer_empty(10, 1);
+  z = s10_gauge2_buf.set_style(&s10_area10x1, &s10_pre);
+  dhoro bodlano s10_gauge2: Gauge = rat_gauge_new();
+  z = s10_gauge2.percent(50);
+  z = s10_gauge2.style(&s10_sub_bold);
+  z = s10_gauge2.render(&bodlano s10_gauge2_buf, &s10_area10x1);
+  t = t + 1; p = p + eq_num("s10 gauge sub bold filled",
+    s10_gauge2_buf.cell_modifier(0, 0), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("s10 gauge sub bold unfilled",
+    s10_gauge2_buf.cell_modifier(9, 0), RAT_MOD_UNDERLINED);
+  // Gauge: gauge_style underline indexed
+  dhoro bodlano s10_gauge3_buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano s10_gauge3: Gauge = rat_gauge_new();
+  z = s10_gauge3.percent(50);
+  dhoro bodlano s10_gauge3_style: Style = rat_style_new();
+  z = s10_gauge3_style.set_underline_color(rat_color_indexed(55));
+  z = s10_gauge3.gauge_style(&s10_gauge3_style);
+  z = s10_gauge3.render(&bodlano s10_gauge3_buf, &s10_area10x1);
+  t = t + 1; p = p + eq_num("s10 gauge gauge_style underline",
+    s10_gauge3_buf.cell_underline_color(9, 0),
+    rat_color_indexed(55));
+  t = t + 1; p = p + eq_num("s10 gauge gauge_style underline filled",
+    s10_gauge3_buf.cell_underline_color(0, 0),
+    rat_color_indexed(55));
+
+  // Getter round-trip where one exists: SparklineBar
+  // get_style returns underline colour and the sub set,
+  // proven by patching it over a bold style
+  dhoro bodlano s10_bar_style: Style = rat_style_new();
+  z = s10_bar_style.add_modifier(RAT_MOD_UNDERLINED);
+  z = s10_bar_style.sub_modifier(RAT_MOD_BOLD);
+  z = s10_bar_style.set_underline_color(rat_color_rgb(3, 4, 5));
+  dhoro bodlano s10_bar: SparklineBar =
+    rat_sparkline_bar_styled(10, &s10_bar_style);
+  dhoro bodlano s10_bar_got: Style = s10_bar.get_style();
+  t = t + 1; p = p + eq_num("s10 spark bar getter underline",
+    s10_bar_got.underline_color(), rat_color_rgb(3, 4, 5));
+  t = t + 1; p = p + eq_num("s10 spark bar getter modifier",
+    s10_bar_got.modifier(), RAT_MOD_UNDERLINED);
+  dhoro bodlano s10_bar_patched: Style = s10_pre.patch(&s10_bar_got);
+  t = t + 1; p = p + eq_num("s10 spark bar getter sub patch",
+    s10_bar_patched.modifier(), RAT_MOD_UNDERLINED);
+
   ferot p * 1000 + t;
 }

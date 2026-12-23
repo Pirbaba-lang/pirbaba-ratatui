@@ -1,0 +1,609 @@
+// pirbaba-ratatui internal module: list
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Step 2: list =================
+// pirbaba-ratatui List slice (Step 2): List, ListItem,
+// ListState. Independent reimplementation; rendering
+// behaviour follows upstream ratatui list rendering
+// (get_items_bounds / scroll padding arithmetic ported
+// operation for operation), no Rust source copied.
+// Uses only the Step 1 contract API plus the rtw_
+// word-buffer helpers. Internal helpers are rtl_-prefixed.
+// Style words are fg/bg plus the packed add/sub/
+// underline word (the rtw_style_store pattern), so
+// sub_modifier and underline colour are retained.
+// upstream select_last before any render selects
+// usize::MAX and the first render clamps it to the last
+// item; this sentinel plays that role in songkhya
+sthir rtl_last_sentinel: songkhya = 1000000000;
+
+shorashori kaj rtl_or(a: songkhya, b: songkhya) -> songkhya {
+  ferot a + b - (a & b);
+}
+
+// display width of ptr/len text, rat_str_width rules
+kaj rtl_ptr_width(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro dec: songkhya = rtw_utf8_decode(p, len, i);
+    total = total + rat_char_width(dec / 8);
+    i = i + (dec % 8);
+  }
+  ferot total;
+}
+
+// deep copy of a Text handle (lines/spans/styles and
+// line alignment preserved by line_at + push_line,
+// which both copy). The Text style word is reserved
+// and always blank in this slice, so nothing is lost.
+kaj rtl_text_copy(text_st: songkhya) -> songkhya {
+  dhoro src: Text = Text { st: text_st };
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro n: songkhya = src.line_count();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro line: Line = src.line_at(i);
+    dhoro c: songkhya = out.push_line(&line);
+    i = i + 1;
+  }
+  ferot out.st;
+}
+
+kaj rtl_item_make(text_st: songkhya) -> songkhya {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 0, text_st);
+  dhoro b: songkhya = rtw_style_blank(st, 1);
+  ferot st;
+}
+
+kaj rtl_item_copy(item_st: songkhya) -> songkhya {
+  dhoro st: songkhya = rtl_item_make(rtl_text_copy(rtw_w(item_st, 0)));
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(item_st, 1));
+  dhoro b: songkhya = rtw_wset(st, 2, rtw_w(item_st, 2));
+  dhoro c: songkhya = rtw_wset(st, 3, rtw_w(item_st, 3));
+  ferot st;
+}
+
+// upstream ListItem::height is the content Text height:
+// the line count, with no minimum (an empty Text is 0;
+// an empty string is one empty line, height 1)
+kaj rtl_item_height(item_st: songkhya) -> songkhya {
+  dhoro text: Text = Text { st: rtw_w(item_st, 0) };
+  ferot text.height();
+}
+kaj rtl_item_width(item_st: songkhya) -> songkhya {
+  dhoro text: Text = Text { st: rtw_w(item_st, 0) };
+  ferot text.width();
+}
+
+kaj rtl_list_item_at(list_st: songkhya, i: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(list_st, 0), i);
+}
+
+// store an owned item handle; returns the new count
+kaj rtl_list_push_owned(list_st: songkhya, item_st: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(list_st, 1);
+  dhoro cap: songkhya = rtw_w(list_st, 2);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(list_st, 0);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(list_st, 0, np);
+    dhoro z2: songkhya = rtw_wset(list_st, 2, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(rtw_w(list_st, 0), n, item_st);
+  dhoro z4: songkhya = rtw_wset(list_st, 1, n + 1);
+  ferot n + 1;
+}
+
+// push_item copies the item (upstream List owns its
+// items), so later mutation of the caller's item or its
+// text does not change the list
+kaj rtl_list_push_item(list_st: songkhya, item_st: songkhya) -> songkhya {
+  ferot rtl_list_push_owned(list_st, rtl_item_copy(item_st));
+}
+kaj rtl_list_push_text(list_st: songkhya, text: &lekha) -> songkhya {
+  dhoro t: Text = rat_text_from(text);
+  ferot rtl_list_push_owned(list_st, rtl_item_make(t.st));
+}
+
+// ---- ListState arithmetic (upstream state.rs) ----
+
+kaj rtl_state_clamp(st: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_w(st, 2);
+  jodi count == 0 {
+    dhoro a: songkhya = rtw_wset(st, 1, 0 - 1);
+    dhoro b: songkhya = rtw_wset(st, 0, 0);
+  }
+  jodi count > 0 {
+    jodi rtw_w(st, 1) >= count {
+      dhoro c: songkhya = rtw_wset(st, 1, count - 1);
+    }
+  }
+  ferot rtw_w(st, 1);
+}
+
+kaj rtl_state_select(st: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 {
+    dhoro a: songkhya = rtw_wset(st, 1, 0 - 1);
+    dhoro b: songkhya = rtw_wset(st, 0, 0);
+    ferot 1;
+  }
+  dhoro c: songkhya = rtw_wset(st, 1, i);
+  ferot 1;
+}
+
+kaj rtl_state_first(st: songkhya) -> songkhya {
+  dhoro a: songkhya = rtl_state_select(st, 0);
+  ferot rtl_state_clamp(st);
+}
+
+kaj rtl_state_last(st: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_w(st, 2);
+  jodi count < 0 {
+    dhoro a: songkhya = rtl_state_select(st, rtl_last_sentinel);
+    ferot rtw_w(st, 1);
+  }
+  jodi count == 0 {
+    dhoro b: songkhya = rtl_state_select(st, 0);
+    ferot rtl_state_clamp(st);
+  }
+  dhoro c: songkhya = rtl_state_select(st, count - 1);
+  ferot rtl_state_clamp(st);
+}
+
+// upstream scroll_down_by(1)
+kaj rtl_state_next(st: songkhya) -> songkhya {
+  jodi rtw_w(st, 1) < 0 { ferot rtl_state_first(st); }
+  dhoro a: songkhya = rtl_state_clamp(st);
+  dhoro sel: songkhya = rtw_max(rtw_w(st, 1), 0);
+  dhoro count: songkhya = rtw_w(st, 2);
+  dhoro bodlano next: songkhya = sel + 1;
+  jodi sel >= rtl_last_sentinel { next = rtl_last_sentinel; }
+  jodi rtw_w(st, 3) == RAT_SELECTION_WRAP {
+    jodi count > 0 {
+      dhoro amount: songkhya = 1 % count;
+      dhoro remaining: songkhya = count - sel;
+      jodi amount >= remaining {
+        next = amount - remaining;
+      } nahole {
+        next = sel + amount;
+      }
+    }
+  }
+  dhoro b: songkhya = rtl_state_select(st, next);
+  ferot rtl_state_clamp(st);
+}
+
+// upstream scroll_up_by(1)
+kaj rtl_state_previous(st: songkhya) -> songkhya {
+  jodi rtw_w(st, 1) < 0 { ferot rtl_state_last(st); }
+  dhoro a: songkhya = rtl_state_clamp(st);
+  dhoro sel: songkhya = rtw_max(rtw_w(st, 1), 0);
+  dhoro count: songkhya = rtw_w(st, 2);
+  dhoro bodlano prev: songkhya = rtw_sub(sel, 1);
+  jodi rtw_w(st, 3) == RAT_SELECTION_WRAP {
+    jodi count > 0 {
+      dhoro amount: songkhya = 1 % count;
+      jodi amount > sel {
+        prev = count - (amount - sel);
+      } nahole {
+        prev = sel - amount;
+      }
+    }
+  }
+  dhoro b: songkhya = rtl_state_select(st, prev);
+  ferot rtl_state_clamp(st);
+}
+
+// every render (even one that draws nothing) records
+// the item count and clamps the selection to it:
+// upstream update_selection_for_render, minus the
+// follow-last behaviour this slice does not expose
+kaj rtl_state_update_for_render(st: songkhya, count: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 2, count);
+  ferot rtl_state_clamp(st);
+}
+
+// ---- bounds (upstream get_items_bounds) ----
+
+// upstream apply_scroll_padding_to_selected_index;
+// returns -1 when nothing is selected
+kaj rtl_scroll_index(list_st: songkhya, selected: songkhya,
+    max_height: songkhya, first: songkhya, last: songkhya) -> songkhya {
+  jodi selected < 0 { ferot 0 - 1; }
+  dhoro last_valid: songkhya = rtw_w(list_st, 1) - 1;
+  dhoro sel: songkhya = rtw_min(selected, last_valid);
+  dhoro bodlano pad: songkhya = rtw_w(list_st, 17);
+  dhoro bodlano searching: songkhya = 1;
+  jotokkhon searching == 1 {
+    jodi pad == 0 { searching = 0; }
+    jodi searching == 1 {
+      dhoro start: songkhya = rtw_sub(sel, pad);
+      dhoro end: songkhya = rtw_min(sel + pad, last_valid);
+      dhoro bodlano height: songkhya = 0;
+      dhoro bodlano i: songkhya = start;
+      jotokkhon i <= end {
+        height = height + rtl_item_height(rtl_list_item_at(list_st, i));
+        i = i + 1;
+      }
+      jodi height <= max_height {
+        searching = 0;
+      } nahole {
+        pad = pad - 1;
+      }
+    }
+  }
+  dhoro bodlano cand: songkhya = sel;
+  jodi rtw_min(sel + pad, last_valid) >= last {
+    cand = sel + pad;
+  } nahole jodi rtw_sub(sel, pad) < first {
+    cand = rtw_sub(sel, pad);
+  }
+  ferot rtw_min(cand, last_valid);
+}
+
+// returns a 2-word scratch: 0 first visible index,
+// 1 last visible index (exclusive). Items are only
+// shown whole: an item taller than the area is evicted
+// by the same arithmetic upstream uses, which also
+// moves the offset past it.
+kaj rtl_items_bounds(list_st: songkhya, selected: songkhya,
+    offset: songkhya, max_height: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(list_st, 1);
+  dhoro off: songkhya = rtw_min(rtw_max(offset, 0), n - 1);
+  dhoro bodlano first: songkhya = off;
+  dhoro bodlano last: songkhya = off;
+  dhoro bodlano height: songkhya = 0;
+  dhoro bodlano i: songkhya = off;
+  jotokkhon i < n {
+    dhoro h: songkhya = rtl_item_height(rtl_list_item_at(list_st, i));
+    jodi height + h > max_height {
+      i = n;
+    } nahole {
+      height = height + h;
+      last = last + 1;
+      i = i + 1;
+    }
+  }
+  dhoro bodlano index: songkhya =
+    rtl_scroll_index(list_st, selected, max_height, first, last);
+  jodi index < 0 { index = off; }
+  jotokkhon index >= last {
+    height = height + rtl_item_height(rtl_list_item_at(list_st, last));
+    last = last + 1;
+    dhoro bodlano shrinking: songkhya = 1;
+    jotokkhon shrinking == 1 {
+      jodi height <= max_height { shrinking = 0; }
+      jodi shrinking == 1 {
+        jodi first >= last { shrinking = 0; }
+      }
+      jodi shrinking == 1 {
+        height = rtw_sub(height,
+          rtl_item_height(rtl_list_item_at(list_st, first)));
+        first = first + 1;
+      }
+    }
+  }
+  jotokkhon index < first {
+    first = first - 1;
+    height = height + rtl_item_height(rtl_list_item_at(list_st, first));
+    dhoro bodlano shrinking2: songkhya = 1;
+    jotokkhon shrinking2 == 1 {
+      jodi height <= max_height { shrinking2 = 0; }
+      jodi shrinking2 == 1 {
+        jodi last <= first { shrinking2 = 0; }
+      }
+      jodi shrinking2 == 1 {
+        last = last - 1;
+        height = rtw_sub(height,
+          rtl_item_height(rtl_list_item_at(list_st, last)));
+      }
+    }
+  }
+  dhoro out: songkhya = rtw_buf(2);
+  dhoro a: songkhya = rtw_wset(out, 0, first);
+  dhoro b: songkhya = rtw_wset(out, 1, last);
+  ferot out;
+}
+
+// ---- line rendering (upstream Text/Line widget) ----
+
+// one item line into (x, y, width): the line style is
+// applied to the whole row first (only when the line
+// has width, as upstream), then spans render with
+// line.style patched under each span style. Alignment
+// indents a fitting line; an over-wide centered/right
+// line is truncated from the left, as upstream. Every
+// span is clipped to the row width so content never
+// overwrites a block border or the highlight column.
+kaj rtl_render_line(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    width: songkhya, line: &Line) -> songkhya {
+  dhoro line_w: songkhya = line.width();
+  jodi line_w == 0 { ferot 0; }
+  jodi width <= 0 { ferot 0; }
+  dhoro line_style: Style = line.style();
+  dhoro row: Rect = rat_rect_new(x, y, width, 1);
+  dhoro ss: songkhya = buf.set_style(&row, &line_style);
+  dhoro align: songkhya = line.alignment();
+  dhoro bodlano indent: songkhya = 0;
+  dhoro bodlano skip: songkhya = 0;
+  jodi line_w <= width {
+    jodi align == RAT_ALIGN_CENTER { indent = (width - line_w) / 2; }
+    jodi align == RAT_ALIGN_RIGHT { indent = width - line_w; }
+  } nahole {
+    jodi align == RAT_ALIGN_CENTER { skip = (line_w - width) / 2; }
+    jodi align == RAT_ALIGN_RIGHT { skip = line_w - width; }
+  }
+  dhoro bodlano cx: songkhya = x + indent;
+  dhoro bodlano clip: songkhya = width - indent;
+  dhoro bodlano used_total: songkhya = 0;
+  dhoro span_n: songkhya = line.span_count();
+  dhoro bodlano si: songkhya = 0;
+  jotokkhon si < span_n {
+    dhoro span: Span = line.span_at(si);
+    dhoro span_w: songkhya = span.width();
+    dhoro span_style: Style = span.style();
+    dhoro eff: Style = line_style.patch(&span_style);
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro ok: bul = span.content(&bodlano tmp);
+    dhoro len: songkhya = nijlekha_doirgho(&tmp);
+    dhoro bodlano ptr: songkhya = 0;
+    onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+    dhoro owned: songkhya = rtw_dup(ptr, len);
+    dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+    dhoro used: songkhya =
+      rtw_render_clip(buf, cx, y, owned, len, skip, clip, &eff);
+    cx = cx + used;
+    clip = clip - used;
+    used_total = used_total + used;
+    skip = rtw_sub(skip, span_w);
+    si = si + 1;
+  }
+  ferot used_total;
+}
+
+// n spaces with a blank style: overwrites the symbol
+// column cells, preserving the style already applied
+// to the row (upstream empty highlight symbol)
+kaj rtl_render_spaces(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    n: songkhya) -> songkhya {
+  jodi n <= 0 { ferot 0; }
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro ok: bul = bait_jog(&bodlano tmp, 32);
+    i = i + 1;
+  }
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro blank: Style = rat_style_new();
+  dhoro nxt: songkhya = buf.set_string(x, y, view, &blank);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot n;
+}
+
+// list style patched with the item style (item wins
+// where set), as upstream self.style.patch(item.style)
+kaj rtl_item_row_style(list_st: songkhya, item_st: songkhya) -> Style {
+  dhoro base: Style = rtw_style_at(list_st, 5);
+  dhoro item: Style = rtw_style_at(item_st, 1);
+  ferot Style { st: rt_style_patch_buf(base.st, item.st) };
+}
+
+// ---- rendering (upstream StatefulWidget for &List) ----
+
+// returns 0 when the area misses the buffer entirely,
+// 1 otherwise (the Paragraph render convention)
+kaj rtl_list_render(list_st: songkhya, buf: &bodlano Buffer,
+    area: &Rect, state_st: songkhya) -> songkhya {
+  dhoro item_n: songkhya = rtw_w(list_st, 1);
+  dhoro upd: songkhya = rtl_state_update_for_render(state_st, item_n);
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro list_style: Style = rtw_style_at(list_st, 5);
+  dhoro ss: songkhya = buf.set_style(&clipped, &list_style);
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
+  jodi rtw_w(list_st, 4) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(list_st, 3) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  jodi item_n == 0 { ferot 1; }
+  dhoro selected: songkhya = rtw_w(state_st, 1);
+  dhoro bounds: songkhya = rtl_items_bounds(list_st, selected,
+    rtw_w(state_st, 0), inner.height());
+  dhoro first: songkhya = rtw_w(bounds, 0);
+  dhoro last: songkhya = rtw_w(bounds, 1);
+  // the state's offset becomes the first visible index
+  dhoro ow: songkhya = rtw_wset(state_st, 0, first);
+  dhoro sym_w: songkhya = rtl_highlight_width(list_st);
+  // a highlight symbol wider than the list is truncated
+  // to the list width
+  dhoro hl_w: songkhya = rtw_min(sym_w, inner.width());
+  dhoro spacing_kind: songkhya = rtw_w(list_st, 15);
+  dhoro bodlano spacing: songkhya = 0;
+  jodi spacing_kind == RAT_HIGHLIGHT_SPACING_ALWAYS { spacing = 1; }
+  jodi spacing_kind == RAT_HIGHLIGHT_SPACING_WHEN_SELECTED {
+    jodi selected >= 0 { spacing = 1; }
+  }
+  dhoro hl_style: Style = rtw_style_at(list_st, 8);
+  dhoro blank: Style = rat_style_new();
+  dhoro bodlano current: songkhya = 0;
+  dhoro bodlano i: songkhya = first;
+  jotokkhon i < last {
+    dhoro item_st: songkhya = rtl_list_item_at(list_st, i);
+    dhoro item_h: songkhya = rtl_item_height(item_st);
+    dhoro bodlano y: songkhya = inner.y() + current;
+    jodi rtw_w(list_st, 16) == RAT_LIST_BOTTOM_TO_TOP {
+      current = current + item_h;
+      y = inner.bottom() - current;
+    } nahole {
+      current = current + item_h;
+    }
+    dhoro row: Rect = rat_rect_new(inner.x(), y, inner.width(), item_h);
+    dhoro row_style: Style = rtl_item_row_style(list_st, item_st);
+    dhoro rs: songkhya = buf.set_style(&row, &row_style);
+    dhoro bodlano item_x: songkhya = inner.x();
+    dhoro bodlano item_w: songkhya = inner.width();
+    jodi spacing == 1 {
+      item_x = item_x + hl_w;
+      item_w = rtw_sub(item_w, hl_w);
+    }
+    dhoro text: Text = Text { st: rtw_w(item_st, 0) };
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < item_h {
+      dhoro line: Line = text.line_at(j);
+      dhoro used: songkhya =
+        rtl_render_line(buf, item_x, y + j, item_w, &line);
+      j = j + 1;
+    }
+    dhoro bodlano is_selected: songkhya = 0;
+    jodi selected == i { is_selected = 1; }
+    jodi is_selected == 1 {
+      dhoro hs: songkhya = buf.set_style(&row, &hl_style);
+    }
+    jodi spacing == 1 {
+      dhoro bodlano k: songkhya = 0;
+      jotokkhon k < item_h {
+        dhoro bodlano show_symbol: songkhya = 0;
+        jodi is_selected == 1 {
+          jodi k == 0 { show_symbol = 1; }
+          jodi rtw_w(list_st, 14) == 1 { show_symbol = 1; }
+        }
+        jodi show_symbol == 1 {
+          dhoro su: songkhya = rtl_render_highlight(buf,
+            inner.x(), y + k, list_st, hl_w);
+        } nahole {
+          dhoro sp: songkhya =
+            rtl_render_spaces(buf, inner.x(), y + k, hl_w);
+        }
+        k = k + 1;
+      }
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// stateless render is a fresh default state, as upstream
+kaj rtl_list_render_stateless(list_st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro state: ListState = rat_list_state_new();
+  ferot rtl_list_render(list_st, buf, area, state.st);
+}
+
+kaj rtl_set_highlight_line(list_st: songkhya,
+    line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(list_st, 18,
+    rt_line_copy(line.st));
+  dhoro b: songkhya = rtw_wset(list_st, 13, 1);
+  ferot rtw_wset(list_st, 19, 1);
+}
+kaj rtl_highlight_width(list_st: songkhya) -> songkhya {
+  jodi rtw_w(list_st, 13) != 1 { ferot 0; }
+  jodi rtw_w(list_st, 19) == 1 {
+    dhoro line: Line = Line { st: rtw_w(list_st, 18) };
+    ferot line.width();
+  }
+  ferot rtl_ptr_width(rtw_w(list_st, 11), rtw_w(list_st, 12));
+}
+// one symbol cell row: the styled Line when set (its
+// style fills the symbol area over the highlight style
+// already applied to the row, upstream order), else the
+// plain text with a blank style (unchanged old path)
+kaj rtl_render_highlight(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, list_st: songkhya, hl_w: songkhya) -> songkhya {
+  jodi rtw_w(list_st, 19) == 1 {
+    dhoro line: Line = Line { st: rtw_w(list_st, 18) };
+    ferot rtl_render_line(buf, x, y, hl_w, &line);
+  }
+  dhoro blank: Style = rat_style_new();
+  ferot rtw_render_clip(buf, x, y, rtw_w(list_st, 11),
+    rtw_w(list_st, 12), 0, hl_w, &blank);
+}
+
+// ---- public free functions ----
+
+kaj rat_list_item_new(text: &lekha) -> ListItem {
+  dhoro t: Text = rat_text_from(text);
+  ferot ListItem { st: rtl_item_make(t.st) };
+}
+kaj rat_list_item_from_text(text: &Text) -> ListItem {
+  ferot ListItem { st: rtl_item_make(rtl_text_copy(text.st)) };
+}
+kaj rat_list_new() -> List {
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_style_blank(st, 5);
+  dhoro b: songkhya = rtw_style_blank(st, 8);
+  dhoro c: songkhya = rtw_wset(st, 15, RAT_HIGHLIGHT_SPACING_WHEN_SELECTED);
+  ferot List { st: st };
+}
+kaj rat_list_state_new() -> ListState {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 1, 0 - 1);
+  dhoro b: songkhya = rtw_wset(st, 2, 0 - 1);
+  ferot ListState { st: st };
+}
+kaj rat_list_render(list: &List, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rtl_list_render_stateless(list.st, buf, area);
+}
+kaj rat_list_render_stateful(list: &List, buf: &bodlano Buffer,
+    area: &Rect, state: &ListState) -> songkhya {
+  ferot rtl_list_render(list.st, buf, area, state.st);
+}
+
+// ---- list aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1). Type and method names stay English.
+kaj rat_list_item_notun(text: &lekha) -> ListItem {
+  ferot rat_list_item_new(text);
+}
+কাজ রাট_তালিকা_আইটেম_নতুন(text: &lekha) -> ListItem {
+  ferot rat_list_item_new(text);
+}
+kaj rat_list_item_lekha_theke(text: &Text) -> ListItem {
+  ferot rat_list_item_from_text(text);
+}
+কাজ রাট_তালিকা_আইটেম_লেখা_থেকে(text: &Text) -> ListItem {
+  ferot rat_list_item_from_text(text);
+}
+kaj rat_list_notun() -> List {
+  ferot rat_list_new();
+}
+কাজ রাট_তালিকা_নতুন() -> List {
+  ferot rat_list_new();
+}
+kaj rat_list_state_notun() -> ListState {
+  ferot rat_list_state_new();
+}
+কাজ রাট_তালিকা_অবস্থা_নতুন() -> ListState {
+  ferot rat_list_state_new();
+}
+kaj rat_list_anko(list: &List, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_list_render(list, buf, area);
+}
+কাজ রাট_তালিকা_লেখা_করো(list: &List, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_list_render(list, buf, area);
+}
+kaj rat_list_obostha_soho_anko(list: &List, buf: &bodlano Buffer,
+    area: &Rect, state: &ListState) -> songkhya {
+  ferot rat_list_render_stateful(list, buf, area, state);
+}
+কাজ রাট_তালিকা_অবস্থা_সহ_লেখা_করো(list: &List, buf: &bodlano Buffer,
+    area: &Rect, state: &ListState) -> songkhya {
+  ferot rat_list_render_stateful(list, buf, area, state);
+}
+

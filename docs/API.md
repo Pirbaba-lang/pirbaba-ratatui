@@ -401,8 +401,8 @@ mutates the state's offset/selection clamp in place.
 - `rat_list_render(&List, &bodlano Buffer, &Rect)`,
   `rat_list_render_stateful(&List, &bodlano Buffer,
   &Rect, &ListState)`
-- Styles keep only the effective modifier mask
-  (sub_modifier is not retained).
+- Stored styles keep add_modifier, sub_modifier and
+  underline colour (packed style word).
 
 ## Table
 
@@ -622,9 +622,9 @@ row is untouched apart from the base/block styles.
 Frame gains `render_gauge(&Gauge, &Rect)` and
 `render_line_gauge(&LineGauge, &Rect)`.
 
-Styles keep only the effective modifier mask
-(`sub_modifier` is not retained), as for the other
-widgets. A filled/unfilled symbol wider than one cell
+Stored styles keep add_modifier, sub_modifier and
+underline colour (packed style word), as for the
+other widgets. A filled/unfilled symbol wider than one cell
 or holding several codepoints advances per codepoint
 through `Buffer.set_string`, where upstream stores the
 whole symbol in one cell.
@@ -1156,7 +1156,8 @@ as Reset. Style underline colour:
 `has_underline_color()`, patch-carried; Buffer
 `cell_underline_color(x, y)`, Cell
 `underline_color()` / `set_underline_color(c)`.
-Widget-stored style triples drop underline colour.
+Widget-stored styles keep underline colour and
+sub_modifier (packed style word).
 
 Terminal glue + viewport: `rat_terminal_new_crossterm()`
 (fullscreen), `rat_terminal_new_viewport(kind, x, y,

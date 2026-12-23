@@ -1,0 +1,966 @@
+// pirbaba-ratatui internal module: chart
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Chart =================
+// Chart, Dataset and Axis, following upstream ratatui
+// 0.30.2 ratatui-widgets/src/chart.rs (Chart::layout,
+// render_x_labels / render_y_labels, LegendPosition::
+// layout and the Widget render), no Rust source copied.
+// Handle structs, word-buffer storage, rch_ internal
+// prefix (layouts at the kathamo declarations). Setters
+// mutate in place and return 1 (0 for an unknown kind,
+// widget unchanged); push_* return the new count.
+//
+// Rendering follows upstream exactly: the chart style
+// paints the clipped area, the block renders and the
+// chart area is its inner area; x labels reserve the
+// bottom row and the axis row above it, y labels
+// reserve a left column (at most a third of the width,
+// shared with the first x label) and the axis column;
+// the remaining graph area is painted by an internal
+// canvas (the rcv_ctx_* contract from the Canvas
+// slice) with the axis bounds, each dataset switching
+// the canvas marker, drawing its points, then its
+// Line/Bar/Area segments in dataset order. Axis lines
+// are drawn before the canvas (the canvas area excludes
+// them, so they survive), axis titles and the legend
+// after it. The legend is a bordered block of dataset
+// names (no marker glyph, upstream), each name patched
+// with its dataset style, positioned by the upstream
+// LegendPosition arithmetic and hidden by the
+// hidden-legend constraints or RAT_LEGEND_NONE.
+//
+// Pinned upstream quirks: fewer than two labels on an
+// axis render no labels but still reserve their layout
+// space; more than three x labels place the middle
+// labels by equal ticks, not by value (upstream issue
+// 334); Bar draws a plain canvas line from y = 0 to
+// each point (not a filled line); every graph type
+// draws the points first; an empty dataset name still
+// takes a legend row, but a legend whose widest name
+// is empty never shows; axis titles show only when
+// they fit (x: width < graph width, y: width + 1 <
+// graph width) and the graph is taller than 2.
+//
+// Divergences: coordinates clamp through the buffer
+// clip like the other widgets; a legend larger than
+// the graph area (only reachable with an oversized
+// hidden-legend constraint, where upstream u16
+// arithmetic wraps) is hidden instead of wrapping;
+// hidden-legend constraint sizes are computed directly
+// (Length/Max = a, Percentage = floor(avail*a/100),
+// Ratio = floor(avail*a/b), Min/Fill = avail, the
+// upstream flex-start single-constraint result and the
+// documented Min always-show rule) rather than through
+// rat_layout, whose Start default leaves excess in
+// the trailing spacer. Style storage keeps the effective
+// modifier mask only, as everywhere in this library.
+
+// ---- doshomik64 storage (the rtg ratio pattern) ----
+
+kaj rch_f64_store(st: songkhya, idx: songkhya,
+    value: doshomik64) -> songkhya {
+  dhoro bodlano bits: songkhya = 0;
+  onirapod { bits = doshomik64_bit(value); }
+  dhoro z: songkhya = rtw_wset(st, idx, bits);
+  ferot 1;
+}
+
+kaj rch_f64_at(st: songkhya, idx: songkhya) -> doshomik64 {
+  dhoro bits: songkhya = rtw_w(st, idx);
+  onirapod { ferot bit_doshomik64(bits); }
+  ferot 0.0;
+}
+
+// ---- Line helpers (copied Line handles) ----
+
+kaj rch_line_from_text(text: &lekha) -> songkhya {
+  dhoro line: Line = rat_line_from(text);
+  ferot line.st;
+}
+
+// deep copy of a Line handle: spans (text + style),
+// line style and alignment
+kaj rch_line_copy(src: songkhya) -> songkhya {
+  dhoro bodlano dst: Line = rat_line_new();
+  jodi src == 0 { ferot dst.st; }
+  dhoro src_line: Line = Line { st: src };
+  dhoro line_style: Style = src_line.style();
+  dhoro a: songkhya = dst.set_style(&line_style);
+  dhoro b: songkhya = dst.set_alignment(src_line.alignment());
+  dhoro n: songkhya = src_line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro span: Span = src_line.span_at(i);
+    dhoro span_style: Style = span.style();
+    dhoro bodlano tmp: nijlekha = nijlekha_notun();
+    dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+    dhoro ok: bul = span.content(&bodlano tmp);
+    dhoro view: &lekha = nijlekha_lekha(&tmp);
+    dhoro bodlano copy: Span = rat_span_styled(view, &span_style);
+    dhoro c: songkhya = dst.push_span(&copy);
+    dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+    i = i + 1;
+  }
+  ferot dst.st;
+}
+
+kaj rch_line_width(line_st: songkhya) -> songkhya {
+  jodi line_st == 0 { ferot 0; }
+  dhoro line: Line = Line { st: line_st };
+  ferot line.width();
+}
+
+// render a Line into the one-row area (x, y, w) with
+// the given alignment, upstream Line::render: the line
+// style (patched with extra when extra_ptr != 0, the
+// legend name rule) fills the area when fill is 1, then
+// spans paint clipped to the area, each span style
+// patched under extra so the dataset style wins over a
+// styled name, exactly upstream patch_style. Titles
+// pass fill 0 (upstream buf.set_line after the
+// original-style reset). extra_ptr points at a stored
+// fg/bg/packed-style triple.
+kaj rch_render_line(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, w: songkhya, line_st: songkhya,
+    align: songkhya, extra_ptr: songkhya,
+    fill: songkhya) -> songkhya {
+  jodi w <= 0 { ferot 0; }
+  jodi line_st == 0 { ferot 0; }
+  dhoro line: Line = Line { st: line_st };
+  // rt_style_patch_buf directly: reassigning a Style
+  // from patch() of a branch local trips the drop
+  // checker (CI 51231502047), the rbc/rsp precedent.
+  dhoro line_style: Style = line.style();
+  dhoro bodlano base_st: songkhya = line_style.st;
+  jodi extra_ptr != 0 {
+    dhoro extra: Style = rtw_style_at(extra_ptr, 0);
+    base_st = rt_style_patch_buf(base_st, extra.st);
+  }
+  dhoro base: Style = Style { st: base_st };
+  jodi fill == 1 {
+    dhoro area: Rect = rat_rect_new(x, y, w, 1);
+    dhoro ss: songkhya = buf.set_style(&area, &base);
+  }
+  dhoro lw: songkhya = line.width();
+  dhoro bodlano cx: songkhya = x;
+  jodi align == RAT_ALIGN_CENTER {
+    jodi lw < w { cx = x + (w - lw) / 2; }
+  }
+  jodi align == RAT_ALIGN_RIGHT {
+    jodi lw < w { cx = x + w - lw; }
+  }
+  dhoro n: songkhya = line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jotokkhon cholbe == 1 {
+    jodi i >= n { cholbe = 0; }
+    jodi cx - x >= w { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro span: Span = line.span_at(i);
+      dhoro span_style: Style = span.style();
+      dhoro bodlano eff_st: songkhya =
+        rt_style_patch_buf(base_st, span_style.st);
+      jodi extra_ptr != 0 {
+        dhoro extra2: Style = rtw_style_at(extra_ptr, 0);
+        eff_st = rt_style_patch_buf(eff_st, extra2.st);
+      }
+      dhoro eff: Style = Style { st: eff_st };
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro ok: bul = span.content(&bodlano tmp);
+      dhoro len: songkhya = nijlekha_doirgho(&tmp);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+      dhoro owned: songkhya = rtw_dup(ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro used: songkhya = rtw_render_clip(buf, cx, y, owned, len,
+        0, w - (cx - x), &eff);
+      cx = cx + used;
+      i = i + 1;
+    }
+  }
+  ferot cx - x;
+}
+
+// ---- vec pushes (the rbc_push1 shape) ----
+
+kaj rch_push1(base: songkhya, poff: songkhya, noff: songkhya,
+    coff: songkhya, value: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(base, noff);
+  dhoro cap: songkhya = rtw_w(base, coff);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(base, poff);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(base, poff, np);
+    dhoro z2: songkhya = rtw_wset(base, coff, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(rtw_w(base, poff) + n * 8, 0, value);
+  dhoro z4: songkhya = rtw_wset(base, noff, n + 1);
+  ferot n + 1;
+}
+
+kaj rch_at(base: songkhya, poff: songkhya, i: songkhya) -> songkhya {
+  ferot rtw_w(rtw_w(base, poff) + i * 8, 0);
+}
+
+// ---- Axis ----
+
+// upstream Axis::default: no title, bounds [0, 0], no
+// labels, blank style, labels alignment LEFT
+kaj rch_axis_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(11);
+  dhoro a: songkhya = rtw_wset(st, 7, RAT_ALIGN_LEFT);
+  dhoro b: songkhya = rtw_style_blank(st, 8);
+  ferot st;
+}
+
+kaj rat_axis_new() -> Axis {
+  ferot Axis { st: rch_axis_make() };
+}
+
+kaj rch_axis_set_title_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_from_text(text));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_axis_set_title_line(st: songkhya, line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_copy(line.st));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_axis_set_bounds(st: songkhya, left: doshomik64,
+    right: doshomik64) -> songkhya {
+  dhoro a: songkhya = rch_f64_store(st, 2, left);
+  ferot rch_f64_store(st, 3, right);
+}
+
+kaj rch_axis_push_label_text(st: songkhya, text: &lekha) -> songkhya {
+  ferot rch_push1(st, 4, 5, 6, rch_line_from_text(text));
+}
+
+kaj rch_axis_push_label_line(st: songkhya, line: &Line) -> songkhya {
+  ferot rch_push1(st, 4, 5, 6, rch_line_copy(line.st));
+}
+
+kaj rch_axis_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rch_axis_make();
+  jodi src == 0 { ferot st; }
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(src, 1));
+  jodi rtw_w(src, 1) != 0 {
+    dhoro b: songkhya = rtw_wset(st, 0, rch_line_copy(rtw_w(src, 0)));
+  }
+  dhoro c: songkhya = rtw_wset(st, 2, rtw_w(src, 2));
+  dhoro d: songkhya = rtw_wset(st, 3, rtw_w(src, 3));
+  dhoro e: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro f: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro g: songkhya = rtw_wset(st, 9, rtw_w(src, 9));
+  dhoro h: songkhya = rtw_wset(st, 10, rtw_w(src, 10));
+  dhoro n: songkhya = rtw_w(src, 5);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro label: songkhya = rch_line_copy(rch_at(src, 4, i));
+    dhoro p: songkhya = rch_push1(st, 4, 5, 6, label);
+    i = i + 1;
+  }
+  ferot st;
+}
+
+// widest y label, and the first x label's claim left of
+// the y axis, capped at a third of the chart width:
+// upstream max_width_of_labels_left_of_y_axis. has_y is
+// 1 when the y axis has any labels at all.
+kaj rch_left_label_width(x_st: songkhya, y_st: songkhya,
+    chart_w: songkhya, has_y: songkhya) -> songkhya {
+  dhoro bodlano best: songkhya = 0;
+  dhoro yn: songkhya = rtw_w(y_st, 5);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < yn {
+    dhoro lw: songkhya = rch_line_width(rch_at(y_st, 4, i));
+    jodi lw > best { best = lw; }
+    i = i + 1;
+  }
+  jodi rtw_w(x_st, 5) > 0 {
+    dhoro first_w: songkhya = rch_line_width(rch_at(x_st, 4, 0));
+    dhoro align: songkhya = rtw_w(x_st, 7);
+    dhoro bodlano claim: songkhya = 0;
+    jodi align == RAT_ALIGN_LEFT {
+      // the label's last column sits below the y axis
+      claim = rtw_sub(first_w, has_y);
+    }
+    jodi align == RAT_ALIGN_CENTER { claim = first_w / 2; }
+    jodi claim > best { best = claim; }
+  }
+  ferot rtw_min(best, chart_w / 3);
+}
+
+// ---- Dataset ----
+
+// upstream Dataset::default: no name, no data, marker
+// DOT, graph SCATTER, blank style, fill_to_y 0.0
+kaj rch_dataset_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(12);
+  dhoro a: songkhya = rtw_wset(st, 5, RAT_MARKER_DOT);
+  dhoro b: songkhya = rtw_wset(st, 7, RAT_GRAPH_SCATTER);
+  dhoro c: songkhya = rtw_style_blank(st, 8);
+  ferot st;
+}
+
+kaj rat_dataset_new() -> Dataset {
+  ferot Dataset { st: rch_dataset_make() };
+}
+
+kaj rch_dataset_set_name_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_from_text(text));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_dataset_set_name_line(st: songkhya, line: &Line) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rch_line_copy(line.st));
+  ferot rtw_wset(st, 1, 1);
+}
+
+kaj rch_dataset_push_point(st: songkhya, x: doshomik64,
+    y: doshomik64) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, 3);
+  dhoro cap: songkhya = rtw_w(st, 4);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap * 2);
+    dhoro op: songkhya = rtw_w(st, 2);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 16); } }
+    }
+    dhoro z: songkhya = rtw_wset(st, 2, np);
+    dhoro z2: songkhya = rtw_wset(st, 4, ncap);
+  }
+  dhoro rec: songkhya = rtw_w(st, 2) + n * 16;
+  dhoro a: songkhya = rch_f64_store(rec, 0, x);
+  dhoro b: songkhya = rch_f64_store(rec, 1, y);
+  ferot rtw_wset(st, 3, n + 1);
+}
+
+kaj rch_point_x(ds_st: songkhya, i: songkhya) -> doshomik64 {
+  dhoro rec: songkhya = rtw_w(ds_st, 2) + i * 16;
+  ferot rch_f64_at(rec, 0);
+}
+
+kaj rch_point_y(ds_st: songkhya, i: songkhya) -> doshomik64 {
+  dhoro rec: songkhya = rtw_w(ds_st, 2) + i * 16;
+  ferot rch_f64_at(rec, 1);
+}
+
+kaj rch_dataset_set_marker(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_MARKER_CUSTOM { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 5, kind);
+  ferot 1;
+}
+
+kaj rch_dataset_set_marker_custom(st: songkhya,
+    cp: songkhya) -> songkhya {
+  jodi cp < 0 { ferot 0; }
+  jodi cp > 1114111 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 6, cp);
+  dhoro b: songkhya = rtw_wset(st, 5, RAT_MARKER_CUSTOM);
+  ferot 1;
+}
+
+kaj rch_dataset_set_graph_type(st: songkhya,
+    kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_GRAPH_AREA { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 7, kind);
+  ferot 1;
+}
+
+kaj rch_dataset_copy(src: songkhya) -> songkhya {
+  dhoro st: songkhya = rch_dataset_make();
+  jodi src == 0 { ferot st; }
+  dhoro a: songkhya = rtw_wset(st, 1, rtw_w(src, 1));
+  jodi rtw_w(src, 1) != 0 {
+    dhoro b: songkhya = rtw_wset(st, 0, rch_line_copy(rtw_w(src, 0)));
+  }
+  dhoro c: songkhya = rtw_wset(st, 5, rtw_w(src, 5));
+  dhoro d: songkhya = rtw_wset(st, 6, rtw_w(src, 6));
+  dhoro e: songkhya = rtw_wset(st, 7, rtw_w(src, 7));
+  dhoro f: songkhya = rtw_wset(st, 8, rtw_w(src, 8));
+  dhoro g: songkhya = rtw_wset(st, 9, rtw_w(src, 9));
+  dhoro h: songkhya = rtw_wset(st, 10, rtw_w(src, 10));
+  dhoro k: songkhya = rtw_wset(st, 11, rtw_w(src, 11));
+  dhoro n: songkhya = rtw_w(src, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro px: doshomik64 = rch_point_x(src, i);
+    dhoro py: doshomik64 = rch_point_y(src, i);
+    dhoro p: songkhya = rch_dataset_push_point(st, px, py);
+    i = i + 1;
+  }
+  ferot st;
+}
+
+// ---- Chart construction ----
+
+// upstream Chart::new(vec![]): no block, default axes,
+// blank style, hidden-legend Ratio(1, 4) both ways,
+// legend position TopRight. Chart::default differs
+// (no legend, Percentage(100) constraints) and is
+// rat_chart_default below.
+kaj rch_chart_make() -> songkhya {
+  dhoro st: songkhya = rtw_buf(17);
+  dhoro a: songkhya = rtw_wset(st, 3, rch_axis_make());
+  dhoro b: songkhya = rtw_wset(st, 4, rch_axis_make());
+  dhoro c: songkhya = rtw_style_blank(st, 7);
+  dhoro d: songkhya = rtw_wset(st, 10, RAT_LEGEND_TOP_RIGHT);
+  dhoro e: songkhya = rtw_wset(st, 11, RAT_CON_RATIO);
+  dhoro f: songkhya = rtw_wset(st, 12, 1);
+  dhoro g: songkhya = rtw_wset(st, 13, 4);
+  dhoro h: songkhya = rtw_wset(st, 14, RAT_CON_RATIO);
+  dhoro k: songkhya = rtw_wset(st, 15, 1);
+  dhoro m: songkhya = rtw_wset(st, 16, 4);
+  ferot st;
+}
+
+kaj rat_chart_new() -> Chart {
+  ferot Chart { st: rch_chart_make() };
+}
+
+// upstream Chart::default: see the section comment
+kaj rat_chart_default() -> Chart {
+  dhoro chart: Chart = rat_chart_new();
+  dhoro a: songkhya = rtw_wset(chart.st, 10, RAT_LEGEND_NONE);
+  dhoro b: songkhya = rtw_wset(chart.st, 11, RAT_CON_PERCENTAGE);
+  dhoro c: songkhya = rtw_wset(chart.st, 12, 100);
+  dhoro d: songkhya = rtw_wset(chart.st, 13, 0);
+  dhoro e: songkhya = rtw_wset(chart.st, 14, RAT_CON_PERCENTAGE);
+  dhoro f: songkhya = rtw_wset(chart.st, 15, 100);
+  dhoro g: songkhya = rtw_wset(chart.st, 16, 0);
+  ferot chart;
+}
+
+kaj rch_chart_push_dataset(st: songkhya, ds_st: songkhya) -> songkhya {
+  ferot rch_push1(st, 0, 1, 2, rch_dataset_copy(ds_st));
+}
+
+kaj rch_chart_set_x_axis(st: songkhya, axis_st: songkhya) -> songkhya {
+  ferot rtw_wset(st, 3, rch_axis_copy(axis_st));
+}
+
+kaj rch_chart_set_y_axis(st: songkhya, axis_st: songkhya) -> songkhya {
+  ferot rtw_wset(st, 4, rch_axis_copy(axis_st));
+}
+
+kaj rch_chart_set_legend_position(st: songkhya,
+    kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_LEGEND_NONE { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 10, kind);
+  ferot 1;
+}
+
+kaj rch_con_kind_ok(kind: songkhya) -> songkhya {
+  jodi kind < RAT_CON_LENGTH { ferot 0; }
+  jodi kind > RAT_CON_FILL { ferot 0; }
+  ferot 1;
+}
+
+kaj rch_chart_set_hidden(st: songkhya, w_kind: songkhya,
+    w_a: songkhya, w_b: songkhya, h_kind: songkhya,
+    h_a: songkhya, h_b: songkhya) -> songkhya {
+  jodi rch_con_kind_ok(w_kind) == 0 { ferot 0; }
+  jodi rch_con_kind_ok(h_kind) == 0 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 11, w_kind);
+  dhoro b: songkhya = rtw_wset(st, 12, rtw_max(w_a, 0));
+  dhoro c: songkhya = rtw_wset(st, 13, rtw_max(w_b, 0));
+  dhoro d: songkhya = rtw_wset(st, 14, h_kind);
+  dhoro e: songkhya = rtw_wset(st, 15, rtw_max(h_a, 0));
+  dhoro f: songkhya = rtw_wset(st, 16, rtw_max(h_b, 0));
+  ferot 1;
+}
+
+// size one hidden-legend constraint allows in avail
+// cells: the upstream Layout flex-start result for a
+// lone constraint (Min and Fill grow to the whole
+// extent, which is why Min always shows the legend)
+kaj rch_con_size(kind: songkhya, a: songkhya, b: songkhya,
+    avail: songkhya) -> songkhya {
+  jodi avail <= 0 { ferot 0; }
+  jodi kind == RAT_CON_LENGTH { ferot a; }
+  jodi kind == RAT_CON_MAX { ferot a; }
+  jodi kind == RAT_CON_PERCENTAGE { ferot avail * a / 100; }
+  jodi kind == RAT_CON_RATIO {
+    jodi b <= 0 { ferot 0; }
+    ferot avail * a / b;
+  }
+  ferot avail;
+}
+
+// ---- legend layout ----
+
+// upstream Chart::layout legend part +
+// LegendPosition::layout. Writes into lay (5 words):
+// 0 has_legend 1 x 2 y 3 width 4 height. x_title_w /
+// y_title_w are the shown axis title widths (0 when a
+// title is absent or did not fit), as upstream passes
+// them. A legend wider or taller than the graph area
+// is hidden (upstream u16 subtraction wraps there).
+kaj rch_legend_layout(lay: songkhya, st: songkhya,
+    gx: songkhya, gy: songkhya, gw: songkhya, gh: songkhya,
+    x_title_w: songkhya, y_title_w: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(lay, 0, 0);
+  dhoro pos: songkhya = rtw_w(st, 10);
+  jodi pos == RAT_LEGEND_NONE { ferot 0; }
+  dhoro bodlano inner_w: songkhya = 0;
+  dhoro bodlano named: songkhya = 0;
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro ds: songkhya = rch_at(st, 0, i);
+    jodi rtw_w(ds, 1) != 0 {
+      named = named + 1;
+      dhoro nw: songkhya = rch_line_width(rtw_w(ds, 0));
+      jodi nw > inner_w { inner_w = nw; }
+    }
+    i = i + 1;
+  }
+  jodi named == 0 { ferot 0; }
+  jodi inner_w == 0 { ferot 0; }
+  dhoro legend_w: songkhya = inner_w + 2;
+  dhoro legend_h: songkhya = named + 2;
+  dhoro max_w: songkhya = rch_con_size(rtw_w(st, 11),
+    rtw_w(st, 12), rtw_w(st, 13), gw);
+  dhoro max_h: songkhya = rch_con_size(rtw_w(st, 14),
+    rtw_w(st, 15), rtw_w(st, 16), gh);
+  jodi legend_w > max_w { ferot 0; }
+  jodi legend_h > max_h { ferot 0; }
+  jodi legend_w > gw { ferot 0; }
+  jodi legend_h > gh { ferot 0; }
+  dhoro bodlano margin: songkhya = gh - legend_h;
+  jodi x_title_w != 0 { margin = margin - 1; }
+  jodi y_title_w != 0 { margin = margin - 1; }
+  jodi margin < 0 { ferot 0; }
+  dhoro right: songkhya = gx + gw;
+  dhoro bottom: songkhya = gy + gh;
+  dhoro bodlano lx: songkhya = gx;
+  dhoro bodlano ly: songkhya = gy;
+  jodi pos == RAT_LEGEND_TOP_RIGHT {
+    lx = right - legend_w;
+    jodi legend_w + y_title_w > gw { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_TOP_LEFT {
+    jodi y_title_w != 0 { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_TOP {
+    dhoro off: songkhya = (gw - legend_w) / 2;
+    lx = gx + off;
+    jodi gx + y_title_w > off { ly = gy + 1; }
+  }
+  jodi pos == RAT_LEGEND_LEFT {
+    dhoro bodlano off2: songkhya = (gh - legend_h) / 2;
+    jodi y_title_w != 0 { off2 = off2 + 1; }
+    jodi x_title_w != 0 { off2 = rtw_sub(off2, 1); }
+    ly = gy + off2;
+  }
+  jodi pos == RAT_LEGEND_RIGHT {
+    dhoro bodlano off3: songkhya = (gh - legend_h) / 2;
+    jodi y_title_w != 0 { off3 = off3 + 1; }
+    jodi x_title_w != 0 { off3 = rtw_sub(off3, 1); }
+    lx = right - legend_w;
+    ly = gy + off3;
+  }
+  jodi pos == RAT_LEGEND_BOTTOM_LEFT {
+    ly = bottom - legend_h;
+    jodi x_title_w + legend_w > gw { ly = ly - 1; }
+  }
+  jodi pos == RAT_LEGEND_BOTTOM_RIGHT {
+    lx = right - legend_w;
+    ly = bottom - legend_h;
+    jodi x_title_w != 0 { ly = ly - 1; }
+  }
+  jodi pos == RAT_LEGEND_BOTTOM {
+    lx = gx + (gw - legend_w) / 2;
+    ly = bottom - legend_h;
+    jodi lx + legend_w > right - x_title_w { ly = ly - 1; }
+  }
+  dhoro a: songkhya = rtw_wset(lay, 0, 1);
+  dhoro b: songkhya = rtw_wset(lay, 1, lx);
+  dhoro c: songkhya = rtw_wset(lay, 2, ly);
+  dhoro d: songkhya = rtw_wset(lay, 3, legend_w);
+  dhoro e: songkhya = rtw_wset(lay, 4, legend_h);
+  ferot 1;
+}
+
+// ---- axis labels ----
+
+// upstream render_x_labels: first label in its
+// alignment-dependent area, middle labels centred in
+// equal ticks (the >3 labels quirk), last label right
+// aligned at the graph edge. Fewer than two labels
+// render nothing.
+kaj rch_render_x_labels(buf: &bodlano Buffer, x_st: songkhya,
+    label_y: songkhya, chart_x: songkhya, gx: songkhya,
+    gw: songkhya) -> songkhya {
+  jodi label_y < 0 { ferot 0; }
+  dhoro n: songkhya = rtw_w(x_st, 5);
+  jodi n < 2 { ferot 0; }
+  dhoro tick: songkhya = gw / n;
+  dhoro align: songkhya = rtw_w(x_st, 7);
+  dhoro first: songkhya = rch_at(x_st, 4, 0);
+  dhoro first_w: songkhya = rch_line_width(first);
+  dhoro bodlano min_x: songkhya = chart_x;
+  dhoro bodlano max_x: songkhya = gx;
+  dhoro bodlano first_align: songkhya = RAT_ALIGN_RIGHT;
+  jodi align == RAT_ALIGN_CENTER {
+    max_x = gx + rtw_min(tick, first_w);
+    first_align = RAT_ALIGN_CENTER;
+  }
+  jodi align == RAT_ALIGN_RIGHT {
+    min_x = rtw_sub(gx, 1);
+    max_x = gx + tick;
+    first_align = RAT_ALIGN_LEFT;
+  }
+  dhoro r0: songkhya = rch_render_line(buf, min_x, label_y,
+    rtw_sub(max_x, min_x), first, first_align, 0, 1);
+  dhoro bodlano i: songkhya = 1;
+  jotokkhon i + 1 < n {
+    dhoro lx: songkhya = gx + i * tick + 1;
+    dhoro label: songkhya = rch_at(x_st, 4, i);
+    dhoro r: songkhya = rch_render_line(buf, lx, label_y,
+      rtw_sub(tick, 1), label, RAT_ALIGN_CENTER, 0, 1);
+    i = i + 1;
+  }
+  dhoro last: songkhya = rch_at(x_st, 4, n - 1);
+  dhoro r1: songkhya = rch_render_line(buf, gx + gw - tick,
+    label_y, tick, last, RAT_ALIGN_RIGHT, 0, 1);
+  ferot 1;
+}
+
+// upstream render_y_labels: labels bottom to top,
+// spaced by graph height, in the column left of the
+// axis with the axis labels_alignment. Fewer than two
+// labels render nothing.
+kaj rch_render_y_labels(buf: &bodlano Buffer, y_st: songkhya,
+    label_x: songkhya, chart_x: songkhya, gx: songkhya,
+    gy: songkhya, gh: songkhya) -> songkhya {
+  jodi label_x < 0 { ferot 0; }
+  dhoro n: songkhya = rtw_w(y_st, 5);
+  jodi n < 2 { ferot 0; }
+  dhoro w: songkhya = rtw_sub(rtw_sub(gx, chart_x), 1);
+  dhoro align: songkhya = rtw_w(y_st, 7);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro dy: songkhya = i * (gh - 1) / (n - 1);
+    dhoro row: songkhya = gy + gh - 1 - dy;
+    dhoro label: songkhya = rch_at(y_st, 4, i);
+    dhoro r: songkhya = rch_render_line(buf, label_x, row, w,
+      label, align, 0, 1);
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// one axis line cell: symbol with the axis style
+// patched over the cell, upstream set_symbol+set_style
+kaj rch_axis_cell(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, glyph: &lekha, axis_st: songkhya) -> songkhya {
+  dhoro style: Style = rtw_style_at(axis_st, 8);
+  ferot buf.set_string(x, y, glyph, &style);
+}
+
+// ---- dataset painting through the canvas contract ----
+
+// upstream paint closure per dataset: switch marker,
+// draw all points, then the graph-type segments, in
+// the dataset fg (Reset when unset). Bar lines run
+// from y = 0; Area segments are filled lines.
+kaj rch_paint_dataset(ctx: songkhya, ds: songkhya) -> songkhya {
+  dhoro m: songkhya = rcv_ctx_marker(ctx, rtw_w(ds, 5),
+    rtw_w(ds, 6));
+  dhoro bodlano color: songkhya = rtw_w(ds, 8);
+  jodi color == 0 - 1 { color = RAT_COLOR_RESET; }
+  dhoro n: songkhya = rtw_w(ds, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro px: doshomik64 = rch_point_x(ds, i);
+    dhoro py: doshomik64 = rch_point_y(ds, i);
+    dhoro d: songkhya = rcv_ctx_draw_point(ctx, px, py, color);
+    i = i + 1;
+  }
+  dhoro graph: songkhya = rtw_w(ds, 7);
+  jodi graph == RAT_GRAPH_LINE {
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j + 1 < n {
+      dhoro x1: doshomik64 = rch_point_x(ds, j);
+      dhoro y1: doshomik64 = rch_point_y(ds, j);
+      dhoro x2: doshomik64 = rch_point_x(ds, j + 1);
+      dhoro y2: doshomik64 = rch_point_y(ds, j + 1);
+      dhoro d2: songkhya = rcv_ctx_draw_line(ctx, x1, y1, x2, y2,
+        color);
+      j = j + 1;
+    }
+  }
+  jodi graph == RAT_GRAPH_BAR {
+    dhoro bodlano j2: songkhya = 0;
+    jotokkhon j2 < n {
+      dhoro bx: doshomik64 = rch_point_x(ds, j2);
+      dhoro by: doshomik64 = rch_point_y(ds, j2);
+      dhoro zero: doshomik64 = 0.0;
+      dhoro d3: songkhya = rcv_ctx_draw_line(ctx, bx, zero, bx, by,
+        color);
+      j2 = j2 + 1;
+    }
+  }
+  jodi graph == RAT_GRAPH_AREA {
+    dhoro bodlano j3: songkhya = 0;
+    jotokkhon j3 + 1 < n {
+      dhoro ax1: doshomik64 = rch_point_x(ds, j3);
+      dhoro ay1: doshomik64 = rch_point_y(ds, j3);
+      dhoro ax2: doshomik64 = rch_point_x(ds, j3 + 1);
+      dhoro ay2: doshomik64 = rch_point_y(ds, j3 + 1);
+      dhoro fill_y: doshomik64 = rch_f64_at(ds, 11);
+      dhoro d4: songkhya = rcv_draw_filled_to(ctx, ax1, ay1,
+        ax2, ay2, fill_y, color);
+      j3 = j3 + 1;
+    }
+  }
+  ferot 1;
+}
+
+// ---- render ----
+
+// upstream Widget::render for &Chart. Returns 0 when
+// the area clipped to the buffer is empty, else 1
+// (style and block paint even when nothing else does),
+// the other widgets' convention.
+kaj rch_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro chart_style: Style = rtw_style_at(st, 7);
+  dhoro ss: songkhya = buf.set_style(&clipped, &chart_style);
+  dhoro bodlano inner: Rect = rat_rect_new(clipped.x(), clipped.y(),
+    clipped.width(), clipped.height());
+  jodi rtw_w(st, 6) != 0 {
+    dhoro br: songkhya = rtw_block_render(rtw_w(st, 5), buf,
+      &clipped);
+    inner = rtw_block_inner(rtw_w(st, 5), &clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro x_st: songkhya = rtw_w(st, 3);
+  dhoro y_st: songkhya = rtw_w(st, 4);
+  // style sampled at the area corner after the block,
+  // upstream original_style: titles and the legend
+  // reset to it over the canvas. Unset (-1) reads as
+  // Reset, the upstream cell default.
+  dhoro bodlano orig_fg: songkhya = buf.cell_fg(clipped.x(),
+    clipped.y());
+  jodi orig_fg == 0 - 1 { orig_fg = RAT_COLOR_RESET; }
+  dhoro bodlano orig_bg: songkhya = buf.cell_bg(clipped.x(),
+    clipped.y());
+  jodi orig_bg == 0 - 1 { orig_bg = RAT_COLOR_RESET; }
+  dhoro orig_mod: songkhya = buf.cell_modifier(clipped.x(),
+    clipped.y());
+  dhoro bodlano orig_ul: songkhya = buf.cell_underline_color(
+    clipped.x(), clipped.y());
+  jodi orig_ul == 0 - 1 { orig_ul = RAT_COLOR_RESET; }
+  dhoro original: Style = rtw_style_from4(orig_fg, orig_bg,
+    orig_mod, orig_ul);
+  // ---- layout (upstream Chart::layout) ----
+  dhoro chart_x: songkhya = inner.x();
+  dhoro chart_y: songkhya = inner.y();
+  dhoro chart_w: songkhya = inner.width();
+  dhoro chart_h: songkhya = inner.height();
+  dhoro bodlano cx: songkhya = chart_x;
+  dhoro bodlano cy: songkhya = chart_y + chart_h - 1;
+  dhoro bodlano label_x_row: songkhya = 0 - 1;
+  jodi rtw_w(x_st, 5) > 0 {
+    jodi cy > chart_y {
+      label_x_row = cy;
+      cy = cy - 1;
+    }
+  }
+  dhoro bodlano label_y_col: songkhya = 0 - 1;
+  dhoro bodlano has_y: songkhya = 0;
+  jodi rtw_w(y_st, 5) > 0 {
+    label_y_col = cx;
+    has_y = 1;
+  }
+  cx = cx + rch_left_label_width(x_st, y_st, chart_w, has_y);
+  dhoro bodlano axis_x_row: songkhya = 0 - 1;
+  jodi rtw_w(x_st, 5) > 0 {
+    jodi cy > chart_y {
+      axis_x_row = cy;
+      cy = cy - 1;
+    }
+  }
+  dhoro bodlano axis_y_col: songkhya = 0 - 1;
+  jodi rtw_w(y_st, 5) > 0 {
+    jodi cx + 1 < chart_x + chart_w {
+      axis_y_col = cx;
+      cx = cx + 1;
+    }
+  }
+  dhoro gx: songkhya = cx;
+  dhoro gy: songkhya = chart_y;
+  dhoro gw: songkhya = rtw_sub(chart_x + chart_w, cx);
+  dhoro gh: songkhya = cy - chart_y + 1;
+  // axis titles, only when they fit
+  dhoro bodlano title_x_col: songkhya = 0 - 1;
+  dhoro bodlano title_x_w: songkhya = 0;
+  jodi rtw_w(x_st, 1) != 0 {
+    dhoro tw: songkhya = rch_line_width(rtw_w(x_st, 0));
+    jodi tw < gw {
+      jodi gh > 2 {
+        title_x_col = gx + gw - tw;
+        title_x_w = tw;
+      }
+    }
+  }
+  dhoro bodlano title_y_col: songkhya = 0 - 1;
+  dhoro bodlano title_y_w: songkhya = 0;
+  jodi rtw_w(y_st, 1) != 0 {
+    dhoro tw2: songkhya = rch_line_width(rtw_w(y_st, 0));
+    jodi tw2 + 1 < gw {
+      jodi gh > 2 {
+        title_y_col = gx;
+        title_y_w = tw2;
+      }
+    }
+  }
+  dhoro lay: songkhya = rtw_buf(5);
+  dhoro lg: songkhya = rch_legend_layout(lay, st, gx, gy, gw, gh,
+    title_x_w, title_y_w);
+  // ---- labels, then axis lines ----
+  dhoro xl: songkhya = rch_render_x_labels(buf, x_st, label_x_row,
+    chart_x, gx, gw);
+  dhoro yl: songkhya = rch_render_y_labels(buf, y_st, label_y_col,
+    chart_x, gx, gy, gh);
+  jodi axis_x_row >= 0 {
+    dhoro bodlano ax: songkhya = gx;
+    jotokkhon ax < gx + gw {
+      dhoro c1: songkhya = rch_axis_cell(buf, ax, axis_x_row, "─",
+        x_st);
+      ax = ax + 1;
+    }
+  }
+  jodi axis_y_col >= 0 {
+    dhoro bodlano ay: songkhya = gy;
+    jotokkhon ay < gy + gh {
+      dhoro c2: songkhya = rch_axis_cell(buf, axis_y_col, ay, "│",
+        y_st);
+      ay = ay + 1;
+    }
+  }
+  jodi axis_x_row >= 0 {
+    jodi axis_y_col >= 0 {
+      dhoro c3: songkhya = rch_axis_cell(buf, axis_y_col,
+        axis_x_row, "└", x_st);
+    }
+  }
+  // ---- datasets through the internal canvas ----
+  // Canvas::default marker is Braille upstream; every
+  // dataset switches the marker before drawing, so the
+  // initial marker only matters with no datasets.
+  dhoro bx0: doshomik64 = rch_f64_at(x_st, 2);
+  dhoro bx1: doshomik64 = rch_f64_at(x_st, 3);
+  dhoro by0: doshomik64 = rch_f64_at(y_st, 2);
+  dhoro by1: doshomik64 = rch_f64_at(y_st, 3);
+  dhoro ctx: songkhya = rcv_ctx_new(gw, gh, bx0, bx1, by0, by1,
+    RAT_MARKER_BRAILLE, 0);
+  dhoro dn: songkhya = rtw_w(st, 1);
+  dhoro bodlano di: songkhya = 0;
+  jotokkhon di < dn {
+    dhoro ds: songkhya = rch_at(st, 0, di);
+    dhoro pd: songkhya = rch_paint_dataset(ctx, ds);
+    di = di + 1;
+  }
+  dhoro graph_area: Rect = rat_rect_new(gx, gy, gw, gh);
+  dhoro cr: songkhya = rcv_ctx_render(ctx, buf, &graph_area);
+  // ---- axis titles over the canvas ----
+  jodi title_x_col >= 0 {
+    dhoro trow: songkhya = gy + gh - 1;
+    dhoro tarea: Rect = rat_rect_new(title_x_col, trow, title_x_w, 1);
+    dhoro ts: songkhya = buf.set_style(&tarea, &original);
+    dhoro tr: songkhya = rch_render_line(buf, title_x_col, trow,
+      title_x_w, rtw_w(x_st, 0), RAT_ALIGN_LEFT, 0, 0);
+  }
+  jodi title_y_col >= 0 {
+    dhoro tarea2: Rect = rat_rect_new(title_y_col, gy, title_y_w, 1);
+    dhoro ts2: songkhya = buf.set_style(&tarea2, &original);
+    dhoro tr2: songkhya = rch_render_line(buf, title_y_col, gy,
+      title_y_w, rtw_w(y_st, 0), RAT_ALIGN_LEFT, 0, 0);
+  }
+  // ---- legend over the canvas ----
+  jodi rtw_w(lay, 0) != 0 {
+    dhoro lx: songkhya = rtw_w(lay, 1);
+    dhoro ly: songkhya = rtw_w(lay, 2);
+    dhoro lw: songkhya = rtw_w(lay, 3);
+    dhoro lh: songkhya = rtw_w(lay, 4);
+    dhoro larea: Rect = rat_rect_new(lx, ly, lw, lh);
+    dhoro ls: songkhya = buf.set_style(&larea, &original);
+    dhoro bodlano lblock: Block = rat_block_bordered();
+    dhoro lb: songkhya = rtw_block_render(lblock.st, buf, &larea);
+    dhoro bodlano row: songkhya = 0;
+    dhoro bodlano li: songkhya = 0;
+    jotokkhon li < dn {
+      dhoro lds: songkhya = rch_at(st, 0, li);
+      jodi rtw_w(lds, 1) != 0 {
+        dhoro name_line: Line = Line { st: rtw_w(lds, 0) };
+        dhoro nr: songkhya = rch_render_line(buf, lx + 1,
+          ly + 1 + row, lw - 2, rtw_w(lds, 0),
+          name_line.alignment(), lds + 64, 1);
+        row = row + 1;
+      }
+      li = li + 1;
+    }
+  }
+  ferot 1;
+}
+
+kaj rat_chart_render(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rch_render(chart.st, buf, area);
+}
+
+// ---- chart aliases (Banglish + Bangla, 1:1:1) ----
+// Type and method names stay English, as in Step 1.
+kaj rat_axis_notun() -> Axis {
+  ferot rat_axis_new();
+}
+কাজ রাট_অক্ষ_নতুন() -> Axis {
+  ferot rat_axis_new();
+}
+kaj rat_dataset_notun() -> Dataset {
+  ferot rat_dataset_new();
+}
+কাজ রাট_ডেটাসেট_নতুন() -> Dataset {
+  ferot rat_dataset_new();
+}
+kaj rat_chart_notun() -> Chart {
+  ferot rat_chart_new();
+}
+কাজ রাট_চার্ট_নতুন() -> Chart {
+  ferot rat_chart_new();
+}
+kaj rat_chart_anko(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_chart_render(chart, buf, area);
+}
+কাজ রাট_চার্ট_লেখা_করো(chart: &Chart, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_chart_render(chart, buf, area);
+}
+kaj rat_chart_sadharon() -> Chart {
+  ferot rat_chart_default();
+}
+কাজ রাট_চার্ট_সাধারণ() -> Chart {
+  ferot rat_chart_default();
+}

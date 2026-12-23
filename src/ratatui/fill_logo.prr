@@ -1,0 +1,484 @@
+// pirbaba-ratatui internal module: fill_logo
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Step 6 bodies =================
+// ================= Step 6: Fill =================
+// Fill slice (Step 6 widgets breadth): the Fill widget,
+// following upstream ratatui 0.30.2 / ratatui-widgets
+// 0.3.2 src/fill.rs, no Rust source copied. Handle
+// struct, word-buffer storage, rfl_ internal prefix.
+// Setters mutate in place and return 1; render returns
+// the number of cells painted (0 when the clipped area
+// is empty).
+//
+// ---- Fill body (coordinator: after the hoisted impls) ----
+
+// copy the symbol text into words 0/1, replacing any
+// symbol already stored (the old copy is leaked, as
+// elsewhere in this library)
+kaj rfl_set_symbol(st: songkhya, s: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 0, rtw_dup_lekha(s));
+  dhoro b: songkhya = rtw_wset(st, 1, s.doirgho());
+  ferot 1;
+}
+
+kaj rfl_new(symbol: &lekha) -> songkhya {
+  dhoro st: songkhya = rtw_buf(16);
+  dhoro a: songkhya = rfl_set_symbol(st, symbol);
+  dhoro b: songkhya = rtw_style_blank(st, 2);
+  ferot st;
+}
+
+// upstream render for &Fill, step for step: intersect
+// with the buffer (empty: return 0), then for every
+// position in the clipped area set the cell symbol
+// whole and apply the stored style. Cells are written
+// directly (rt_cell_at + rt_set_text), never through
+// set_string, whose grapheme walk would split a wide
+// or multi-codepoint symbol across cells and drop an
+// empty one. The style apply replicates
+// Cell::set_style from the stored words: a set fg/bg
+// replaces, an unset one (-1) leaves the cell colour
+// untouched, and the effective modifier mask is
+// unioned into the cell modifier (add = mask, sub = 0,
+// the sub having been lost when the style was stored).
+// Returns the number of cells painted.
+kaj rfl_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  jodi st == 0 { ferot 0; }
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro sym_p: songkhya = rtw_w(st, 0);
+  dhoro sym_l: songkhya = rtw_w(st, 1);
+  dhoro fg: songkhya = rtw_w(st, 2);
+  dhoro bg: songkhya = rtw_w(st, 3);
+  dhoro mods: songkhya = rtw_w(st, 4);
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano y: songkhya = clipped.y();
+  jotokkhon y < clipped.bottom() {
+    dhoro bodlano x: songkhya = clipped.x();
+    jotokkhon x < clipped.right() {
+      dhoro rec: songkhya = rt_cell_at(buf.st, x, y);
+      jodi rec != 0 {
+        dhoro z1: songkhya = rt_set_text(rec, 0, 1, sym_p, sym_l);
+        jodi fg != 0 - 1 {
+          dhoro z2: songkhya = rt_wset(rec, 2, fg);
+        }
+        jodi bg != 0 - 1 {
+          dhoro z3: songkhya = rt_wset(rec, 3, bg);
+        }
+        dhoro z4: songkhya = rt_wset(rec, 4,
+          rt_or(rt_w(rec, 4), mods));
+        count = count + 1;
+      }
+      x = x + 1;
+    }
+    y = y + 1;
+  }
+  ferot count;
+}
+
+kaj rat_fill_new(symbol: &lekha) -> Fill {
+  ferot Fill { st: rfl_new(symbol) };
+}
+// upstream Default: symbol "" and the default style
+kaj rat_fill_default() -> Fill {
+  ferot Fill { st: rfl_new("") };
+}
+kaj rat_fill_render(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rfl_render(fill.st, buf, area);
+}
+
+// ---- fill aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1). Type and method names stay English, as in
+// Step 1.
+kaj rat_fill_notun(symbol: &lekha) -> Fill { ferot rat_fill_new(symbol); }
+কাজ রাট_ভরাট_নতুন(symbol: &lekha) -> Fill { ferot rat_fill_new(symbol); }
+kaj rat_fill_purbonirdharito() -> Fill { ferot rat_fill_default(); }
+কাজ রাট_ভরাট_পূর্বনির্ধারিত() -> Fill { ferot rat_fill_default(); }
+kaj rat_fill_anko(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_fill_render(fill, buf, area);
+}
+কাজ রাট_ভরাট_আঁকো(fill: &Fill, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_fill_render(fill, buf, area);
+}
+
+// ================= RatatuiLogo / RatatuiMascot =================
+// Step 6 slice: the RatatuiLogo and RatatuiMascot widgets
+// (upstream ratatui-widgets 0.3.2 logo.rs / mascot.rs).
+// ---- logo body ----
+
+// unknown size kinds clamp to tiny (see header)
+kaj rlg_clamp_size(size: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL { ferot RAT_LOGO_SMALL; }
+  ferot RAT_LOGO_TINY;
+}
+kaj rlg_set_size(st: songkhya, size: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(st, 0, rlg_clamp_size(size));
+  ferot 1;
+}
+// the two art lines of each size, upstream logo.rs data:
+// tiny is 15 cells wide, small 27, every glyph width 1
+kaj rlg_line_ptr(size: songkhya, row: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL {
+    jodi row == 0 { ferot rt_lekha_ptr("█▀▀▄ ▄▀▀▄▝▜▛▘▄▀▀▄▝▜▛▘█  █ █"); }
+    ferot rt_lekha_ptr("█▀▀▄ █▀▀█ ▐▌ █▀▀█ ▐▌ ▀▄▄▀ █");
+  }
+  jodi row == 0 { ferot rt_lekha_ptr("▛▚▗▀▖▜▘▞▚▝▛▐ ▌▌"); }
+  ferot rt_lekha_ptr("▛▚▐▀▌▐ ▛▜ ▌▝▄▘▌");
+}
+kaj rlg_line_len(size: songkhya, row: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL {
+    jodi row == 0 { ferot 73; }
+    ferot 69;
+  }
+  jodi row == 0 { ferot 43; }
+  ferot 41;
+}
+kaj rlg_width(size: songkhya) -> songkhya {
+  jodi size == RAT_LOGO_SMALL { ferot 27; }
+  ferot 15;
+}
+// upstream Text::raw(logo).render(area, buf): both lines
+// at the area's top-left with the default (patch-nothing)
+// style, truncated to the area width, clipped to the
+// buffer; a line starting outside the buffer is skipped
+// whole. Returns cells written.
+kaj rlg_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  jodi area.is_empty() { ferot 0; }
+  dhoro size: songkhya = rlg_clamp_size(rtw_w(st, 0));
+  dhoro clip_w: songkhya = rtw_min(rlg_width(size), area.width());
+  dhoro buf_area: Rect = buf.area();
+  dhoro blank: Style = rat_style_new();
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano row: songkhya = 0;
+  jotokkhon row < 2 {
+    jodi row < area.height() {
+      dhoro y: songkhya = area.y() + row;
+      dhoro bodlano inside: songkhya = 1;
+      jodi area.x() < buf_area.x() { inside = 0; }
+      jodi area.x() >= buf_area.right() { inside = 0; }
+      jodi y < buf_area.y() { inside = 0; }
+      jodi y >= buf_area.bottom() { inside = 0; }
+      jodi inside == 1 {
+        dhoro used: songkhya = rtw_render_clip(buf, area.x(), y,
+          rlg_line_ptr(size, row), rlg_line_len(size, row),
+          0, clip_w, &blank);
+        count = count + rtw_min(clip_w, buf_area.right() - area.x());
+      }
+    }
+    row = row + 1;
+  }
+  ferot count;
+}
+
+kaj rat_logo_new(size: songkhya) -> RatatuiLogo {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro z: songkhya = rlg_set_size(st, size);
+  ferot RatatuiLogo { st: st };
+}
+kaj rat_logo_tiny() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_TINY);
+}
+kaj rat_logo_small() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_SMALL);
+}
+// upstream Default: the tiny logo
+kaj rat_logo_default() -> RatatuiLogo {
+  ferot rat_logo_new(RAT_LOGO_TINY);
+}
+kaj rat_logo_render(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rlg_render(logo.st, buf, area);
+}
+
+// ---- mascot body ----
+
+// unknown eye kinds clamp to the default eye (see header)
+kaj rms_clamp_eye(eye: songkhya) -> songkhya {
+  jodi eye == RAT_MASCOT_EYE_RED { ferot RAT_MASCOT_EYE_RED; }
+  ferot RAT_MASCOT_EYE_DEFAULT;
+}
+kaj rms_set_eye(st: songkhya, eye: songkhya) -> songkhya {
+  dhoro z: songkhya = rtw_wset(st, 0, rms_clamp_eye(eye));
+  ferot 1;
+}
+// the 32 art rows, upstream mascot.rs data after indoc
+// dedent (min indent 4). Row lengths differ; render
+// zip-truncates each pair, as upstream. Legend: space =
+// empty, the full block = rat, h = hat, e = eye, the
+// light shade = terminal, the medium shade = terminal
+// border, the dark shade = terminal cursor.
+kaj rms_art_ptr(row: songkhya) -> songkhya {
+  jodi row == 0 { ferot rt_lekha_ptr("               hhh"); }
+  jodi row == 1 { ferot rt_lekha_ptr("             hhhhhh"); }
+  jodi row == 2 { ferot rt_lekha_ptr("            hhhhhhh"); }
+  jodi row == 3 { ferot rt_lekha_ptr("           hhhhhhhh"); }
+  jodi row == 4 { ferot rt_lekha_ptr("          hhhhhhhhh"); }
+  jodi row == 5 { ferot rt_lekha_ptr("         hhhhhhhhhh"); }
+  jodi row == 6 { ferot rt_lekha_ptr("        hhhhhhhhhhhh"); }
+  jodi row == 7 { ferot rt_lekha_ptr("        hhhhhhhhhhhhh"); }
+  jodi row == 8 { ferot rt_lekha_ptr("        hhhhhhhhhhhhh     ██████"); }
+  jodi row == 9 { ferot rt_lekha_ptr("         hhhhhhhhhhh    ████████"); }
+  jodi row == 10 { ferot rt_lekha_ptr("              hhhhh ███████████"); }
+  jodi row == 11 { ferot rt_lekha_ptr("               hhh ██ee████████"); }
+  jodi row == 12 { ferot rt_lekha_ptr("                h █████████████"); }
+  jodi row == 13 { ferot rt_lekha_ptr("            ████ █████████████"); }
+  jodi row == 14 { ferot rt_lekha_ptr("           █████████████████"); }
+  jodi row == 15 { ferot rt_lekha_ptr("           ████████████████"); }
+  jodi row == 16 { ferot rt_lekha_ptr("           ████████████████"); }
+  jodi row == 17 { ferot rt_lekha_ptr("            ███ ██████████"); }
+  jodi row == 18 { ferot rt_lekha_ptr("          ▒▒    █████████"); }
+  jodi row == 19 { ferot rt_lekha_ptr("         ▒░░▒   █████████"); }
+  jodi row == 20 { ferot rt_lekha_ptr("        ▒░░░░▒ ██████████"); }
+  jodi row == 21 { ferot rt_lekha_ptr("       ▒░░▓░░░▒ █████████"); }
+  jodi row == 22 { ferot rt_lekha_ptr("      ▒░░▓▓░░░░▒ ████████"); }
+  jodi row == 23 { ferot rt_lekha_ptr("     ▒░░░░░░░░░░▒ ██████████"); }
+  jodi row == 24 { ferot rt_lekha_ptr("    ▒░░░░░░░░░░░░▒ ██████████"); }
+  jodi row == 25 { ferot rt_lekha_ptr("   ▒░░░░░░░▓▓░░░░░▒ █████████"); }
+  jodi row == 26 { ferot rt_lekha_ptr("  ▒░░░░░░░░░▓▓░░░░░▒ ████  ███"); }
+  jodi row == 27 { ferot rt_lekha_ptr(" ▒░░░░░░░░░░░░░░░░░░▒ ██   ███"); }
+  jodi row == 28 { ferot rt_lekha_ptr("▒░░░░░░░░░░░░░░░░░░░░▒ █   ███"); }
+  jodi row == 29 { ferot rt_lekha_ptr("▒░░░░░░░░░░░░░░░░░░░░░▒   ███"); }
+  jodi row == 30 { ferot rt_lekha_ptr(" ▒░░░░░░░░░░░░░░░░░░░░░▒ ███"); }
+  jodi row == 31 { ferot rt_lekha_ptr("  ▒░░░░░░░░░░░░░░░░░░░░░▒ █"); }
+  ferot rt_lekha_ptr("");
+}
+kaj rms_art_len(row: songkhya) -> songkhya {
+  jodi row == 0 { ferot 18; }
+  jodi row == 1 { ferot 19; }
+  jodi row == 2 { ferot 19; }
+  jodi row == 3 { ferot 19; }
+  jodi row == 4 { ferot 19; }
+  jodi row == 5 { ferot 19; }
+  jodi row == 6 { ferot 20; }
+  jodi row == 7 { ferot 21; }
+  jodi row == 8 { ferot 44; }
+  jodi row == 9 { ferot 48; }
+  jodi row == 10 { ferot 53; }
+  jodi row == 11 { ferot 51; }
+  jodi row == 12 { ferot 57; }
+  jodi row == 13 { ferot 64; }
+  jodi row == 14 { ferot 62; }
+  jodi row == 15 { ferot 59; }
+  jodi row == 16 { ferot 59; }
+  jodi row == 17 { ferot 52; }
+  jodi row == 18 { ferot 47; }
+  jodi row == 19 { ferot 51; }
+  jodi row == 20 { ferot 57; }
+  jodi row == 21 { ferot 59; }
+  jodi row == 22 { ferot 61; }
+  jodi row == 23 { ferot 72; }
+  jodi row == 24 { ferot 77; }
+  jodi row == 25 { ferot 79; }
+  jodi row == 26 { ferot 80; }
+  jodi row == 27 { ferot 80; }
+  jodi row == 28 { ferot 82; }
+  jodi row == 29 { ferot 81; }
+  jodi row == 30 { ferot 80; }
+  jodi row == 31 { ferot 75; }
+  ferot 0;
+}
+// upstream color_for: the hardcoded indexed colour of an
+// art codepoint, or -1 for none (empty and anything else)
+kaj rms_color_for(cp: songkhya, eye: songkhya) -> songkhya {
+  jodi cp == 9608 { ferot rat_color_indexed(252); }
+  jodi cp == 104 { ferot rat_color_indexed(231); }
+  jodi cp == 101 {
+    jodi eye == RAT_MASCOT_EYE_RED {
+      ferot rat_color_indexed(196);
+    }
+    ferot rat_color_indexed(236);
+  }
+  jodi cp == 9617 { ferot rat_color_indexed(232); }
+  jodi cp == 9619 { ferot rat_color_indexed(248); }
+  jodi cp == 9618 { ferot rat_color_indexed(237); }
+  ferot 0 - 1;
+}
+// one art codepoint at byte i of a line: cp * 8 + byte_len
+// (rtw_utf8_decode's packing); past the end reads as the
+// empty codepoint with byte_len 0, which ends the zip
+kaj rms_cp_at(p: songkhya, len: songkhya, i: songkhya) -> songkhya {
+  jodi i >= len { ferot 32 * 8; }
+  ferot rtw_utf8_decode(p, len, i);
+}
+// upstream render, step for step (see header). Codepoints:
+// empty 32, rat 9608, hat 104, eye 101, terminal 9617,
+// terminal border 9618, terminal cursor 9619.
+kaj rms_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro eye: songkhya = rms_clamp_eye(rtw_w(st, 0));
+  dhoro bodlano count: songkhya = 0;
+  dhoro bodlano row: songkhya = 0;
+  jotokkhon row < 16 {
+    dhoro y: songkhya = clipped.y() + row;
+    jodi y < clipped.bottom() {
+      dhoro p1: songkhya = rms_art_ptr(row * 2);
+      dhoro l1: songkhya = rms_art_len(row * 2);
+      dhoro p2: songkhya = rms_art_ptr(row * 2 + 1);
+      dhoro l2: songkhya = rms_art_len(row * 2 + 1);
+      dhoro bodlano i1: songkhya = 0;
+      dhoro bodlano i2: songkhya = 0;
+      dhoro bodlano col: songkhya = 0;
+      dhoro bodlano done: bul = mittha;
+      jotokkhon done == mittha {
+        jodi i1 >= l1 { done = sotto; }
+        jodi i2 >= l2 { done = sotto; }
+        jodi clipped.x() + col >= clipped.right() { done = sotto; }
+        jodi done == mittha {
+          dhoro d1: songkhya = rms_cp_at(p1, l1, i1);
+          dhoro d2: songkhya = rms_cp_at(p2, l2, i2);
+          dhoro c1: songkhya = d1 / 8;
+          dhoro c2: songkhya = d2 / 8;
+          i1 = i1 + (d1 % 8);
+          i2 = i2 + (d2 % 8);
+          // upstream (fg, bg) match arms, in order; -1 is
+          // None (leave the cell field untouched)
+          dhoro bodlano fg: songkhya = 0 - 1;
+          dhoro bodlano bg: songkhya = 0 - 1;
+          jodi c1 == 32 {
+            jodi c2 == 32 {
+              fg = 0 - 1;
+              bg = 0 - 1;
+            } nahole {
+              fg = rms_color_for(c2, eye);
+            }
+          } nahole jodi c2 == 32 {
+            fg = rms_color_for(c1, eye);
+          } nahole jodi c1 == 9617 {
+            jodi c2 == 9618 {
+              fg = rms_color_for(9618, eye);
+              bg = rms_color_for(9617, eye);
+            } nahole {
+              fg = rms_color_for(c2, eye);
+              bg = rms_color_for(9617, eye);
+            }
+          } nahole jodi c2 == 9617 {
+            fg = rms_color_for(c1, eye);
+            bg = rms_color_for(9617, eye);
+          } nahole {
+            fg = rms_color_for(c1, eye);
+            bg = rms_color_for(c2, eye);
+          }
+          // upstream symbol match arms, in order; 0 is
+          // None, which happens only for the empty pair
+          dhoro bodlano sym: songkhya = 0;
+          jodi c1 == 32 {
+            jodi c2 == 32 {
+              sym = 0;
+            } nahole jodi c2 == 9617 {
+              sym = 9600;
+            } nahole {
+              sym = 9604;
+            }
+          } nahole jodi c1 == 9617 {
+            jodi c2 == 9617 {
+              sym = 32;
+            } nahole jodi c2 == 32 {
+              sym = 9600;
+            } nahole {
+              sym = 9604;
+            }
+          } nahole jodi c2 == 32 {
+            sym = 9600;
+          } nahole jodi c2 == 9617 {
+            sym = 9600;
+          } nahole jodi c1 == c2 {
+            sym = 9608;
+          } nahole {
+            sym = 9600;
+          }
+          jodi sym != 0 {
+            dhoro bodlano style: Style = rat_style_new();
+            jodi fg != 0 - 1 { dhoro a: songkhya = style.fg(fg); }
+            jodi bg != 0 - 1 { dhoro b: songkhya = style.bg(bg); }
+            dhoro x: songkhya = clipped.x() + col;
+            jodi sym == 9600 {
+              dhoro w1: songkhya = buf.set_string(x, y, "▀", &style);
+            }
+            jodi sym == 9604 {
+              dhoro w2: songkhya = buf.set_string(x, y, "▄", &style);
+            }
+            jodi sym == 9608 {
+              dhoro w3: songkhya = buf.set_string(x, y, "█", &style);
+            }
+            jodi sym == 32 {
+              dhoro w4: songkhya = buf.set_string(x, y, " ", &style);
+            }
+            count = count + 1;
+          }
+          col = col + 1;
+        }
+      }
+    }
+    row = row + 1;
+  }
+  ferot count;
+}
+
+kaj rat_mascot_new() -> RatatuiMascot {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro z: songkhya = rms_set_eye(st, RAT_MASCOT_EYE_DEFAULT);
+  ferot RatatuiMascot { st: st };
+}
+// upstream Default: same as new
+kaj rat_mascot_default() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+kaj rat_mascot_render(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rms_render(m.st, buf, area);
+}
+
+// ---- logo / mascot aliases (Banglish + Bangla, 1:1:1) ----
+kaj rat_logo_notun(size: songkhya) -> RatatuiLogo {
+  ferot rat_logo_new(size);
+}
+কাজ রাট_লোগো_নতুন(size: songkhya) -> RatatuiLogo {
+  ferot rat_logo_new(size);
+}
+kaj rat_logo_khudro() -> RatatuiLogo { ferot rat_logo_tiny(); }
+কাজ রাট_লোগো_ক্ষুদ্র() -> RatatuiLogo { ferot rat_logo_tiny(); }
+kaj rat_logo_chhoto() -> RatatuiLogo { ferot rat_logo_small(); }
+কাজ রাট_লোগো_ছোট() -> RatatuiLogo { ferot rat_logo_small(); }
+kaj rat_logo_purbonirdharito() -> RatatuiLogo {
+  ferot rat_logo_default();
+}
+কাজ রাট_লোগো_পূর্বনির্ধারিত() -> RatatuiLogo {
+  ferot rat_logo_default();
+}
+kaj rat_logo_anko(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_logo_render(logo, buf, area);
+}
+কাজ রাট_লোগো_আঁকো(logo: &RatatuiLogo, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_logo_render(logo, buf, area);
+}
+kaj rat_mascot_notun() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+কাজ রাট_ম্যাসকট_নতুন() -> RatatuiMascot {
+  ferot rat_mascot_new();
+}
+kaj rat_mascot_purbonirdharito() -> RatatuiMascot {
+  ferot rat_mascot_default();
+}
+কাজ রাট_ম্যাসকট_পূর্বনির্ধারিত() -> RatatuiMascot {
+  ferot rat_mascot_default();
+}
+kaj rat_mascot_anko(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_mascot_render(m, buf, area);
+}
+কাজ রাট_ম্যাসকট_আঁকো(m: &RatatuiMascot, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_mascot_render(m, buf, area);
+}
+

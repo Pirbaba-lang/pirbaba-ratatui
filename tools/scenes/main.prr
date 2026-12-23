@@ -1611,6 +1611,8 @@ kaj mul() -> songkhya {
   dhoro r68: songkhya = bytes_underline();
   dhoro r69: songkhya = bytes_mouse_capture();
   dhoro r70: songkhya = bytes_viewport_fixed();
+  dhoro r72: songkhya = bytes_underline_widgets();
+  dhoro r73: songkhya = bytes_sub_modifier();
   dhoro r71: songkhya = layout_matrix();
   ferot 0;
 }
@@ -1840,6 +1842,73 @@ kaj bytes_viewport_fixed() -> songkhya {
   dhoro n: songkhya = rat_terminal_draw_crossterm_to(
     &bodlano term, &backend, &bodlano out);
   ferot print_bytescene("bytes-viewport-fixed", &out);
+}
+
+// Step 10 byte scenes (oracle mirrors): underline
+// colour stored on widgets (named / RGB / indexed)
+// and sub_modifier stored on widgets over a
+// bold+underlined buffer.
+kaj bytes_underline_widgets() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano block_area: Rect = rat_rect_new(0, 0, 20, 3);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro bodlano block_style: Style = rat_style_new();
+  dhoro s1: songkhya = block_style.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s2: songkhya = block_style.set_underline_color(
+    rat_color_named(RAT_COLOR_RED));
+  dhoro b2: songkhya = block.style(&block_style);
+  dhoro b3: songkhya = block.render(&bodlano buf, &block_area);
+  dhoro bodlano para_area: Rect = rat_rect_new(0, 3, 20, 1);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("para");
+  dhoro bodlano para_style: Style = rat_style_new();
+  dhoro s3: songkhya = para_style.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s4: songkhya = para_style.set_underline_color(
+    rat_color_rgb(10, 20, 30));
+  dhoro p1: songkhya = para.style(&para_style);
+  dhoro p2: songkhya = para.render(&bodlano buf, &para_area);
+  dhoro bodlano list_area: Rect = rat_rect_new(0, 4, 20, 2);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro l1: songkhya = list.push_text("one");
+  dhoro l2: songkhya = list.push_text("two");
+  dhoro bodlano list_style: Style = rat_style_new();
+  dhoro s5: songkhya = list_style.add_modifier(RAT_MOD_UNDERLINED);
+  dhoro s6: songkhya = list_style.set_underline_color(
+    rat_color_indexed(200));
+  dhoro l3: songkhya = list.style(&list_style);
+  dhoro l4: songkhya = list.render(&bodlano buf, &list_area);
+  ferot print_draw_bytescene("bytes-underline-widgets", &buf);
+}
+kaj bytes_sub_modifier() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 4);
+  dhoro bodlano pre: Style = rat_style_new();
+  dhoro s1: songkhya = pre.add_modifier(
+    RAT_MOD_BOLD + RAT_MOD_UNDERLINED);
+  dhoro x1: songkhya = buf.set_style(&area, &pre);
+  dhoro bodlano sub: Style = rat_style_new();
+  dhoro s2: songkhya = sub.sub_modifier(RAT_MOD_BOLD);
+  dhoro bodlano para_area: Rect = rat_rect_new(0, 0, 20, 1);
+  dhoro bodlano para: Paragraph = rat_paragraph_new("para");
+  dhoro p1: songkhya = para.style(&sub);
+  dhoro p2: songkhya = para.render(&bodlano buf, &para_area);
+  dhoro bodlano list_area: Rect = rat_rect_new(0, 1, 20, 2);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro l1: songkhya = list.push_text("one");
+  dhoro l2: songkhya = list.push_text("two");
+  dhoro l3: songkhya = list.style(&sub);
+  dhoro l4: songkhya = list.render(&bodlano buf, &list_area);
+  dhoro bodlano table_area: Rect = rat_rect_new(0, 3, 20, 1);
+  dhoro bodlano row: Row = rat_row_new();
+  dhoro t1: songkhya = row.push_text("aa");
+  dhoro t2: songkhya = row.push_text("bb");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro t3: songkhya = table.push_row(&row);
+  dhoro t4: songkhya = table.add_width_length(5);
+  dhoro t5: songkhya = table.add_width_length(5);
+  dhoro t6: songkhya = table.style(&sub);
+  dhoro t7: songkhya = table.render(&bodlano buf, &table_area);
+  ferot print_draw_bytescene("bytes-sub-modifier", &buf);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

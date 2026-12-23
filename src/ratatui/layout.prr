@@ -1,0 +1,1123 @@
+// pirbaba-ratatui internal module: layout
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Layout =================
+// Flex layout with upstream ratatui-core 0.1.2
+// semantics. Upstream builds a cassowary system over
+// 2n+2 boundary positions (spacers and segments
+// alternating) and solves it with kasuari. This copy
+// builds the same weighted constraint system -- same
+// configure order, same strengths (scaled by 1e-6),
+// same spacer/flex rules -- and solves it as a linear
+// program: minimise the strength-weighted sum of
+// constraint errors, which is exactly kasuari's
+// objective. The LP is solved with a Bland-rule
+// dictionary simplex (anti-cycling by smallest variable
+// index). Positions are then rounded half away from
+// zero, as upstream changes_to_rects does (upstream
+// also scales positions by 100; the rounding result is
+// the same without the scale).
+//
+// Degenerate optima (several vertices with equal
+// weighted error) are tie-broken by a creation-order
+// epsilon on error weights (rt_lp_err_cost), matching
+// kasuari's incremental configure-order priority. The
+// layout matrix differential in CI measures the
+// result; classes that mismatch are documented in
+// docs/PARITY.md, not hidden.
+// For n > 10 the all-pairs spacer/fill equality
+// constraints become adjacent-pair chains (same
+// feasible set; objective differs only where equality
+// itself must be violated).
+//
+// Strengths (upstream strengths module, scaled 1e-6,
+// with the REQUIRED-derived spacer tier kept above
+// the STRONG-derived Min/Max tier, as kasuari's
+// symbolic strength hierarchy orders them: a flat
+// 100 = 100 lets segments overlap to cheat Min>=):
+// spacer equality/min/fixed 1000, Min>= / Max<= 100,
+// Length 10,
+// Percentage 1, Ratio 0.1, Min== / Max== 0.01,
+// Fill/Min grow 0.001, grow/proportionality 0.0001,
+// spacer grow 0.00001, all-segment-equal 0.000001,
+// spacer-empty 1001.001 (REQUIRED - WEAK, scaled).
+//
+// Default flex is Start (ratatui-core Flex::default):
+// excess goes into the trailing spacer. Legacy puts
+// excess into the lowest-priority segment(s).
+// Spacing is signed: negative spacing overlaps
+// segments (upstream Spacing::Overlap). Percentage and
+// Ratio are proportions of the full extent, spacing
+// included, as in 0.30.2.
+
+shorashori kaj rt_f64_at(buf: songkhya, idx: songkhya) -> doshomik64 {
+  dhoro bits: songkhya = rt_w(buf, idx);
+  onirapod { ferot bit_doshomik64(bits); }
+  ferot 0.0;
+}
+shorashori kaj rt_f64_set(buf: songkhya, idx: songkhya,
+    value: doshomik64) -> songkhya {
+  dhoro bodlano bits: songkhya = 0;
+  onirapod { bits = doshomik64_bit(value); }
+  ferot rt_wset(buf, idx, bits);
+}
+kaj rt_fabs(value: doshomik64) -> doshomik64 {
+  jodi value < 0.0 { ferot 0.0 - value; }
+  ferot value;
+}
+// round half away from zero for a value >= 0 (position
+// rounding); fractional part compared directly, as
+// rtg_round does for the same reason.
+kaj rt_round_pos(value: doshomik64) -> songkhya {
+  jodi value <= 0.0 { ferot 0; }
+  dhoro whole: songkhya = rupantor::<songkhya>(value);
+  dhoro whole_f: doshomik64 = rupantor::<doshomik64>(whole);
+  dhoro frac: doshomik64 = value - whole_f;
+  // tiny tolerance: exact .5 boundaries are common in
+  // layout positions and simplex arithmetic can land a
+  // hair below them
+  jodi frac >= 0.499999999 { ferot whole + 1; }
+  ferot whole;
+}
+
+kaj rat_layout_new(direction: songkhya) -> Layout {
+  dhoro buf: songkhya = rt_buf(14);
+  dhoro bodlano dir: songkhya = RAT_DIR_VERTICAL;
+  jodi direction == RAT_DIR_HORIZONTAL { dir = RAT_DIR_HORIZONTAL; }
+  dhoro z1: songkhya = rt_wset(buf, 0, dir);
+  dhoro z2: songkhya = rt_wset(buf, 8, RAT_FLEX_START);
+  ferot Layout { st: buf };
+}
+kaj rt_layout_add(buf: songkhya, kind: songkhya, a: songkhya, b: songkhya) -> songkhya {
+  dhoro rec: songkhya = rt_arr_push(buf, 2, 3);
+  dhoro z1: songkhya = rt_wset(rec, 0, kind);
+  dhoro z2: songkhya = rt_wset(rec, 1, a);
+  dhoro z3: songkhya = rt_wset(rec, 2, b);
+  ferot rt_w(buf, 3);
+}
+kaj rt_con_kind(buf: songkhya, i: songkhya) -> songkhya {
+  ferot rt_w(rt_w(buf, 2) + i * 3 * 8, 0);
+}
+kaj rt_con_a(buf: songkhya, i: songkhya) -> songkhya {
+  ferot rt_w(rt_w(buf, 2) + i * 3 * 8, 1);
+}
+kaj rt_con_b(buf: songkhya, i: songkhya) -> songkhya {
+  ferot rt_w(rt_w(buf, 2) + i * 3 * 8, 2);
+}
+kaj rt_flex_norm(flex: songkhya) -> songkhya {
+  jodi flex < 0 { ferot RAT_FLEX_LEGACY; }
+  jodi flex > 6 { ferot RAT_FLEX_LEGACY; }
+  ferot flex;
+}
+
+// ---- LP builder ----
+// lp buffer words: 0 n 1 extent 2 flex 3 spacing
+//   4 next_var 5 rows_m 6 matrix_p 7 stride 8 cost_p
+//   9 basis_p 10 nonbasis_p 11 cur_rel 12 cur_rhs bits
+//   13 cur_weight bits 14 vars_cap 15 rows_cap 16 ncols
+//   17 pair_all (1 = all-pairs equality constraints)
+//   18 cur_seg (segment being configured, else -1)
+// Matrix rows are <= rows over nonbasic columns plus a
+// rhs column at index vars_cap + 1. The objective row
+// sits at row m once solving starts. Variable indices:
+// positions v1..v(2n) are 0..2n-1 (v0 = 0 and
+// v(2n+1) = extent are substituted out), error variables
+// follow in creation order, slacks are next_var.. and
+// the artificial variable is next_var + m.
+// Relations: 0 soft EQ, 1 soft LE, 2 soft GE,
+// 3 required LE, 4 required GE, 5 required EQ.
+kaj rt_lp_new(n: songkhya, extent: songkhya,
+    flex: songkhya, spacing: songkhya) -> songkhya {
+  dhoro bodlano pair_all: songkhya = 1;
+  jodi n > 10 { pair_all = 0; }
+  dhoro bodlano pairs_spacer: songkhya = n;
+  dhoro bodlano pairs_fill: songkhya = n - 1;
+  jodi pair_all == 1 {
+    pairs_spacer = (n + 1) * n / 2;
+    pairs_fill = n * (n - 1) / 2;
+  }
+  dhoro soft_max: songkhya = pairs_spacer + 2 * (n + 1)
+    + 2 * n + pairs_fill + n;
+  dhoro rows_cap: songkhya = 3 * n + 2 * soft_max + 8;
+  dhoro vars_cap: songkhya = 2 * n + 2 * soft_max + 8;
+  dhoro stride: songkhya = vars_cap + 2;
+  dhoro lp: songkhya = rt_buf(19);
+  dhoro z0: songkhya = rt_wset(lp, 0, n);
+  dhoro z1: songkhya = rt_wset(lp, 1, extent);
+  dhoro z2: songkhya = rt_wset(lp, 2, flex);
+  dhoro z3: songkhya = rt_wset(lp, 3, spacing);
+  dhoro z4: songkhya = rt_wset(lp, 4, 2 * n);
+  dhoro z5: songkhya = rt_wset(lp, 6, rt_buf((rows_cap + 2) * stride));
+  dhoro z6: songkhya = rt_wset(lp, 7, stride);
+  dhoro z7: songkhya = rt_wset(lp, 8, rt_buf(vars_cap + 2));
+  dhoro z8: songkhya = rt_wset(lp, 9, rt_buf(rows_cap + 2));
+  dhoro z9: songkhya = rt_wset(lp, 10, rt_buf(vars_cap + 2));
+  dhoro za: songkhya = rt_wset(lp, 14, vars_cap);
+  dhoro zb: songkhya = rt_wset(lp, 15, rows_cap);
+  dhoro zc: songkhya = rt_wset(lp, 17, pair_all);
+  dhoro zd: songkhya = rt_wset(lp, 18, 0 - 1);
+  ferot lp;
+}
+kaj rt_lp_cell(lp: songkhya, row: songkhya,
+    col: songkhya) -> doshomik64 {
+  ferot rt_f64_at(rt_w(lp, 6), row * rt_w(lp, 7) + col);
+}
+kaj rt_lp_set_cell(lp: songkhya, row: songkhya,
+    col: songkhya, value: doshomik64) -> songkhya {
+  ferot rt_f64_set(rt_w(lp, 6), row * rt_w(lp, 7) + col, value);
+}
+// begin a constraint row: terms follow via rt_lp_term,
+// then rt_lp_row_end materialises the <= row(s).
+kaj rt_lp_row_begin(lp: songkhya, rel: songkhya,
+    rhs: doshomik64, weight: doshomik64) -> songkhya {
+  dhoro a: songkhya = rt_wset(lp, 11, rel);
+  dhoro b: songkhya = rt_f64_set(lp, 12, rhs);
+  dhoro c: songkhya = rt_f64_set(lp, 13, weight);
+  ferot 1;
+}
+// add coef * v(pos) to the current row. v(0) = 0 drops
+// out; v(2n+1) = extent moves to the right-hand side.
+kaj rt_lp_term(lp: songkhya, pos: songkhya,
+    coef: doshomik64) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  jodi pos == 0 { ferot 0; }
+  jodi pos == 2 * n + 1 {
+    dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
+    dhoro prod: doshomik64 = coef * extent_f;
+    dhoro rhs: doshomik64 = rt_f64_at(lp, 12);
+    dhoro z: songkhya = rt_f64_set(lp, 12, rhs - prod);
+    ferot 1;
+  }
+  dhoro row: songkhya = rt_w(lp, 5);
+  dhoro old: doshomik64 = rt_lp_cell(lp, row, pos - 1);
+  ferot rt_lp_set_cell(lp, row, pos - 1, old + coef);
+}
+// segment i size terms: v(2i+2) - v(2i+1), scaled.
+kaj rt_lp_seg_terms(lp: songkhya, i: songkhya,
+    scale: doshomik64) -> songkhya {
+  dhoro neg: doshomik64 = 0.0 - scale;
+  dhoro a: songkhya = rt_lp_term(lp, 2 * i + 2, scale);
+  dhoro b: songkhya = rt_lp_term(lp, 2 * i + 1, neg);
+  ferot 1;
+}
+// spacer j size terms: v(2j+1) - v(2j), scaled.
+kaj rt_lp_spacer_terms(lp: songkhya, j: songkhya,
+    scale: doshomik64) -> songkhya {
+  dhoro neg: doshomik64 = 0.0 - scale;
+  dhoro a: songkhya = rt_lp_term(lp, 2 * j + 1, scale);
+  dhoro b: songkhya = rt_lp_term(lp, 2 * j, neg);
+  ferot 1;
+}
+kaj rt_lp_negate_row(lp: songkhya, src: songkhya,
+    dst: songkhya) -> songkhya {
+  dhoro bodlano col: songkhya = 0;
+  dhoro limit: songkhya = rt_w(lp, 4);
+  jotokkhon col < limit {
+    dhoro v: doshomik64 = rt_lp_cell(lp, src, col);
+    dhoro z: songkhya = rt_lp_set_cell(lp, dst, col, 0.0 - v);
+    col = col + 1;
+  }
+  ferot 1;
+}
+// Objective cost of an error variable. In degenerate
+// optima (equal strength-weighted error) kasuari
+// lands Legacy excess/shrink on the last segment and
+// keeps earlier segments at their targets, while
+// equal-priority segments share the error. A small
+// epsilon on every error weight except the last
+// segment's own constraints (lp word 18 is the
+// segment currently being configured, -1 elsewhere)
+// reproduces that vertex choice without overturning
+// genuine strength differences: the epsilon is
+// max(weight, 1) * 5e-8 absolute, far below the
+// smallest strength ratio (10x) and below the
+// all-segment-equal term it must not defeat (that
+// term decides Length shrink splits outside Legacy).
+kaj rt_lp_err_cost(lp: songkhya, var: songkhya,
+    weight: doshomik64) -> doshomik64 {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro bodlano base: doshomik64 = weight;
+  jodi base < 1.0 { base = 1.0; }
+  dhoro bodlano eps: doshomik64 = base * 0.00000005;
+  jodi rt_w(lp, 18) == n - 1 { eps = 0.0; }
+  dhoro scaled: doshomik64 = weight + eps;
+  ferot 0.0 - scaled;
+}
+kaj rt_lp_row_end(lp: songkhya) -> songkhya {
+  dhoro rel: songkhya = rt_w(lp, 11);
+  dhoro rhs: doshomik64 = rt_f64_at(lp, 12);
+  dhoro weight: doshomik64 = rt_f64_at(lp, 13);
+  dhoro row: songkhya = rt_w(lp, 5);
+  dhoro rhs_col: songkhya = rt_w(lp, 14) + 1;
+  dhoro bodlano next_var: songkhya = rt_w(lp, 4);
+  jodi rel == 0 {
+    // soft EQ: a.v - ep + em <= rhs, negated twin
+    dhoro ep: songkhya = next_var;
+    dhoro em: songkhya = next_var + 1;
+    next_var = next_var + 2;
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
+    dhoro c2: songkhya = rt_f64_set(rt_w(lp, 8), em,
+      rt_lp_err_cost(lp, em, weight));
+    dhoro s1: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
+    dhoro s2: songkhya = rt_lp_set_cell(lp, row, em, 1.0);
+    dhoro s3: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
+    dhoro z4: songkhya = rt_wset(lp, 4, next_var);
+    dhoro z5: songkhya = rt_lp_negate_row(lp, row, row + 1);
+    dhoro s6: songkhya = rt_lp_set_cell(lp, row + 1, rhs_col, 0.0 - rhs);
+    ferot rt_wset(lp, 5, row + 2);
+  }
+  jodi rel == 1 {
+    // soft LE: a.v - ep <= rhs
+    dhoro ep: songkhya = next_var;
+    next_var = next_var + 1;
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
+    dhoro s1: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
+    dhoro s2: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
+    dhoro z3: songkhya = rt_wset(lp, 4, next_var);
+    ferot rt_wset(lp, 5, row + 1);
+  }
+  jodi rel == 2 {
+    // soft GE: -a.v - ep <= -rhs
+    dhoro ep: songkhya = next_var;
+    next_var = next_var + 1;
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
+    dhoro z2: songkhya = rt_lp_negate_row(lp, row, row);
+    dhoro s3: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
+    dhoro s4: songkhya = rt_lp_set_cell(lp, row, rhs_col, 0.0 - rhs);
+    dhoro z5: songkhya = rt_wset(lp, 4, next_var);
+    ferot rt_wset(lp, 5, row + 1);
+  }
+  jodi rel == 3 {
+    dhoro s1: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
+    ferot rt_wset(lp, 5, row + 1);
+  }
+  jodi rel == 4 {
+    dhoro z1: songkhya = rt_lp_negate_row(lp, row, row);
+    dhoro s2: songkhya = rt_lp_set_cell(lp, row, rhs_col, 0.0 - rhs);
+    ferot rt_wset(lp, 5, row + 1);
+  }
+  // required EQ: row plus negated twin
+  dhoro s1: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
+  dhoro z2: songkhya = rt_lp_negate_row(lp, row, row + 1);
+  dhoro s3: songkhya = rt_lp_set_cell(lp, row + 1, rhs_col, 0.0 - rhs);
+  ferot rt_wset(lp, 5, row + 2);
+}
+
+// ---- constraint generation (upstream configure order) ----
+// spacer equality pairs: all pairs, or adjacent chain
+// when pair_all is 0. lo..hi inclusive spacer indices.
+kaj rt_lp_spacer_pairs(lp: songkhya, lo: songkhya,
+    hi: songkhya) -> songkhya {
+  dhoro pair_all: songkhya = rt_w(lp, 17);
+  dhoro bodlano a: songkhya = lo;
+  jotokkhon a <= hi {
+    dhoro bodlano b: songkhya = a + 1;
+    dhoro bodlano b_hi: songkhya = hi;
+    jodi pair_all == 0 { b_hi = a + 1; }
+    jotokkhon b <= b_hi {
+      jodi b <= hi {
+        dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
+        dhoro z1: songkhya = rt_lp_spacer_terms(lp, a, 1.0);
+        dhoro z2: songkhya = rt_lp_spacer_terms(lp, b, 0.0 - 1.0);
+        dhoro z3: songkhya = rt_lp_row_end(lp);
+      }
+      b = b + 1;
+    }
+    a = a + 1;
+  }
+  ferot 1;
+}
+// every spacer in lo..hi: size >= spacing (soft GE at
+// spacer strength), then size == extent (spacer grow).
+kaj rt_lp_spacer_min_grow(lp: songkhya, lo: songkhya,
+    hi: songkhya) -> songkhya {
+  dhoro spacing_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 3));
+  dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
+  dhoro bodlano j: songkhya = lo;
+  jotokkhon j <= hi {
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 2, spacing_f, 1000.0);
+    dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
+    dhoro z2: songkhya = rt_lp_row_end(lp);
+    dhoro z3: songkhya = rt_lp_row_begin(lp, 0, extent_f, 0.00001);
+    dhoro z4: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
+    dhoro z5: songkhya = rt_lp_row_end(lp);
+    j = j + 1;
+  }
+  ferot 1;
+}
+// middle spacers fixed at spacing (Legacy/Start/Center/End)
+kaj rt_lp_middle_fixed(lp: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro spacing_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 3));
+  dhoro bodlano j: songkhya = 1;
+  jotokkhon j < n {
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, spacing_f, 1000.0);
+    dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
+    dhoro z2: songkhya = rt_lp_row_end(lp);
+    j = j + 1;
+  }
+  ferot 1;
+}
+kaj rt_lp_spacer_empty(lp: songkhya, j: songkhya) -> songkhya {
+  dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1001.001);
+  dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
+  ferot rt_lp_row_end(lp);
+}
+kaj rt_lp_spacer_grow(lp: songkhya, j: songkhya) -> songkhya {
+  dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
+  dhoro z0: songkhya = rt_lp_row_begin(lp, 0, extent_f, 0.0001);
+  dhoro z1: songkhya = rt_lp_spacer_terms(lp, j, 1.0);
+  ferot rt_lp_row_end(lp);
+}
+kaj rt_lp_flex_constraints(lp: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro flex: songkhya = rt_w(lp, 2);
+  jodi flex == RAT_FLEX_LEGACY {
+    dhoro a: songkhya = rt_lp_middle_fixed(lp);
+    dhoro b: songkhya = rt_lp_spacer_empty(lp, 0);
+    dhoro c: songkhya = rt_lp_spacer_empty(lp, n);
+    ferot 1;
+  }
+  jodi flex == RAT_FLEX_SPACE_AROUND {
+    jodi n <= 1 {
+      dhoro a: songkhya = rt_lp_spacer_pairs(lp, 0, n);
+      dhoro b: songkhya = rt_lp_spacer_min_grow(lp, 0, n);
+      ferot 1;
+    }
+    dhoro a: songkhya = rt_lp_spacer_pairs(lp, 1, n - 1);
+    // first middle spacer is double the first and last
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
+    dhoro z1: songkhya = rt_lp_spacer_terms(lp, 1, 1.0);
+    dhoro z2: songkhya = rt_lp_spacer_terms(lp, 0, 0.0 - 2.0);
+    dhoro z3: songkhya = rt_lp_row_end(lp);
+    dhoro z4: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
+    dhoro z5: songkhya = rt_lp_spacer_terms(lp, 1, 1.0);
+    dhoro z6: songkhya = rt_lp_spacer_terms(lp, n, 0.0 - 2.0);
+    dhoro z7: songkhya = rt_lp_row_end(lp);
+    dhoro b: songkhya = rt_lp_spacer_min_grow(lp, 0, n);
+    ferot 1;
+  }
+  jodi flex == RAT_FLEX_SPACE_EVENLY {
+    dhoro a: songkhya = rt_lp_spacer_pairs(lp, 0, n);
+    dhoro b: songkhya = rt_lp_spacer_min_grow(lp, 0, n);
+    ferot 1;
+  }
+  jodi flex == RAT_FLEX_SPACE_BETWEEN {
+    dhoro a: songkhya = rt_lp_spacer_pairs(lp, 1, n - 1);
+    dhoro b: songkhya = rt_lp_spacer_min_grow(lp, 1, n - 1);
+    dhoro c: songkhya = rt_lp_spacer_empty(lp, 0);
+    dhoro d: songkhya = rt_lp_spacer_empty(lp, n);
+    ferot 1;
+  }
+  jodi flex == RAT_FLEX_START {
+    dhoro a: songkhya = rt_lp_middle_fixed(lp);
+    dhoro b: songkhya = rt_lp_spacer_empty(lp, 0);
+    dhoro c: songkhya = rt_lp_spacer_grow(lp, n);
+    ferot 1;
+  }
+  jodi flex == RAT_FLEX_CENTER {
+    dhoro a: songkhya = rt_lp_middle_fixed(lp);
+    dhoro b: songkhya = rt_lp_spacer_grow(lp, 0);
+    dhoro c: songkhya = rt_lp_spacer_grow(lp, n);
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 1000.0);
+    dhoro z1: songkhya = rt_lp_spacer_terms(lp, 0, 1.0);
+    dhoro z2: songkhya = rt_lp_spacer_terms(lp, n, 0.0 - 1.0);
+    dhoro z3: songkhya = rt_lp_row_end(lp);
+    ferot 1;
+  }
+  // End
+  dhoro a: songkhya = rt_lp_middle_fixed(lp);
+  dhoro b: songkhya = rt_lp_spacer_empty(lp, n);
+  dhoro c: songkhya = rt_lp_spacer_grow(lp, 0);
+  ferot 1;
+}
+kaj rt_lp_segment_constraints(lp: songkhya,
+    buf: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro flex: songkhya = rt_w(lp, 2);
+  dhoro extent_f: doshomik64 = rupantor::<doshomik64>(rt_w(lp, 1));
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro cur: songkhya = rt_wset(lp, 18, i);
+    dhoro kind: songkhya = rt_con_kind(buf, i);
+    dhoro a_val: songkhya = rt_clamp0(rt_con_a(buf, i));
+    dhoro a_f: doshomik64 = rupantor::<doshomik64>(a_val);
+    jodi kind == RAT_CON_MAX {
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 1, a_f, 100.0);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+      dhoro z3: songkhya = rt_lp_row_begin(lp, 0, a_f, 0.01);
+      dhoro z4: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z5: songkhya = rt_lp_row_end(lp);
+    }
+    jodi kind == RAT_CON_MIN {
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 2, a_f, 100.0);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+      jodi flex == RAT_FLEX_LEGACY {
+        dhoro z3: songkhya = rt_lp_row_begin(lp, 0, a_f, 0.01);
+        dhoro z4: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+        dhoro z5: songkhya = rt_lp_row_end(lp);
+      } nahole {
+        dhoro z3: songkhya = rt_lp_row_begin(lp, 0, extent_f, 0.001);
+        dhoro z4: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+        dhoro z5: songkhya = rt_lp_row_end(lp);
+      }
+    }
+    jodi kind == RAT_CON_LENGTH {
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 0, a_f, 10.0);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+    }
+    jodi kind == RAT_CON_PERCENTAGE {
+      dhoro prod: doshomik64 = extent_f * a_f;
+      dhoro size: doshomik64 = prod / 100.0;
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 0, size, 1.0);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+    }
+    jodi kind == RAT_CON_RATIO {
+      dhoro bodlano den: songkhya = rt_con_b(buf, i);
+      jodi den < 1 { den = 1; }
+      dhoro den_f: doshomik64 = rupantor::<doshomik64>(den);
+      dhoro prod: doshomik64 = extent_f * a_f;
+      dhoro size: doshomik64 = prod / den_f;
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 0, size, 0.1);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+    }
+    jodi kind == RAT_CON_FILL {
+      dhoro z0: songkhya = rt_lp_row_begin(lp, 0, extent_f, 0.001);
+      dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+      dhoro z2: songkhya = rt_lp_row_end(lp);
+    }
+    i = i + 1;
+  }
+  dhoro done: songkhya = rt_wset(lp, 18, 0 - 1);
+  ferot 1;
+}
+// fill proportionality scale for segment i, or -1 when
+// the segment does not take part (Fill always; Min only
+// outside Legacy).
+kaj rt_lp_fill_scale(lp: songkhya, buf: songkhya,
+    i: songkhya) -> doshomik64 {
+  dhoro kind: songkhya = rt_con_kind(buf, i);
+  jodi kind == RAT_CON_FILL {
+    dhoro w: doshomik64 = rupantor::<doshomik64>(rt_clamp0(rt_con_a(buf, i)));
+    jodi w < 0.000001 { ferot 0.000001; }
+    ferot w;
+  }
+  jodi kind == RAT_CON_MIN {
+    jodi rt_w(lp, 2) != RAT_FLEX_LEGACY { ferot 1.0; }
+  }
+  ferot 0.0 - 1.0;
+}
+kaj rt_lp_fill_constraints(lp: songkhya,
+    buf: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro pair_all: songkhya = rt_w(lp, 17);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro scale_i: doshomik64 = rt_lp_fill_scale(lp, buf, i);
+    jodi scale_i > 0.0 {
+      dhoro bodlano j: songkhya = i + 1;
+      dhoro bodlano j_hi: songkhya = n - 1;
+      jodi pair_all == 0 {
+        // adjacent eligible partner only: scan forward
+        // to the next eligible segment, then stop
+        j_hi = i;
+        dhoro bodlano k: songkhya = i + 1;
+        jotokkhon k < n {
+          jodi j_hi == i {
+            dhoro scale_k: doshomik64 = rt_lp_fill_scale(lp, buf, k);
+            jodi scale_k > 0.0 { j_hi = k; }
+          }
+          k = k + 1;
+        }
+      }
+      jotokkhon j <= j_hi {
+        dhoro scale_j: doshomik64 = rt_lp_fill_scale(lp, buf, j);
+        jodi scale_j > 0.0 {
+          // scale_j * size_i - scale_i * size_j == 0,
+          // normalised by the larger scale so the row
+          // error is measured in cells: unnormalised,
+          // a Fill(0)/Fill(0) pair (scale 1e-6 each)
+          // has an error term below simplex tolerance
+          // and the pair does not equalise, where
+          // upstream kasuari does equalise it.
+          dhoro bodlano norm: doshomik64 = scale_i;
+          jodi scale_j > norm { norm = scale_j; }
+          dhoro coef_i: doshomik64 = scale_j / norm;
+          dhoro coef_j: doshomik64 = scale_i / norm;
+          dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 0.0001);
+          dhoro z1: songkhya = rt_lp_seg_terms(lp, i, coef_i);
+          dhoro neg_j: doshomik64 = 0.0 - coef_j;
+          dhoro z2: songkhya = rt_lp_seg_terms(lp, j, neg_j);
+          dhoro z3: songkhya = rt_lp_row_end(lp);
+        }
+        j = j + 1;
+      }
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+kaj rt_lp_all_segment_constraints(lp: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  jodi rt_w(lp, 2) == RAT_FLEX_LEGACY { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i + 1 < n {
+    dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 0.000001);
+    dhoro z1: songkhya = rt_lp_seg_terms(lp, i, 1.0);
+    dhoro z2: songkhya = rt_lp_seg_terms(lp, i + 1, 0.0 - 1.0);
+    dhoro z3: songkhya = rt_lp_row_end(lp);
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// ---- dictionary simplex (Bland rule) ----
+// Rows 0..m-1: x_basis = rhs - sum A[row][col] x_nonbasis.
+// Objective row m: z = rhs + sum C[col] x_nonbasis,
+// maximised. Columns are nonbasic positions; basis and
+// nonbasis buffers hold variable indices.
+kaj rt_lp_pivot(lp: songkhya, r: songkhya,
+    c: songkhya) -> songkhya {
+  dhoro m: songkhya = rt_w(lp, 5);
+  dhoro ncols: songkhya = rt_w(lp, 16);
+  dhoro rhs_col: songkhya = rt_w(lp, 14) + 1;
+  dhoro piv: doshomik64 = rt_lp_cell(lp, r, c);
+  dhoro inv: doshomik64 = 1.0 / piv;
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < ncols {
+    jodi j != c {
+      dhoro v: doshomik64 = rt_lp_cell(lp, r, j);
+      dhoro prod: doshomik64 = v * inv;
+      dhoro z: songkhya = rt_lp_set_cell(lp, r, j, prod);
+    }
+    j = j + 1;
+  }
+  dhoro b_r: doshomik64 = rt_lp_cell(lp, r, rhs_col);
+  dhoro b_r_new: doshomik64 = b_r * inv;
+  dhoro zr1: songkhya = rt_lp_set_cell(lp, r, rhs_col, b_r_new);
+  dhoro zr2: songkhya = rt_lp_set_cell(lp, r, c, inv);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < m {
+    jodi i != r {
+      dhoro factor: doshomik64 = rt_lp_cell(lp, i, c);
+      jodi factor != 0.0 {
+        j = 0;
+        jotokkhon j < ncols {
+          jodi j != c {
+            dhoro aij: doshomik64 = rt_lp_cell(lp, i, j);
+            dhoro arj: doshomik64 = rt_lp_cell(lp, r, j);
+            dhoro prod: doshomik64 = factor * arj;
+            dhoro z: songkhya = rt_lp_set_cell(lp, i, j, aij - prod);
+          }
+          j = j + 1;
+        }
+        dhoro neg_factor: doshomik64 = 0.0 - factor;
+        dhoro prod_c: doshomik64 = neg_factor * inv;
+        dhoro zc: songkhya = rt_lp_set_cell(lp, i, c, prod_c);
+        dhoro b_i: doshomik64 = rt_lp_cell(lp, i, rhs_col);
+        dhoro prod_b: doshomik64 = factor * b_r_new;
+        dhoro zb: songkhya = rt_lp_set_cell(lp, i, rhs_col, b_i - prod_b);
+      }
+    }
+    i = i + 1;
+  }
+  // objective row
+  dhoro factor_o: doshomik64 = rt_lp_cell(lp, m, c);
+  jodi factor_o != 0.0 {
+    j = 0;
+    jotokkhon j < ncols {
+      jodi j != c {
+        dhoro cj: doshomik64 = rt_lp_cell(lp, m, j);
+        dhoro arj: doshomik64 = rt_lp_cell(lp, r, j);
+        dhoro prod: doshomik64 = factor_o * arj;
+        dhoro z: songkhya = rt_lp_set_cell(lp, m, j, cj - prod);
+      }
+      j = j + 1;
+    }
+    dhoro neg_o: doshomik64 = 0.0 - factor_o;
+    dhoro prod_c: doshomik64 = neg_o * inv;
+    dhoro zc: songkhya = rt_lp_set_cell(lp, m, c, prod_c);
+    dhoro v_o: doshomik64 = rt_lp_cell(lp, m, rhs_col);
+    dhoro prod_b: doshomik64 = factor_o * b_r_new;
+    dhoro zb: songkhya = rt_lp_set_cell(lp, m, rhs_col, v_o + prod_b);
+  }
+  dhoro basis_p: songkhya = rt_w(lp, 9);
+  dhoro nonbasis_p: songkhya = rt_w(lp, 10);
+  dhoro leaving: songkhya = rt_w(basis_p, r);
+  dhoro entering: songkhya = rt_w(nonbasis_p, c);
+  dhoro zb1: songkhya = rt_wset(basis_p, r, entering);
+  dhoro zb2: songkhya = rt_wset(nonbasis_p, c, leaving);
+  ferot 1;
+}
+// returns 1 at an optimum, 0 if unbounded or the
+// iteration cap is hit (neither is expected for layout
+// systems; the caller still reads the current vertex).
+kaj rt_lp_simplex(lp: songkhya) -> songkhya {
+  dhoro m: songkhya = rt_w(lp, 5);
+  dhoro ncols: songkhya = rt_w(lp, 16);
+  dhoro rhs_col: songkhya = rt_w(lp, 14) + 1;
+  dhoro basis_p: songkhya = rt_w(lp, 9);
+  dhoro nonbasis_p: songkhya = rt_w(lp, 10);
+  dhoro cap: songkhya = 100 * (m + ncols) + 1000;
+  dhoro bodlano iter: songkhya = 0;
+  jotokkhon iter < cap {
+    // entering: positive reduced cost, smallest
+    // variable index (Bland)
+    dhoro bodlano enter_col: songkhya = 0 - 1;
+    dhoro bodlano enter_var: songkhya = 0 - 1;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < ncols {
+      dhoro cj: doshomik64 = rt_lp_cell(lp, m, j);
+      jodi cj > 0.000000001 {
+        dhoro var_j: songkhya = rt_w(nonbasis_p, j);
+        jodi enter_col < 0 {
+          enter_col = j;
+          enter_var = var_j;
+        } nahole jodi var_j < enter_var {
+          enter_col = j;
+          enter_var = var_j;
+        }
+      }
+      j = j + 1;
+    }
+    jodi enter_col < 0 { ferot 1; }
+    // leaving: minimum ratio, tie by smallest basis
+    // variable index (Bland)
+    dhoro bodlano leave_row: songkhya = 0 - 1;
+    dhoro bodlano leave_var: songkhya = 0 - 1;
+    dhoro bodlano best_ratio: doshomik64 = 0.0;
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < m {
+      dhoro aic: doshomik64 = rt_lp_cell(lp, i, enter_col);
+      jodi aic > 0.000000001 {
+        dhoro b_i: doshomik64 = rt_lp_cell(lp, i, rhs_col);
+        dhoro ratio: doshomik64 = b_i / aic;
+        dhoro var_i: songkhya = rt_w(basis_p, i);
+        jodi leave_row < 0 {
+          leave_row = i;
+          leave_var = var_i;
+          best_ratio = ratio;
+        } nahole {
+          dhoro diff: doshomik64 = ratio - best_ratio;
+          jodi diff < 0.0 - 0.000000001 {
+            leave_row = i;
+            leave_var = var_i;
+            best_ratio = ratio;
+          } nahole jodi diff <= 0.000000001 {
+            jodi var_i < leave_var {
+              leave_row = i;
+              leave_var = var_i;
+              best_ratio = ratio;
+            }
+          }
+        }
+      }
+      i = i + 1;
+    }
+    jodi leave_row < 0 { ferot 0; }
+    dhoro z: songkhya = rt_lp_pivot(lp, leave_row, enter_col);
+    iter = iter + 1;
+  }
+  ferot 0;
+}
+kaj rt_lp_cost_of(lp: songkhya, var: songkhya) -> doshomik64 {
+  jodi var < 0 { ferot 0.0; }
+  jodi var >= rt_w(lp, 4) { ferot 0.0; }
+  ferot rt_f64_at(rt_w(lp, 8), var);
+}
+kaj rt_lp_solve(lp: songkhya) -> songkhya {
+  dhoro m: songkhya = rt_w(lp, 5);
+  dhoro nvars: songkhya = rt_w(lp, 4);
+  dhoro rhs_col: songkhya = rt_w(lp, 14) + 1;
+  dhoro basis_p: songkhya = rt_w(lp, 9);
+  dhoro nonbasis_p: songkhya = rt_w(lp, 10);
+  dhoro z0: songkhya = rt_wset(lp, 16, nvars);
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j < nvars {
+    dhoro a: songkhya = rt_wset(nonbasis_p, j, j);
+    dhoro b: songkhya = rt_lp_set_cell(lp, m, j, rt_lp_cost_of(lp, j));
+    j = j + 1;
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < m {
+    dhoro a: songkhya = rt_wset(basis_p, i, nvars + i);
+    i = i + 1;
+  }
+  dhoro zv: songkhya = rt_lp_set_cell(lp, m, rhs_col, 0.0);
+  // initial feasibility: auxiliary artificial variable
+  dhoro bodlano min_row: songkhya = 0 - 1;
+  dhoro bodlano min_b: doshomik64 = 0.0;
+  i = 0;
+  jotokkhon i < m {
+    dhoro b_i: doshomik64 = rt_lp_cell(lp, i, rhs_col);
+    jodi b_i < min_b {
+      min_b = b_i;
+      min_row = i;
+    }
+    i = i + 1;
+  }
+  jodi min_b < 0.0 - 0.000000001 {
+    dhoro art_col: songkhya = nvars;
+    dhoro z1: songkhya = rt_wset(lp, 16, nvars + 1);
+    dhoro z2: songkhya = rt_wset(nonbasis_p, art_col, nvars + m);
+    i = 0;
+    jotokkhon i < m {
+      dhoro a: songkhya = rt_lp_set_cell(lp, i, art_col, 0.0 - 1.0);
+      i = i + 1;
+    }
+    j = 0;
+    jotokkhon j <= nvars {
+      dhoro a: songkhya = rt_lp_set_cell(lp, m, j, 0.0);
+      j = j + 1;
+    }
+    dhoro zo: songkhya = rt_lp_set_cell(lp, m, art_col, 0.0 - 1.0);
+    dhoro zv2: songkhya = rt_lp_set_cell(lp, m, rhs_col, 0.0);
+    dhoro zp: songkhya = rt_lp_pivot(lp, min_row, art_col);
+    dhoro zs: songkhya = rt_lp_simplex(lp);
+    // drive the artificial variable out of the basis
+    i = 0;
+    jotokkhon i < m {
+      jodi rt_w(basis_p, i) == nvars + m {
+        dhoro bodlano pivot_col: songkhya = 0 - 1;
+        dhoro bodlano pivot_var: songkhya = 0 - 1;
+        j = 0;
+        jotokkhon j <= nvars {
+          dhoro aij: doshomik64 = rt_lp_cell(lp, i, j);
+          dhoro abs_aij: doshomik64 = rt_fabs(aij);
+          jodi abs_aij > 0.000000001 {
+            dhoro var_j: songkhya = rt_w(nonbasis_p, j);
+            jodi pivot_col < 0 {
+              pivot_col = j;
+              pivot_var = var_j;
+            } nahole jodi var_j < pivot_var {
+              pivot_col = j;
+              pivot_var = var_j;
+            }
+          }
+          j = j + 1;
+        }
+        jodi pivot_col >= 0 {
+          dhoro z3: songkhya = rt_lp_pivot(lp, i, pivot_col);
+        }
+      }
+      i = i + 1;
+    }
+    // Remove the artificial variable's column before the
+    // real objective runs. Pivots move variable labels
+    // between columns, so the artificial column is not
+    // necessarily the last one: truncating the last
+    // column would drop a real variable and leave the
+    // artificial variable free to re-enter and relax
+    // every row. Swap its column with the last column,
+    // then shrink ncols. If it is still basic, its row
+    // is redundant (all coefficients zero); keep all
+    // columns, it stays basic at zero.
+    dhoro bodlano art_basic: songkhya = 0;
+    i = 0;
+    jotokkhon i < m {
+      jodi rt_w(basis_p, i) == nvars + m { art_basic = 1; }
+      i = i + 1;
+    }
+    jodi art_basic == 0 {
+      dhoro bodlano found_col: songkhya = 0 - 1;
+      j = 0;
+      jotokkhon j <= nvars {
+        jodi rt_w(nonbasis_p, j) == nvars + m { found_col = j; }
+        j = j + 1;
+      }
+      jodi found_col >= 0 {
+        jodi found_col != nvars {
+          dhoro bodlano row_swap: songkhya = 0;
+          jotokkhon row_swap <= m {
+            dhoro tmp_cell: doshomik64 =
+              rt_lp_cell(lp, row_swap, found_col);
+            dhoro last_cell: doshomik64 =
+              rt_lp_cell(lp, row_swap, nvars);
+            dhoro sw1: songkhya =
+              rt_lp_set_cell(lp, row_swap, found_col, last_cell);
+            dhoro sw2: songkhya =
+              rt_lp_set_cell(lp, row_swap, nvars, tmp_cell);
+            row_swap = row_swap + 1;
+          }
+          dhoro tmp_var: songkhya = rt_w(nonbasis_p, found_col);
+          dhoro sw3: songkhya = rt_wset(nonbasis_p, found_col,
+            rt_w(nonbasis_p, nvars));
+          dhoro sw4: songkhya = rt_wset(nonbasis_p, nvars, tmp_var);
+        }
+        dhoro z4: songkhya = rt_wset(lp, 16, nvars);
+      }
+    }
+    // restore the real objective in nonbasic terms
+    dhoro bodlano v_obj: doshomik64 = 0.0;
+    i = 0;
+    jotokkhon i < m {
+      dhoro cost_b: doshomik64 = rt_lp_cost_of(lp, rt_w(basis_p, i));
+      jodi cost_b != 0.0 {
+        dhoro b_i: doshomik64 = rt_lp_cell(lp, i, rhs_col);
+        dhoro prod: doshomik64 = cost_b * b_i;
+        v_obj = v_obj + prod;
+      }
+      i = i + 1;
+    }
+    j = 0;
+    jotokkhon j < rt_w(lp, 16) {
+      dhoro bodlano cj: doshomik64 = rt_lp_cost_of(lp, rt_w(nonbasis_p, j));
+      i = 0;
+      jotokkhon i < m {
+        dhoro cost_b: doshomik64 = rt_lp_cost_of(lp, rt_w(basis_p, i));
+        jodi cost_b != 0.0 {
+          dhoro aij: doshomik64 = rt_lp_cell(lp, i, j);
+          dhoro prod: doshomik64 = cost_b * aij;
+          cj = cj - prod;
+        }
+        i = i + 1;
+      }
+      dhoro a: songkhya = rt_lp_set_cell(lp, m, j, cj);
+      j = j + 1;
+    }
+    dhoro zv3: songkhya = rt_lp_set_cell(lp, m, rhs_col, v_obj);
+  }
+  ferot rt_lp_simplex(lp);
+}
+// write boundary positions v0..v(2n+1) as f64 into out
+kaj rt_lp_positions(lp: songkhya, out: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro extent: songkhya = rt_w(lp, 1);
+  dhoro extent_f: doshomik64 = rupantor::<doshomik64>(extent);
+  dhoro m: songkhya = rt_w(lp, 5);
+  dhoro nvars: songkhya = rt_w(lp, 4);
+  dhoro rhs_col: songkhya = rt_w(lp, 14) + 1;
+  dhoro basis_p: songkhya = rt_w(lp, 9);
+  dhoro var_row: songkhya = rt_buf(nvars + m + 1);
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < nvars + m + 1 {
+    dhoro a: songkhya = rt_wset(var_row, k, 0 - 1);
+    k = k + 1;
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < m {
+    dhoro var_i: songkhya = rt_w(basis_p, i);
+    jodi var_i >= 0 {
+      jodi var_i < nvars + m + 1 {
+        dhoro a: songkhya = rt_wset(var_row, var_i, i);
+      }
+    }
+    i = i + 1;
+  }
+  dhoro z0: songkhya = rt_f64_set(out, 0, 0.0);
+  dhoro z1: songkhya = rt_f64_set(out, 2 * n + 1, extent_f);
+  dhoro bodlano pos: songkhya = 1;
+  jotokkhon pos < 2 * n + 1 {
+    dhoro var_p: songkhya = pos - 1;
+    dhoro row: songkhya = rt_w(var_row, var_p);
+    dhoro bodlano value: doshomik64 = 0.0;
+    jodi row >= 0 { value = rt_lp_cell(lp, row, rhs_col); }
+    jodi value < 0.0 { value = 0.0; }
+    jodi value > extent_f { value = extent_f; }
+    dhoro z: songkhya = rt_f64_set(out, pos, value);
+    pos = pos + 1;
+  }
+  ferot 1;
+}
+
+// solve into segment rects (vec at words 5..7) and
+// spacer rects (vec at words 9..11); returns segment
+// count. Margin shrinks the area first, as upstream.
+kaj rt_layout_solve(buf: songkhya, area: &Rect) -> songkhya {
+  dhoro n: songkhya = rt_w(buf, 3);
+  dhoro z0: songkhya = rt_wset(buf, 6, 0);
+  dhoro z1: songkhya = rt_wset(buf, 10, 0);
+  dhoro inner: Rect = area.inner(rt_w(buf, 12), rt_w(buf, 13));
+  dhoro dir: songkhya = rt_w(buf, 0);
+  dhoro bodlano extent: songkhya = inner.height();
+  dhoro bodlano origin: songkhya = inner.y();
+  dhoro bodlano cross_origin: songkhya = inner.x();
+  dhoro bodlano cross_size: songkhya = inner.width();
+  jodi dir == RAT_DIR_HORIZONTAL {
+    extent = inner.width();
+    origin = inner.x();
+    cross_origin = inner.y();
+    cross_size = inner.height();
+  }
+  jodi n == 0 {
+    // upstream: no segments, one spacer. Center /
+    // SpaceEvenly / SpaceAround give the full area;
+    // Legacy / Start / End / SpaceBetween give an
+    // empty spacer at the start.
+    dhoro empty_flex: songkhya = rt_flex_norm(rt_w(buf, 8));
+    dhoro bodlano spacer_w: songkhya = inner.width();
+    dhoro bodlano spacer_h: songkhya = inner.height();
+    jodi empty_flex == RAT_FLEX_LEGACY {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_START {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_END {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    jodi empty_flex == RAT_FLEX_SPACE_BETWEEN {
+      jodi dir == RAT_DIR_HORIZONTAL { spacer_w = 0; }
+      nahole { spacer_h = 0; }
+    }
+    dhoro rec: songkhya = rt_arr_push(buf, 9, 4);
+    dhoro a1: songkhya = rt_wset(rec, 0, inner.x());
+    dhoro a2: songkhya = rt_wset(rec, 1, inner.y());
+    dhoro a3: songkhya = rt_wset(rec, 2, spacer_w);
+    dhoro a4: songkhya = rt_wset(rec, 3, spacer_h);
+    ferot 0;
+  }
+  dhoro flex: songkhya = rt_flex_norm(rt_w(buf, 8));
+  dhoro spacing: songkhya = rt_w(buf, 1);
+  dhoro lp: songkhya = rt_lp_new(n, extent, flex, spacing);
+  dhoro extent_f: doshomik64 = rupantor::<doshomik64>(extent);
+  // required: positions inside the area, segment sizes
+  // non-negative (upstream configure_variable_*)
+  dhoro bodlano pos: songkhya = 1;
+  jotokkhon pos < 2 * n + 1 {
+    dhoro z2: songkhya = rt_lp_row_begin(lp, 3, extent_f, 0.0);
+    dhoro z3: songkhya = rt_lp_term(lp, pos, 1.0);
+    dhoro z4: songkhya = rt_lp_row_end(lp);
+    pos = pos + 1;
+  }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z2: songkhya = rt_lp_row_begin(lp, 3, 0.0, 0.0);
+    dhoro z3: songkhya = rt_lp_term(lp, 2 * i + 1, 1.0);
+    dhoro z4: songkhya = rt_lp_term(lp, 2 * i + 2, 0.0 - 1.0);
+    dhoro z5: songkhya = rt_lp_row_end(lp);
+    i = i + 1;
+  }
+  dhoro f1: songkhya = rt_lp_flex_constraints(lp);
+  dhoro f2: songkhya = rt_lp_segment_constraints(lp, buf);
+  dhoro f3: songkhya = rt_lp_fill_constraints(lp, buf);
+  dhoro f4: songkhya = rt_lp_all_segment_constraints(lp);
+  dhoro solved: songkhya = rt_lp_solve(lp);
+  dhoro positions: songkhya = rt_buf(2 * n + 2);
+  dhoro f5: songkhya = rt_lp_positions(lp, positions);
+  // segment rects: rounded boundary positions
+  i = 0;
+  jotokkhon i < n {
+    dhoro start: songkhya = origin
+      + rt_round_pos(rt_f64_at(positions, 2 * i + 1));
+    dhoro end: songkhya = origin
+      + rt_round_pos(rt_f64_at(positions, 2 * i + 2));
+    dhoro size_i: songkhya = rt_max(end - start, 0);
+    dhoro rec: songkhya = rt_arr_push(buf, 5, 4);
+    jodi dir == RAT_DIR_HORIZONTAL {
+      dhoro a1: songkhya = rt_wset(rec, 0, start);
+      dhoro a2: songkhya = rt_wset(rec, 1, cross_origin);
+      dhoro a3: songkhya = rt_wset(rec, 2, size_i);
+      dhoro a4: songkhya = rt_wset(rec, 3, cross_size);
+    } nahole {
+      dhoro b1: songkhya = rt_wset(rec, 0, cross_origin);
+      dhoro b2: songkhya = rt_wset(rec, 1, start);
+      dhoro b3: songkhya = rt_wset(rec, 2, cross_size);
+      dhoro b4: songkhya = rt_wset(rec, 3, size_i);
+    }
+    i = i + 1;
+  }
+  // spacer rects, same rounding
+  dhoro bodlano j: songkhya = 0;
+  jotokkhon j <= n {
+    dhoro start: songkhya = origin
+      + rt_round_pos(rt_f64_at(positions, 2 * j));
+    dhoro end: songkhya = origin
+      + rt_round_pos(rt_f64_at(positions, 2 * j + 1));
+    dhoro size_j: songkhya = rt_max(end - start, 0);
+    dhoro rec: songkhya = rt_arr_push(buf, 9, 4);
+    jodi dir == RAT_DIR_HORIZONTAL {
+      dhoro a1: songkhya = rt_wset(rec, 0, start);
+      dhoro a2: songkhya = rt_wset(rec, 1, cross_origin);
+      dhoro a3: songkhya = rt_wset(rec, 2, size_j);
+      dhoro a4: songkhya = rt_wset(rec, 3, cross_size);
+    } nahole {
+      dhoro b1: songkhya = rt_wset(rec, 0, cross_origin);
+      dhoro b2: songkhya = rt_wset(rec, 1, start);
+      dhoro b3: songkhya = rt_wset(rec, 2, cross_size);
+      dhoro b4: songkhya = rt_wset(rec, 3, size_j);
+    }
+    j = j + 1;
+  }
+  ferot n;
+}
+bastobayon Layout {
+  kaj direction(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj spacing(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  // signed spacing: negative overlaps segments
+  // (upstream Spacing::Overlap)
+  kaj set_spacing(&ami, n: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 1, n);
+    ferot rt_w(ami.st, 1);
+  }
+  kaj flex(&ami) -> songkhya {
+    ferot rt_flex_norm(rt_w(ami.st, 8));
+  }
+  kaj set_flex(&ami, flex: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 8, rt_flex_norm(flex));
+    ferot rt_w(ami.st, 8);
+  }
+  kaj margin_horizontal(&ami) -> songkhya {
+    ferot rt_w(ami.st, 12);
+  }
+  kaj margin_vertical(&ami) -> songkhya {
+    ferot rt_w(ami.st, 13);
+  }
+  kaj set_margin(&ami, horizontal: songkhya,
+      vertical: songkhya) -> songkhya {
+    dhoro a: songkhya = rt_wset(ami.st, 12, rt_clamp0(horizontal));
+    dhoro b: songkhya = rt_wset(ami.st, 13, rt_clamp0(vertical));
+    ferot 1;
+  }
+  kaj add_length(&ami, n: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_LENGTH, n, 0);
+  }
+  kaj add_percentage(&ami, n: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_PERCENTAGE, n, 0);
+  }
+  kaj add_ratio(&ami, num: songkhya, den: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_RATIO, num, den);
+  }
+  kaj add_min(&ami, n: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_MIN, n, 0);
+  }
+  kaj add_max(&ami, n: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_MAX, n, 0);
+  }
+  kaj add_fill(&ami, n: songkhya) -> songkhya {
+    ferot rt_layout_add(ami.st, RAT_CON_FILL, n, 0);
+  }
+  kaj constraint_count(&ami) -> songkhya { ferot rt_w(ami.st, 3); }
+  // Solve into rects; returns the rect count. rect_at
+  // and spacer_at read the most recent split.
+  kaj split(&ami, area: &Rect) -> songkhya {
+    ferot rt_layout_solve(ami.st, area);
+  }
+  kaj rect_at(&ami, i: songkhya) -> Rect {
+    jodi i < 0 { ferot rat_rect_new(0, 0, 0, 0); }
+    jodi i >= rt_w(ami.st, 6) { ferot rat_rect_new(0, 0, 0, 0); }
+    dhoro rec: songkhya = rt_w(ami.st, 5) + i * 4 * 8;
+    ferot rat_rect_new(rt_w(rec, 0), rt_w(rec, 1), rt_w(rec, 2), rt_w(rec, 3));
+  }
+  kaj spacer_count(&ami) -> songkhya { ferot rt_w(ami.st, 10); }
+  kaj spacer_at(&ami, i: songkhya) -> Rect {
+    jodi i < 0 { ferot rat_rect_new(0, 0, 0, 0); }
+    jodi i >= rt_w(ami.st, 10) { ferot rat_rect_new(0, 0, 0, 0); }
+    dhoro rec: songkhya = rt_w(ami.st, 9) + i * 4 * 8;
+    ferot rat_rect_new(rt_w(rec, 0), rt_w(rec, 1), rt_w(rec, 2), rt_w(rec, 3));
+  }
+}
+
+

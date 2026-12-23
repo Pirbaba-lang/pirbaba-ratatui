@@ -1,0 +1,1056 @@
+// pirbaba-ratatui internal module: core
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ---- direction (layout::Direction) ----
+sthir RAT_DIR_VERTICAL: songkhya = 0;
+sthir RAT_DIR_HORIZONTAL: songkhya = 1;
+sthir rat_dik_ullombo: songkhya = 0;
+sthir rat_dik_anubhumik: songkhya = 1;
+স্থির রাট_দিক_উল্লম্ব: সংখ্যা = ০;
+স্থির রাট_দিক_আনুভূমিক: সংখ্যা = ১;
+
+// ---- alignment (layout::Alignment) ----
+sthir RAT_ALIGN_LEFT: songkhya = 0;
+sthir RAT_ALIGN_CENTER: songkhya = 1;
+sthir RAT_ALIGN_RIGHT: songkhya = 2;
+sthir rat_saj_bam: songkhya = 0;
+sthir rat_saj_majh: songkhya = 1;
+sthir rat_saj_dan: songkhya = 2;
+স্থির রাট_সাজ_বাম: সংখ্যা = ০;
+স্থির রাট_সাজ_মাঝ: সংখ্যা = ১;
+স্থির রাট_সাজ_ডান: সংখ্যা = ২;
+
+// ---- constraint kinds (layout::Constraint) ----
+sthir RAT_CON_LENGTH: songkhya = 1;
+sthir RAT_CON_PERCENTAGE: songkhya = 2;
+sthir RAT_CON_RATIO: songkhya = 3;
+sthir RAT_CON_MIN: songkhya = 4;
+sthir RAT_CON_MAX: songkhya = 5;
+sthir RAT_CON_FILL: songkhya = 6;
+
+// ---- flex modes (layout::Flex) ----
+sthir RAT_FLEX_LEGACY: songkhya = 0;
+sthir RAT_FLEX_START: songkhya = 1;
+sthir RAT_FLEX_END: songkhya = 2;
+sthir RAT_FLEX_CENTER: songkhya = 3;
+sthir RAT_FLEX_SPACE_BETWEEN: songkhya = 4;
+sthir RAT_FLEX_SPACE_EVENLY: songkhya = 5;
+sthir RAT_FLEX_SPACE_AROUND: songkhya = 6;
+sthir rat_flex_purono: songkhya = 0;
+sthir rat_flex_shuru: songkhya = 1;
+sthir rat_flex_shesh: songkhya = 2;
+sthir rat_flex_majh: songkhya = 3;
+sthir rat_flex_majhe_fank: songkhya = 4;
+sthir rat_flex_soman_fank: songkhya = 5;
+sthir rat_flex_charpashe_fank: songkhya = 6;
+স্থির রাট_ফ্লেক্স_পুরনো: সংখ্যা = ০;
+স্থির রাট_ফ্লেক্স_শুরু: সংখ্যা = ১;
+স্থির রাট_ফ্লেক্স_শেষ: সংখ্যা = ২;
+স্থির রাট_ফ্লেক্স_মাঝ: সংখ্যা = ৩;
+স্থির রাট_ফ্লেক্স_মাঝে_ফাঁক: সংখ্যা = ৪;
+স্থির রাট_ফ্লেক্স_সমান_ফাঁক: সংখ্যা = ৫;
+স্থির রাট_ফ্লেক্স_চারপাশে_ফাঁক: সংখ্যা = ৬;
+
+// ---- viewport kinds (terminal::Viewport, Step 8) ----
+sthir RAT_VIEWPORT_FULLSCREEN: songkhya = 0;
+sthir RAT_VIEWPORT_INLINE: songkhya = 1;
+sthir RAT_VIEWPORT_FIXED: songkhya = 2;
+sthir rat_viewport_puro_porda: songkhya = 0;
+sthir rat_viewport_bhitor: songkhya = 1;
+sthir rat_viewport_sthir: songkhya = 2;
+স্থির রাট_ভিউপোর্ট_পুরো_পর্দা: সংখ্যা = ০;
+স্থির রাট_ভিউপোর্ট_ভিতর: সংখ্যা = ১;
+স্থির রাট_ভিউপোর্ট_স্থির: সংখ্যা = ২;
+
+// ---- clear kinds (backend::ClearType, Step 8) ----
+sthir RAT_CLEAR_ALL: songkhya = 0;
+sthir RAT_CLEAR_AFTER_CURSOR: songkhya = 1;
+sthir RAT_CLEAR_BEFORE_CURSOR: songkhya = 2;
+sthir RAT_CLEAR_CURRENT_LINE: songkhya = 3;
+sthir RAT_CLEAR_UNTIL_NEW_LINE: songkhya = 4;
+
+// ---- color kinds (style::Color) ----
+sthir RAT_COLOR_RESET: songkhya = 0;
+sthir RAT_COLOR_BLACK: songkhya = 1;
+sthir RAT_COLOR_RED: songkhya = 2;
+sthir RAT_COLOR_GREEN: songkhya = 3;
+sthir RAT_COLOR_YELLOW: songkhya = 4;
+sthir RAT_COLOR_BLUE: songkhya = 5;
+sthir RAT_COLOR_MAGENTA: songkhya = 6;
+sthir RAT_COLOR_CYAN: songkhya = 7;
+sthir RAT_COLOR_GRAY: songkhya = 8;
+sthir RAT_COLOR_DARKGRAY: songkhya = 9;
+sthir RAT_COLOR_LIGHTRED: songkhya = 10;
+sthir RAT_COLOR_LIGHTGREEN: songkhya = 11;
+sthir RAT_COLOR_LIGHTYELLOW: songkhya = 12;
+sthir RAT_COLOR_LIGHTBLUE: songkhya = 13;
+sthir RAT_COLOR_LIGHTMAGENTA: songkhya = 14;
+sthir RAT_COLOR_LIGHTCYAN: songkhya = 15;
+sthir RAT_COLOR_WHITE: songkhya = 16;
+sthir RAT_COLOR_RGB: songkhya = 17;
+sthir RAT_COLOR_INDEXED: songkhya = 18;
+
+// ---- modifier bits (style::Modifier) ----
+sthir RAT_MOD_BOLD: songkhya = 1;
+sthir RAT_MOD_DIM: songkhya = 2;
+sthir RAT_MOD_ITALIC: songkhya = 4;
+sthir RAT_MOD_UNDERLINED: songkhya = 8;
+sthir RAT_MOD_SLOW_BLINK: songkhya = 16;
+sthir RAT_MOD_RAPID_BLINK: songkhya = 32;
+sthir RAT_MOD_REVERSED: songkhya = 64;
+sthir RAT_MOD_HIDDEN: songkhya = 128;
+sthir RAT_MOD_CROSSED_OUT: songkhya = 256;
+
+// ---- border bits (widgets::Borders) ----
+sthir RAT_BORDER_NONE: songkhya = 0;
+sthir RAT_BORDER_TOP: songkhya = 1;
+sthir RAT_BORDER_RIGHT: songkhya = 2;
+sthir RAT_BORDER_BOTTOM: songkhya = 4;
+sthir RAT_BORDER_LEFT: songkhya = 8;
+sthir RAT_BORDER_ALL: songkhya = 15;
+
+// ---- border types (widgets::BorderType) ----
+sthir RAT_BORDER_TYPE_PLAIN: songkhya = 0;
+sthir RAT_BORDER_TYPE_ROUNDED: songkhya = 1;
+sthir RAT_BORDER_TYPE_DOUBLE: songkhya = 2;
+sthir RAT_BORDER_TYPE_THICK: songkhya = 3;
+sthir rat_border_sadharon: songkhya = 0;
+sthir rat_border_gol: songkhya = 1;
+sthir rat_border_dwitto: songkhya = 2;
+sthir rat_border_mota: songkhya = 3;
+স্থির রাট_বর্ডার_সাধারণ: সংখ্যা = ০;
+স্থির রাট_বর্ডার_গোল: সংখ্যা = ১;
+স্থির রাট_বর্ডার_দ্বিত্ব: সংখ্যা = ২;
+স্থির রাট_বর্ডার_মোটা: সংখ্যা = ৩;
+
+// ---- border symbol positions (symbols::border::Set) ----
+sthir RAT_SYM_TOP_LEFT: songkhya = 0;
+sthir RAT_SYM_TOP_RIGHT: songkhya = 1;
+sthir RAT_SYM_BOTTOM_LEFT: songkhya = 2;
+sthir RAT_SYM_BOTTOM_RIGHT: songkhya = 3;
+sthir RAT_SYM_HORIZONTAL: songkhya = 4;
+sthir RAT_SYM_VERTICAL: songkhya = 5;
+// ---- border symbol positions, per-side (symbols::border::Set
+// vertical_left / vertical_right / horizontal_top /
+// horizontal_bottom). RAT_SYM_HORIZONTAL / RAT_SYM_VERTICAL
+// stay as the both-sides spellings for rat_border_symbol and
+// border_set_glyph.
+sthir RAT_SYM_VERTICAL_LEFT: songkhya = 6;
+sthir RAT_SYM_VERTICAL_RIGHT: songkhya = 7;
+sthir RAT_SYM_HORIZONTAL_TOP: songkhya = 8;
+sthir RAT_SYM_HORIZONTAL_BOTTOM: songkhya = 9;
+
+// ---- custom border set kind (Block::border_set). Only set
+// by border_set_glyph(); passing it to border_type() is
+// rejected (returns 0, widget unchanged), the Sparkline
+// RAT_BAR_SET_CUSTOM precedent.
+sthir RAT_BORDER_TYPE_CUSTOM: songkhya = 4;
+
+// ---- title positions (widgets::TitlePosition) ----
+sthir RAT_TITLE_TOP: songkhya = 0;
+sthir RAT_TITLE_BOTTOM: songkhya = 1;
+
+sthir rat_chinho_ullombo_bam: songkhya = 6;
+sthir rat_chinho_ullombo_dan: songkhya = 7;
+sthir rat_chinho_anubhumik_upor: songkhya = 8;
+sthir rat_chinho_anubhumik_nich: songkhya = 9;
+স্থির রাট_চিহ্ন_উল্লম্ব_বাম: সংখ্যা = ৬;
+স্থির রাট_চিহ্ন_উল্লম্ব_ডান: সংখ্যা = ৭;
+স্থির রাট_চিহ্ন_আনুভূমিক_উপর: সংখ্যা = ৮;
+স্থির রাট_চিহ্ন_আনুভূমিক_নিচ: সংখ্যা = ৯;
+sthir rat_border_nijer: songkhya = 4;
+স্থির রাট_বর্ডার_নিজের: সংখ্যা = ৪;
+sthir rat_shironam_upor: songkhya = 0;
+sthir rat_shironam_nich: songkhya = 1;
+স্থির রাট_শিরোনাম_উপর: সংখ্যা = ০;
+স্থির রাট_শিরোনাম_নিচ: সংখ্যা = ১;
+
+// ---- block symbol levels (symbols::block, eighths) ----
+// rat_symbol_block(level, out): 0 = space .. 8 = full.
+sthir RAT_SYM_BLOCK_EMPTY: songkhya = 0;
+sthir RAT_SYM_BLOCK_ONE_EIGHTH: songkhya = 1;
+sthir RAT_SYM_BLOCK_ONE_QUARTER: songkhya = 2;
+sthir RAT_SYM_BLOCK_THREE_EIGHTHS: songkhya = 3;
+sthir RAT_SYM_BLOCK_HALF: songkhya = 4;
+sthir RAT_SYM_BLOCK_FIVE_EIGHTHS: songkhya = 5;
+sthir RAT_SYM_BLOCK_THREE_QUARTERS: songkhya = 6;
+sthir RAT_SYM_BLOCK_SEVEN_EIGHTHS: songkhya = 7;
+sthir RAT_SYM_BLOCK_FULL: songkhya = 8;
+// ---- shade symbol levels (symbols::shade) ----
+// rat_symbol_shade(level, out): 0 = empty (space),
+// 1 = light, 2 = medium, 3 = dark, 4 = full.
+sthir RAT_SYM_SHADE_EMPTY: songkhya = 0;
+sthir RAT_SYM_SHADE_LIGHT: songkhya = 1;
+sthir RAT_SYM_SHADE_MEDIUM: songkhya = 2;
+sthir RAT_SYM_SHADE_DARK: songkhya = 3;
+sthir RAT_SYM_SHADE_FULL: songkhya = 4;
+
+// ---- Step 2 widget constants ----
+
+// ---- list direction (widgets::ListDirection) ----
+sthir RAT_LIST_TOP_TO_BOTTOM: songkhya = 0;
+sthir RAT_LIST_BOTTOM_TO_TOP: songkhya = 1;
+sthir rat_list_upor_theke_niche: songkhya = 0;
+sthir rat_list_niche_theke_upore: songkhya = 1;
+স্থির রাট_তালিকা_উপর_থেকে_নিচে: সংখ্যা = ০;
+স্থির রাট_তালিকা_নিচে_থেকে_উপরে: সংখ্যা = ১;
+
+// ---- highlight spacing (widgets::ListHighlightSpacing;
+// shared with Table, coordinator dedupes) ----
+sthir RAT_HIGHLIGHT_SPACING_ALWAYS: songkhya = 0;
+sthir RAT_HIGHLIGHT_SPACING_WHEN_SELECTED: songkhya = 1;
+sthir RAT_HIGHLIGHT_SPACING_NEVER: songkhya = 2;
+sthir rat_highlight_fak_sobshomoy: songkhya = 0;
+sthir rat_highlight_fak_nirbachito_hole: songkhya = 1;
+sthir rat_highlight_fak_kokhono_na: songkhya = 2;
+স্থির রাট_হাইলাইট_ফাঁক_সবসময়: সংখ্যা = ০;
+স্থির রাট_হাইলাইট_ফাঁক_নির্বাচিত_হলে: সংখ্যা = ১;
+স্থির রাট_হাইলাইট_ফাঁক_কখনো_না: সংখ্যা = ২;
+
+// ---- selection mode (widgets::SelectionMode) ----
+sthir RAT_SELECTION_CLAMP: songkhya = 0;
+sthir RAT_SELECTION_WRAP: songkhya = 1;
+sthir rat_nirbachon_atke: songkhya = 0;
+sthir rat_nirbachon_ghure: songkhya = 1;
+স্থির রাট_নির্বাচন_আটকে: সংখ্যা = ০;
+স্থির রাট_নির্বাচন_ঘুরে: সংখ্যা = ১;
+
+
+// Highlight spacing kinds (upstream TableHighlightSpacing,
+// shared with the List slice; coordinator dedupes).
+// Default is WHEN_SELECTED, as upstream.
+sthir rat_highlight_spacing_sobshomoy: songkhya = 0;
+sthir rat_highlight_spacing_bachai_hole: songkhya = 1;
+sthir rat_highlight_spacing_kokhono_na: songkhya = 2;
+স্থির রাট_হাইলাইট_ফাঁক_বাছাই_হলে: সংখ্যা = ১;
+
+
+// (none: Tabs needs no new RAT_* constants)
+
+
+// ---- scrollbar orientation (widgets::ScrollbarOrientation) ----
+sthir RAT_SCROLLBAR_VERTICAL_RIGHT: songkhya = 0;
+sthir RAT_SCROLLBAR_VERTICAL_LEFT: songkhya = 1;
+sthir RAT_SCROLLBAR_HORIZONTAL_BOTTOM: songkhya = 2;
+sthir RAT_SCROLLBAR_HORIZONTAL_TOP: songkhya = 3;
+sthir rat_scrollbar_ullombo_dan: songkhya = 0;
+sthir rat_scrollbar_ullombo_bam: songkhya = 1;
+sthir rat_scrollbar_anubhumik_nich: songkhya = 2;
+sthir rat_scrollbar_anubhumik_upor: songkhya = 3;
+স্থির রাট_স্ক্রলবার_উল্লম্ব_ডান: সংখ্যা = ০;
+স্থির রাট_স্ক্রলবার_উল্লম্ব_বাম: সংখ্যা = ১;
+স্থির রাট_স্ক্রলবার_আনুভূমিক_নিচ: সংখ্যা = ২;
+স্থির রাট_স্ক্রলবার_আনুভূমিক_উপর: সংখ্যা = ৩;
+
+// ---- scrollbar symbol sets (symbols::scrollbar) ----
+sthir RAT_SCROLLBAR_SET_DOUBLE_VERTICAL: songkhya = 0;
+sthir RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL: songkhya = 1;
+sthir RAT_SCROLLBAR_SET_VERTICAL: songkhya = 2;
+sthir RAT_SCROLLBAR_SET_HORIZONTAL: songkhya = 3;
+sthir rat_scrollbar_set_dwitto_ullombo: songkhya = 0;
+sthir rat_scrollbar_set_dwitto_anubhumik: songkhya = 1;
+sthir rat_scrollbar_set_ullombo: songkhya = 2;
+sthir rat_scrollbar_set_anubhumik: songkhya = 3;
+স্থির রাট_স্ক্রলবার_সেট_দ্বিত্ব_উল্লম্ব: সংখ্যা = ০;
+স্থির রাট_স্ক্রলবার_সেট_দ্বিত্ব_আনুভূমিক: সংখ্যা = ১;
+স্থির রাট_স্ক্রলবার_সেট_উল্লম্ব: সংখ্যা = ২;
+স্থির রাট_স্ক্রলবার_সেট_আনুভূমিক: সংখ্যা = ৩;
+
+// ---- Gauge / LineGauge / Sparkline / BarChart constants ----
+// BarChart shares the symbols::bar sets defined with
+// Sparkline below (RAT_BAR_SET_*); direction and
+// alignment reuse RAT_DIR_* / RAT_ALIGN_*.
+
+// ---- line symbol sets (symbols::line) ----
+// Kinds for LineGauge.line_set(kind). Only the set's
+// horizontal glyph is used by LineGauge (upstream
+// line_set copies set.horizontal into both the filled
+// and the unfilled symbol); the full upstream sets are
+// NORMAL / ROUNDED / DOUBLE / THICK plus the six dashed
+// variants. ROUNDED shares NORMAL's horizontal glyph.
+// Default LineGauge symbols are the NORMAL horizontal
+// glyph for both parts, as upstream.
+sthir RAT_LINE_SET_NORMAL: songkhya = 0;
+sthir RAT_LINE_SET_ROUNDED: songkhya = 1;
+sthir RAT_LINE_SET_DOUBLE: songkhya = 2;
+sthir RAT_LINE_SET_THICK: songkhya = 3;
+sthir RAT_LINE_SET_LIGHT_DOUBLE_DASHED: songkhya = 4;
+sthir RAT_LINE_SET_HEAVY_DOUBLE_DASHED: songkhya = 5;
+sthir RAT_LINE_SET_LIGHT_TRIPLE_DASHED: songkhya = 6;
+sthir RAT_LINE_SET_HEAVY_TRIPLE_DASHED: songkhya = 7;
+sthir RAT_LINE_SET_LIGHT_QUADRUPLE_DASHED: songkhya = 8;
+sthir RAT_LINE_SET_HEAVY_QUADRUPLE_DASHED: songkhya = 9;
+sthir rat_line_set_sadharon: songkhya = 0;
+sthir rat_line_set_gol: songkhya = 1;
+sthir rat_line_set_dwitto: songkhya = 2;
+sthir rat_line_set_mota: songkhya = 3;
+sthir rat_line_set_halka_dwitto_dash: songkhya = 4;
+sthir rat_line_set_bhari_dwitto_dash: songkhya = 5;
+sthir rat_line_set_halka_tritto_dash: songkhya = 6;
+sthir rat_line_set_bhari_tritto_dash: songkhya = 7;
+sthir rat_line_set_halka_choturgun_dash: songkhya = 8;
+sthir rat_line_set_bhari_choturgun_dash: songkhya = 9;
+স্থির রাট_লাইন_সেট_সাধারণ: সংখ্যা = ০;
+স্থির রাট_লাইন_সেট_গোল: সংখ্যা = ১;
+স্থির রাট_লাইন_সেট_দ্বিত্ব: সংখ্যা = ২;
+স্থির রাট_লাইন_সেট_মোটা: সংখ্যা = ৩;
+স্থির রাট_লাইন_সেট_হালকা_দ্বিত্ব_ড্যাশ: সংখ্যা = ৪;
+স্থির রাট_লাইন_সেট_ভারী_দ্বিত্ব_ড্যাশ: সংখ্যা = ৫;
+স্থির রাট_লাইন_সেট_হালকা_ত্রিত্ব_ড্যাশ: সংখ্যা = ৬;
+স্থির রাট_লাইন_সেট_ভারী_ত্রিত্ব_ড্যাশ: সংখ্যা = ৭;
+স্থির রাট_লাইন_সেট_হালকা_চতুর্গুণ_ড্যাশ: সংখ্যা = ৮;
+স্থির রাট_লাইন_সেট_ভারী_চতুর্গুণ_ড্যাশ: সংখ্যা = ৯;
+
+// ---- sparkline direction (widgets::RenderDirection) ----
+// Default is LEFT_TO_RIGHT, as upstream.
+sthir RAT_SPARKLINE_LEFT_TO_RIGHT: songkhya = 0;
+sthir RAT_SPARKLINE_RIGHT_TO_LEFT: songkhya = 1;
+sthir rat_sparkline_bam_theke_dane: songkhya = 0;
+sthir rat_sparkline_dan_theke_bame: songkhya = 1;
+স্থির রাট_স্পার্কলাইন_বাম_থেকে_ডানে: সংখ্যা = ০;
+স্থির রাট_স্পার্কলাইন_ডান_থেকে_বামে: সংখ্যা = ১;
+
+// ---- bar symbol sets (symbols::bar) ----
+// Upstream 0.30.2 defines exactly two preset sets,
+// NINE_LEVELS (the Sparkline default) and THREE_LEVELS,
+// plus a custom Set of nine glyphs. CUSTOM is only set
+// by bar_set_custom_glyph(); passing it to bar_set() is
+// rejected (returns 0, widget unchanged).
+sthir RAT_BAR_SET_NINE_LEVELS: songkhya = 0;
+sthir RAT_BAR_SET_THREE_LEVELS: songkhya = 1;
+sthir RAT_BAR_SET_CUSTOM: songkhya = 2;
+sthir rat_bar_set_noy_stor: songkhya = 0;
+sthir rat_bar_set_tin_stor: songkhya = 1;
+sthir rat_bar_set_nijer: songkhya = 2;
+স্থির রাট_বার_সেট_নয়_স্তর: সংখ্যা = ০;
+স্থির রাট_বার_সেট_তিন_স্তর: সংখ্যা = ১;
+স্থির রাট_বার_সেট_নিজের: সংখ্যা = ২;
+
+// ---- marker kinds (symbols::Marker) ----
+// Values follow the upstream enum order. The Marker
+// default upstream is Dot, but Sparkline's own default
+// marker is Bar; rat_sparkline_new() starts at BAR.
+// CUSTOM takes its codepoint from marker_custom(cp).
+// Coordinator: if another slice (Canvas) also defines
+// RAT_MARKER_*, dedupe to one copy; the values are the
+// upstream enum order either way.
+sthir RAT_MARKER_DOT: songkhya = 0;
+sthir RAT_MARKER_BLOCK: songkhya = 1;
+sthir RAT_MARKER_BAR: songkhya = 2;
+sthir RAT_MARKER_BRAILLE: songkhya = 3;
+sthir RAT_MARKER_HALF_BLOCK: songkhya = 4;
+sthir RAT_MARKER_QUADRANT: songkhya = 5;
+sthir RAT_MARKER_SEXTANT: songkhya = 6;
+sthir RAT_MARKER_OCTANT: songkhya = 7;
+sthir RAT_MARKER_CUSTOM: songkhya = 8;
+sthir rat_marker_bindu: songkhya = 0;
+sthir rat_marker_block: songkhya = 1;
+sthir rat_marker_bar: songkhya = 2;
+sthir rat_marker_braille: songkhya = 3;
+sthir rat_marker_ordhek_block: songkhya = 4;
+sthir rat_marker_choturvag: songkhya = 5;
+sthir rat_marker_shoshthangsho: songkhya = 6;
+sthir rat_marker_oshtangsho: songkhya = 7;
+sthir rat_marker_nijer: songkhya = 8;
+স্থির রাট_মার্কার_বিন্দু: সংখ্যা = ০;
+স্থির রাট_মার্কার_ব্লক: সংখ্যা = ১;
+স্থির রাট_মার্কার_বার: সংখ্যা = ২;
+স্থির রাট_মার্কার_ব্রেইল: সংখ্যা = ৩;
+স্থির রাট_মার্কার_অর্ধ_ব্লক: সংখ্যা = ৪;
+স্থির রাট_মার্কার_চতুর্ভাগ: সংখ্যা = ৫;
+স্থির রাট_মার্কার_ষষ্ঠাংশ: সংখ্যা = ৬;
+স্থির রাট_মার্কার_অষ্টাংশ: সংখ্যা = ৭;
+স্থির রাট_মার্কার_নিজের: সংখ্যা = ৮;
+
+// ---- map resolution (widgets::canvas::MapResolution) ----
+// Coordinator: insert with the other Step 4 constants,
+// after the RAT_MARKER_* block (lib.prr ~304-334).
+// Values follow the upstream enum order (Low is the
+// upstream default). RAT_MARKER_* already exists from
+// the Sparkline slice; do not redefine it.
+sthir RAT_MAP_LOW: songkhya = 0;
+sthir RAT_MAP_HIGH: songkhya = 1;
+sthir rat_map_nichu: songkhya = 0;
+sthir rat_map_uchu: songkhya = 1;
+স্থির রাট_মানচিত্র_নিচু: সংখ্যা = ০;
+স্থির রাট_মানচিত্র_উঁচু: সংখ্যা = ১;
+
+// ---- Chart / Dataset / Axis constants (Step 4) ----
+// Coordinator: insert with the other widget constants
+// (after the RAT_MARKER_* block). Values follow the
+// upstream ratatui 0.30.2 enum declaration order
+// (ratatui-widgets 0.3.2 chart.rs): GraphType is
+// Scatter, Line, Bar, Area (Scatter is the Dataset
+// default); LegendPosition is Top, TopRight (the Chart
+// default), TopLeft, Left, Right, Bottom, BottomRight,
+// BottomLeft. RAT_LEGEND_NONE is an extension encoding
+// upstream Option::None (legend_position(None) hides the
+// legend regardless of the hidden-legend constraints);
+// it is not an upstream variant.
+
+// ---- graph types (widgets::GraphType) ----
+sthir RAT_GRAPH_SCATTER: songkhya = 0;
+sthir RAT_GRAPH_LINE: songkhya = 1;
+sthir RAT_GRAPH_BAR: songkhya = 2;
+sthir RAT_GRAPH_AREA: songkhya = 3;
+sthir rat_graph_chhorano: songkhya = 0;
+sthir rat_graph_rekha: songkhya = 1;
+sthir rat_graph_bar: songkhya = 2;
+sthir rat_graph_elaka: songkhya = 3;
+স্থির রাট_গ্রাফ_ছড়ানো: সংখ্যা = ০;
+স্থির রাট_গ্রাফ_রেখা: সংখ্যা = ১;
+স্থির রাট_গ্রাফ_বার: সংখ্যা = ২;
+স্থির রাট_গ্রাফ_এলাকা: সংখ্যা = ৩;
+
+// ---- legend positions (widgets::LegendPosition) ----
+// Default is TOP_RIGHT, as upstream. NONE hides the
+// legend (upstream legend_position(None)).
+sthir RAT_LEGEND_TOP: songkhya = 0;
+sthir RAT_LEGEND_TOP_RIGHT: songkhya = 1;
+sthir RAT_LEGEND_TOP_LEFT: songkhya = 2;
+sthir RAT_LEGEND_LEFT: songkhya = 3;
+sthir RAT_LEGEND_RIGHT: songkhya = 4;
+sthir RAT_LEGEND_BOTTOM: songkhya = 5;
+sthir RAT_LEGEND_BOTTOM_RIGHT: songkhya = 6;
+sthir RAT_LEGEND_BOTTOM_LEFT: songkhya = 7;
+sthir RAT_LEGEND_NONE: songkhya = 8;
+sthir rat_legend_upor: songkhya = 0;
+sthir rat_legend_upor_dan: songkhya = 1;
+sthir rat_legend_upor_bam: songkhya = 2;
+sthir rat_legend_bam: songkhya = 3;
+sthir rat_legend_dan: songkhya = 4;
+sthir rat_legend_nich: songkhya = 5;
+sthir rat_legend_nich_dan: songkhya = 6;
+sthir rat_legend_nich_bam: songkhya = 7;
+sthir rat_legend_nai: songkhya = 8;
+স্থির রাট_লেজেন্ড_উপর: সংখ্যা = ০;
+স্থির রাট_লেজেন্ড_উপর_ডান: সংখ্যা = ১;
+স্থির রাট_লেজেন্ড_উপর_বাম: সংখ্যা = ২;
+স্থির রাট_লেজেন্ড_বাম: সংখ্যা = ৩;
+স্থির রাট_লেজেন্ড_ডান: সংখ্যা = ৪;
+স্থির রাট_লেজেন্ড_নিচ: সংখ্যা = ৫;
+স্থির রাট_লেজেন্ড_নিচ_ডান: সংখ্যা = ৬;
+স্থির রাট_লেজেন্ড_নিচ_বাম: সংখ্যা = ৭;
+স্থির রাট_লেজেন্ড_নেই: সংখ্যা = ৮;
+
+// ---- logo sizes (widgets::RatatuiLogoSize) ----
+// Tiny is the upstream default (2 rows x 15); Small is
+// 2 x 27.
+sthir RAT_LOGO_TINY: songkhya = 0;
+sthir RAT_LOGO_SMALL: songkhya = 1;
+sthir rat_logo_akar_khudro: songkhya = 0;
+sthir rat_logo_akar_chhoto: songkhya = 1;
+স্থির রাট_লোগো_আকার_ক্ষুদ্র: সংখ্যা = ০;
+স্থির রাট_লোগো_আকার_ছোট: সংখ্যা = ১;
+
+// ---- mascot eye states (widgets::MascotEyeColor) ----
+// Default is the upstream default.
+sthir RAT_MASCOT_EYE_DEFAULT: songkhya = 0;
+sthir RAT_MASCOT_EYE_RED: songkhya = 1;
+sthir rat_mascot_chokh_sadharon: songkhya = 0;
+sthir rat_mascot_chokh_lal: songkhya = 1;
+স্থির রাট_ম্যাসকট_চোখ_সাধারণ: সংখ্যা = ০;
+স্থির রাট_ম্যাসকট_চোখ_লাল: সংখ্যা = ১;
+
+// ---- handle types ----
+kathamo Rect { gopon st: songkhya }
+kathamo Position { gopon st: songkhya }
+kathamo Size { gopon st: songkhya }
+kathamo Margin { gopon st: songkhya }
+kathamo Layout { gopon st: songkhya }
+kathamo Style { gopon st: songkhya }
+kathamo Span { gopon st: songkhya }
+kathamo Line { gopon st: songkhya }
+kathamo Text { gopon st: songkhya }
+kathamo Buffer { gopon st: songkhya }
+kathamo Cell { gopon st: songkhya }
+
+// Buffer layouts (words):
+// Rect: 0 x 1 y 2 width 3 height
+// Position: 0 x 1 y
+// Size: 0 width 1 height
+// Margin: 0 horizontal 1 vertical
+// Layout: 0 direction 1 spacing (signed; negative =
+//   overlap) 2 constraints_p 3 constraints_n
+//   4 constraints_cap 5 rects_p 6 rects_n 7 rects_cap
+//   8 flex 9 spacers_p 10 spacers_n 11 spacers_cap
+//   12 margin_horizontal 13 margin_vertical
+// constraint record (3): 0 kind 1 a 2 b
+//   (Length/Min/Max/Fill/Percentage: a = value/weight;
+//    Ratio: a = numerator, b = denominator)
+// rect record (4): x y width height
+// Style: 0 fg (-1 unset) 1 bg (-1 unset)
+//   2 add_modifier 3 sub_modifier
+//   4 underline_color (-1 unset, Step 8)
+// Span: 0 text_p 1 text_l 2 style buf
+// Line: 0 spans_p 1 spans_n 2 spans_cap 3 alignment
+//   4 style buf; span record (1): span buf
+// Text: 0 lines_p 1 lines_n 2 lines_cap 3 style buf
+//   (style buf reserved; no public accessor in this
+//   slice); line record (1): line buf
+// Buffer: 0 x 1 y 2 width 3 height 4 cells_p
+// cell record (6), also the standalone Cell layout:
+//   0 symbol_p 1 symbol_l 2 fg (-1 unset) 3 bg
+//   4 modifier (effective mask)
+//   5 underline_color (-1 unset, Step 8)
+
+// ---- internal helpers (rt_ prefix) ----
+shorashori kaj rt_w(buf: songkhya, idx: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { ferot poro64(buf, idx); }
+}
+shorashori kaj rt_wset(buf: songkhya, idx: songkhya, v: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  onirapod { dhoro r: songkhya = lekho64(buf, idx, v); ferot v; }
+}
+shorashori kaj rt_b(p: songkhya, i: songkhya) -> songkhya {
+  jodi p == 0 { ferot 0; }
+  onirapod { ferot poro8(p, i); }
+}
+// zeroed word buffer; boraddo contents are unspecified,
+// so zero explicitly, always.
+kaj rt_buf(words: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = words;
+  jodi n < 1 { n = 1; }
+  dhoro buf: songkhya = boraddo(n * 8);
+  jodi buf == 0 { ferot 0; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z: songkhya = rt_wset(buf, i, 0);
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj rt_dup(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano n: songkhya = len;
+  jodi n < 0 { n = 0; }
+  dhoro buf: songkhya = boraddo(n + 1);
+  jodi buf == 0 { ferot 0; }
+  jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(buf, p, n); } }
+  onirapod { dhoro z: songkhya = lekho8(buf, n, 0); }
+  ferot buf;
+}
+kaj rt_lekha_ptr(s: &lekha) -> songkhya {
+  onirapod { ferot lekha_thikana(s); }
+}
+kaj rt_dup_lekha(s: &lekha) -> songkhya {
+  ferot rt_dup(rt_lekha_ptr(s), s.doirgho());
+}
+kaj rt_set_text(buf: songkhya, pidx: songkhya, lidx: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro z1: songkhya = rt_wset(buf, pidx, rt_dup(p, len));
+  dhoro z2: songkhya = rt_wset(buf, lidx, len);
+  ferot buf;
+}
+kaj rt_ptr_eq(p: songkhya, len: songkhya, q: songkhya, qlen: songkhya) -> bul {
+  jodi len != qlen { ferot mittha; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    jodi rt_b(p, i) != rt_b(q, i) { ferot mittha; }
+    i = i + 1;
+  }
+  ferot sotto;
+}
+// append ptr/len bytes to a nijlekha out-param
+kaj rt_jog_ptr(out: &bodlano nijlekha, p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro ok: bul = bait_jog(out, rt_b(p, i));
+    i = i + 1;
+  }
+  ferot len;
+}
+kaj rt_jog(out: &bodlano nijlekha, s: &lekha) -> songkhya {
+  dhoro ok: bul = lekha_jog(out, s);
+  ferot s.doirgho();
+}
+// growable record-array push: array words (p, n, cap) at
+// base+off.., record stride words; returns record address.
+kaj rt_arr_push(base: songkhya, off: songkhya, stride: songkhya) -> songkhya {
+  dhoro n: songkhya = rt_w(base, off + 1);
+  dhoro cap: songkhya = rt_w(base, off + 2);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rt_buf(ncap * stride);
+    dhoro op: songkhya = rt_w(base, off);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * stride * 8); } }
+    }
+    dhoro z1: songkhya = rt_wset(base, off, np);
+    dhoro z2: songkhya = rt_wset(base, off + 2, ncap);
+  }
+  dhoro z3: songkhya = rt_wset(base, off + 1, n + 1);
+  ferot rt_w(base, off) + n * stride * 8;
+}
+kaj rt_clamp0(v: songkhya) -> songkhya {
+  jodi v < 0 { ferot 0; }
+  ferot v;
+}
+kaj rt_min(a: songkhya, b: songkhya) -> songkhya {
+  jodi a < b { ferot a; }
+  ferot b;
+}
+kaj rt_max(a: songkhya, b: songkhya) -> songkhya {
+  jodi a > b { ferot a; }
+  ferot b;
+}
+// bitmask union / difference for non-negative masks,
+// without relying on a bitwise-or / not operator.
+kaj rt_or(a: songkhya, b: songkhya) -> songkhya {
+  ferot a + b - (a & b);
+}
+kaj rt_without(a: songkhya, b: songkhya) -> songkhya {
+  ferot a - (a & b);
+}
+// decode one UTF-8 codepoint at p[i..len]: returns
+// cp * 4 + (byte_len - 1), or -1 when invalid / past end
+// (overlong, surrogate and > U+10FFFF forms rejected).
+kaj rt_utf8_decode(p: songkhya, len: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 { ferot 0 - 1; }
+  jodi i >= len { ferot 0 - 1; }
+  dhoro b0: songkhya = rt_b(p, i);
+  jodi b0 < 128 { ferot b0 * 4; }
+  dhoro bodlano need: songkhya = 0;
+  dhoro bodlano cp: songkhya = 0;
+  dhoro bodlano min_cp: songkhya = 0;
+  jodi b0 >= 194 {
+    jodi b0 <= 223 { need = 2; cp = b0 - 192; min_cp = 128; }
+  }
+  jodi b0 >= 224 {
+    jodi b0 <= 239 { need = 3; cp = b0 - 224; min_cp = 2048; }
+  }
+  jodi b0 >= 240 {
+    jodi b0 <= 244 { need = 4; cp = b0 - 240; min_cp = 65536; }
+  }
+  jodi need == 0 { ferot 0 - 1; }
+  jodi i + need > len { ferot 0 - 1; }
+  dhoro bodlano k: songkhya = 1;
+  jotokkhon k < need {
+    dhoro bk: songkhya = rt_b(p, i + k);
+    jodi bk < 128 { ferot 0 - 1; }
+    jodi bk > 191 { ferot 0 - 1; }
+    cp = cp * 64 + (bk - 128);
+    k = k + 1;
+  }
+  jodi cp < min_cp { ferot 0 - 1; }
+  jodi cp > 1114111 { ferot 0 - 1; }
+  jodi cp >= 55296 {
+    jodi cp <= 57343 { ferot 0 - 1; }
+  }
+  ferot cp * 4 + (need - 1);
+}
+kaj rt_in_range(cp: songkhya, lo: songkhya, hi: songkhya) -> bul {
+  jodi cp < lo { ferot mittha; }
+  jodi cp > hi { ferot mittha; }
+  ferot sotto;
+}
+
+// ================= color =================
+// One songkhya encodes a color: named kinds 0..16 are
+// themselves; RGB is 1048576 + r*65536 + g*256 + b;
+// indexed is 17825792 + index
+// (above the RGB maximum 1048576 + 16777215, so kind
+// decoding is unambiguous for every RGB value). Components clamp to
+// 0..255. -1 means unset (Style/Cell fg/bg only).
+kaj rat_color_named(kind: songkhya) -> songkhya {
+  ferot kind;
+}
+kaj rat_color_rgb(r: songkhya, g: songkhya, b: songkhya) -> songkhya {
+  dhoro rr: songkhya = rt_min(rt_clamp0(r), 255);
+  dhoro gg: songkhya = rt_min(rt_clamp0(g), 255);
+  dhoro bb: songkhya = rt_min(rt_clamp0(b), 255);
+  ferot 1048576 + rr * 65536 + gg * 256 + bb;
+}
+kaj rat_color_indexed(i: songkhya) -> songkhya {
+  ferot 17825792 + rt_min(rt_clamp0(i), 255);
+}
+kaj rat_color_kind(c: songkhya) -> songkhya {
+  jodi c < 0 { ferot 0 - 1; }
+  jodi c >= 17825792 { ferot RAT_COLOR_INDEXED; }
+  jodi c >= 1048576 { ferot RAT_COLOR_RGB; }
+  ferot c;
+}
+kaj rat_color_r(c: songkhya) -> songkhya {
+  jodi rat_color_kind(c) != RAT_COLOR_RGB { ferot 0; }
+  ferot ((c - 1048576) / 65536) % 256;
+}
+kaj rat_color_g(c: songkhya) -> songkhya {
+  jodi rat_color_kind(c) != RAT_COLOR_RGB { ferot 0; }
+  ferot ((c - 1048576) / 256) % 256;
+}
+kaj rat_color_b(c: songkhya) -> songkhya {
+  jodi rat_color_kind(c) != RAT_COLOR_RGB { ferot 0; }
+  ferot (c - 1048576) % 256;
+}
+kaj rat_color_index(c: songkhya) -> songkhya {
+  jodi rat_color_kind(c) != RAT_COLOR_INDEXED { ferot 0; }
+  ferot c - 17825792;
+}
+
+// ---- color parsing (upstream Color::from_str) ----
+// rat_color_parse returns the encoded color, or -2 when
+// the string is not a color upstream accepts. -2 is
+// distinct from -1 (unset fg/bg) and from every valid
+// encoding (named 0..16, RGB >= 1048576, indexed
+// >= 17825792); rat_color_kind(-2) is -1, like unset.
+// rat_color_parse_ok is the boolean form.
+//
+// Accepted, exactly as upstream 0.30.2:
+// - named colors, after lowercasing and removing every
+//   space, '-' and '_' (so "light red", "light-red",
+//   "Light_Red" and even "r e d" all parse; a tab is
+//   NOT removed and fails), then these replacements in
+//   order: bright->light, grey->gray, silver->gray,
+//   lightblack->darkgray, lightwhite->white,
+//   lightgray->white. So "brightblack" is DarkGray and
+//   "lightgrey" is White. Names: reset, black, red,
+//   green, yellow, blue, magenta, cyan, gray, darkgray,
+//   lightred, lightgreen, lightyellow, lightblue,
+//   lightmagenta, lightcyan, white.
+// - "#RRGGBB" hex (exactly 6 hex digits, either case;
+//   parsed from the ORIGINAL string, so spaces or a
+//   short "#FFF" fail).
+// - decimal indexed "0".."255" (digits only, from the
+//   original string; "+5", "-1", "256" and "" fail,
+//   leading zeros are fine).
+// Everything else fails, including "rgb(1,2,3)" and
+// CSS names like "orange", which upstream rejects.
+// Lowercasing here is ASCII-only; upstream lowercases
+// Unicode, but no non-ASCII input lowercases into one
+// of the accepted names, so acceptance is identical.
+// replace every occurrence of from (a lekha literal)
+// in src[0..len] with to, writing into dst (capacity
+// len + 1 is enough: every replacement below shrinks
+// or keeps the length); returns the new length.
+// Non-overlapping, left to right, like Rust replace.
+kaj rt_replace_all(src: songkhya, len: songkhya, from: &lekha, to: &lekha, dst: songkhya) -> songkhya {
+  dhoro fp: songkhya = rt_lekha_ptr(from);
+  dhoro fl: songkhya = from.doirgho();
+  dhoro tp: songkhya = rt_lekha_ptr(to);
+  dhoro tl: songkhya = to.doirgho();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano o: songkhya = 0;
+  jotokkhon i < len {
+    dhoro bodlano hit: bul = mittha;
+    jodi fl > 0 {
+      jodi i + fl <= len {
+        jodi rt_ptr_eq(src + i, fl, fp, fl) { hit = sotto; }
+      }
+    }
+    jodi hit {
+      dhoro bodlano k: songkhya = 0;
+      jotokkhon k < tl {
+        onirapod { dhoro w1: songkhya = lekho8(dst, o, rt_b(tp, k)); }
+        o = o + 1;
+        k = k + 1;
+      }
+      i = i + fl;
+    } nahole {
+      onirapod { dhoro w2: songkhya = lekho8(dst, o, rt_b(src, i)); }
+      o = o + 1;
+      i = i + 1;
+    }
+  }
+  onirapod { dhoro z: songkhya = lekho8(dst, o, 0); }
+  ferot o;
+}
+// normalized name -> named kind, or -2. Applies the
+// upstream lowercase / strip / replace pipeline.
+kaj rt_color_parse_named(p: songkhya, len: songkhya) -> songkhya {
+  dhoro a: songkhya = boraddo(len + 1);
+  dhoro b: songkhya = boraddo(len + 1);
+  jodi a == 0 { ferot 0 - 2; }
+  jodi b == 0 { ferot 0 - 2; }
+  dhoro bodlano n: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro bodlano c: songkhya = rt_b(p, i);
+    jodi c >= 65 {
+      jodi c <= 90 { c = c + 32; }
+    }
+    dhoro bodlano drop: bul = mittha;
+    jodi c == 32 { drop = sotto; }
+    jodi c == 45 { drop = sotto; }
+    jodi c == 95 { drop = sotto; }
+    jodi drop == mittha {
+      onirapod { dhoro w: songkhya = lekho8(a, n, c); }
+      n = n + 1;
+    }
+    i = i + 1;
+  }
+  onirapod { dhoro z0: songkhya = lekho8(a, n, 0); }
+  // upstream replacement order; ping-pong a <-> b
+  n = rt_replace_all(a, n, "bright", "light", b);
+  n = rt_replace_all(b, n, "grey", "gray", a);
+  n = rt_replace_all(a, n, "silver", "gray", b);
+  n = rt_replace_all(b, n, "lightblack", "darkgray", a);
+  n = rt_replace_all(a, n, "lightwhite", "white", b);
+  n = rt_replace_all(b, n, "lightgray", "white", a);
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("reset"), 5) { ferot RAT_COLOR_RESET; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("black"), 5) { ferot RAT_COLOR_BLACK; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("red"), 3) { ferot RAT_COLOR_RED; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("green"), 5) { ferot RAT_COLOR_GREEN; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("yellow"), 6) { ferot RAT_COLOR_YELLOW; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("blue"), 4) { ferot RAT_COLOR_BLUE; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("magenta"), 7) { ferot RAT_COLOR_MAGENTA; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("cyan"), 4) { ferot RAT_COLOR_CYAN; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("gray"), 4) { ferot RAT_COLOR_GRAY; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("darkgray"), 8) { ferot RAT_COLOR_DARKGRAY; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightred"), 8) { ferot RAT_COLOR_LIGHTRED; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightgreen"), 10) { ferot RAT_COLOR_LIGHTGREEN; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightyellow"), 11) { ferot RAT_COLOR_LIGHTYELLOW; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightblue"), 9) { ferot RAT_COLOR_LIGHTBLUE; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightmagenta"), 12) { ferot RAT_COLOR_LIGHTMAGENTA; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("lightcyan"), 9) { ferot RAT_COLOR_LIGHTCYAN; }
+  jodi rt_ptr_eq(a, n, rt_lekha_ptr("white"), 5) { ferot RAT_COLOR_WHITE; }
+  ferot 0 - 2;
+}
+kaj rt_hex_digit(c: songkhya) -> songkhya {
+  jodi rt_in_range(c, 48, 57) { ferot c - 48; }
+  jodi rt_in_range(c, 65, 70) { ferot c - 55; }
+  jodi rt_in_range(c, 97, 102) { ferot c - 87; }
+  ferot 0 - 1;
+}
+kaj rat_color_parse(s: &lekha) -> songkhya {
+  dhoro p: songkhya = rt_lekha_ptr(s);
+  dhoro len: songkhya = s.doirgho();
+  // hex "#RRGGBB" on the original string (checked
+  // before the named pipeline; a leading '#' can never
+  // be a named color, so acceptance is unchanged)
+  jodi len == 7 {
+    jodi rt_b(p, 0) == 35 {
+      dhoro bodlano v: songkhya = 0;
+      dhoro bodlano ok: bul = sotto;
+      dhoro bodlano i: songkhya = 1;
+      jotokkhon i < 7 {
+        dhoro d: songkhya = rt_hex_digit(rt_b(p, i));
+        jodi d < 0 { ok = mittha; }
+        jodi d >= 0 { v = v * 16 + d; }
+        i = i + 1;
+      }
+      jodi ok {
+        dhoro rr: songkhya = v / 65536;
+        dhoro gg: songkhya = (v / 256) % 256;
+        dhoro bb: songkhya = v % 256;
+        ferot rat_color_rgb(rr, gg, bb);
+      }
+      ferot 0 - 2;
+    }
+  }
+  // indexed decimal on the original string
+  jodi len > 0 {
+    dhoro bodlano v2: songkhya = 0;
+    dhoro bodlano big: bul = mittha;
+    dhoro bodlano digits: bul = sotto;
+    dhoro bodlano j: songkhya = 0;
+    jotokkhon j < len {
+      dhoro c: songkhya = rt_b(p, j);
+      jodi c < 48 { digits = mittha; }
+      jodi c > 57 { digits = mittha; }
+      jodi digits {
+        jodi big == mittha {
+          v2 = v2 * 10 + (c - 48);
+          jodi v2 > 255 { big = sotto; }
+        }
+      }
+      j = j + 1;
+    }
+    jodi digits {
+      jodi big == mittha { ferot rat_color_indexed(v2); }
+      ferot 0 - 2;
+    }
+  }
+  ferot rt_color_parse_named(p, len);
+}
+kaj rat_color_parse_ok(s: &lekha) -> bul {
+  jodi rat_color_parse(s) == 0 - 2 { ferot mittha; }
+  ferot sotto;
+}
+
+// ================= width =================
+// Cell width of one codepoint: 0 for control and
+// combining / zero-width ranges, 2 for wide (CJK and
+// fullwidth) ranges, 1 otherwise. A documented subset
+// of unicode-width: the common combining blocks and the
+// main East Asian wide blocks; rarer ranges read as 1.
+kaj rat_char_width(cp: songkhya) -> songkhya {
+  jodi cp < 32 { ferot 0; }
+  jodi cp >= 127 {
+    jodi cp <= 159 { ferot 0; }
+  }
+  jodi cp == 173 { ferot 1; }
+  // zero-width / combining
+  jodi rt_in_range(cp, 768, 879) { ferot 0; }
+  jodi rt_in_range(cp, 1155, 1161) { ferot 0; }
+  jodi rt_in_range(cp, 1425, 1469) { ferot 0; }
+  jodi cp == 1471 { ferot 0; }
+  jodi rt_in_range(cp, 1473, 1474) { ferot 0; }
+  jodi rt_in_range(cp, 1476, 1479) { ferot 0; }
+  jodi rt_in_range(cp, 1552, 1562) { ferot 0; }
+  jodi rt_in_range(cp, 1611, 1631) { ferot 0; }
+  jodi cp == 1648 { ferot 0; }
+  jodi rt_in_range(cp, 1750, 1764) { ferot 0; }
+  jodi rt_in_range(cp, 3633, 3633) { ferot 0; }
+  jodi rt_in_range(cp, 3636, 3642) { ferot 0; }
+  jodi rt_in_range(cp, 3655, 3662) { ferot 0; }
+  jodi rt_in_range(cp, 6832, 6911) { ferot 0; }
+  jodi rt_in_range(cp, 7616, 7679) { ferot 0; }
+  jodi rt_in_range(cp, 8203, 8207) { ferot 0; }
+  jodi rt_in_range(cp, 8400, 8447) { ferot 0; }
+  jodi rt_in_range(cp, 65024, 65039) { ferot 0; }
+  jodi rt_in_range(cp, 65056, 65071) { ferot 0; }
+  jodi cp == 65279 { ferot 0; }
+  // wide
+  jodi rt_in_range(cp, 4352, 4447) { ferot 2; }
+  jodi rt_in_range(cp, 11904, 12350) { ferot 2; }
+  jodi rt_in_range(cp, 12353, 13311) { ferot 2; }
+  jodi rt_in_range(cp, 13312, 19903) { ferot 2; }
+  jodi rt_in_range(cp, 19968, 40959) { ferot 2; }
+  jodi rt_in_range(cp, 40960, 42191) { ferot 2; }
+  jodi rt_in_range(cp, 44032, 55203) { ferot 2; }
+  jodi rt_in_range(cp, 63744, 64255) { ferot 2; }
+  jodi rt_in_range(cp, 65072, 65103) { ferot 2; }
+  jodi rt_in_range(cp, 65136, 65199) { ferot 2; }
+  jodi rt_in_range(cp, 65280, 65376) { ferot 2; }
+  jodi rt_in_range(cp, 65504, 65510) { ferot 2; }
+  jodi rt_in_range(cp, 127744, 128591) { ferot 2; }
+  jodi rt_in_range(cp, 129280, 129535) { ferot 2; }
+  jodi rt_in_range(cp, 131072, 196605) { ferot 2; }
+  jodi rt_in_range(cp, 196608, 262141) { ferot 2; }
+  ferot 1;
+}
+// Display width of a string: sum of codepoint widths.
+// An invalid UTF-8 byte counts width 1, advance 1.
+kaj rat_str_width(s: &lekha) -> songkhya {
+  dhoro p: songkhya = rt_lekha_ptr(s);
+  dhoro len: songkhya = s.doirgho();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano total: songkhya = 0;
+  jotokkhon i < len {
+    dhoro d: songkhya = rt_utf8_decode(p, len, i);
+    jodi d < 0 {
+      total = total + 1;
+      i = i + 1;
+    } nahole {
+      total = total + rat_char_width(d / 4);
+      i = i + (d % 4) + 1;
+    }
+  }
+  ferot total;
+}
+kaj rt_ptr_width(p: songkhya, len: songkhya) -> songkhya {
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano total: songkhya = 0;
+  jotokkhon i < len {
+    dhoro d: songkhya = rt_utf8_decode(p, len, i);
+    jodi d < 0 {
+      total = total + 1;
+      i = i + 1;
+    } nahole {
+      total = total + rat_char_width(d / 4);
+      i = i + (d % 4) + 1;
+    }
+  }
+  ferot total;
+}
+
+// ================= Rect / Position / Size / Margin =================
+kaj rt_rect_buf(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_buf(4);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(x));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
+  dhoro z3: songkhya = rt_wset(buf, 2, rt_clamp0(w));
+  dhoro z4: songkhya = rt_wset(buf, 3, rt_clamp0(h));
+  ferot buf;
+}
+kaj rat_rect_new(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> Rect {
+  ferot Rect { st: rt_rect_buf(x, y, w, h) };
+}
+bastobayon Rect {
+  kaj x(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj y(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj width(&ami) -> songkhya { ferot rt_w(ami.st, 2); }
+  kaj height(&ami) -> songkhya { ferot rt_w(ami.st, 3); }
+  kaj area(&ami) -> songkhya { ferot ami.width() * ami.height(); }
+  kaj right(&ami) -> songkhya { ferot ami.x() + ami.width(); }
+  kaj bottom(&ami) -> songkhya { ferot ami.y() + ami.height(); }
+  kaj is_empty(&ami) -> bul {
+    jodi ami.width() == 0 { ferot sotto; }
+    jodi ami.height() == 0 { ferot sotto; }
+    ferot mittha;
+  }
+  kaj contains(&ami, px: songkhya, py: songkhya) -> bul {
+    jodi px < ami.x() { ferot mittha; }
+    jodi px >= ami.right() { ferot mittha; }
+    jodi py < ami.y() { ferot mittha; }
+    jodi py >= ami.bottom() { ferot mittha; }
+    ferot sotto;
+  }
+  // Rect shrunk by horizontal margin on both sides and
+  // vertical margin top/bottom. Upstream: a margin that
+  // does not fit yields the zero rect (0, 0, 0, 0).
+  kaj inner(&ami, hm: songkhya, vm: songkhya) -> Rect {
+    dhoro h: songkhya = rt_clamp0(hm);
+    dhoro v: songkhya = rt_clamp0(vm);
+    jodi ami.width() < h * 2 { ferot rat_rect_new(0, 0, 0, 0); }
+    jodi ami.height() < v * 2 { ferot rat_rect_new(0, 0, 0, 0); }
+    ferot rat_rect_new(ami.x() + h, ami.y() + v,
+      ami.width() - h * 2, ami.height() - v * 2);
+  }
+  kaj intersection(&ami, other: &Rect) -> Rect {
+    dhoro x1: songkhya = rt_max(ami.x(), other.x());
+    dhoro y1: songkhya = rt_max(ami.y(), other.y());
+    dhoro x2: songkhya = rt_min(ami.right(), other.right());
+    dhoro y2: songkhya = rt_min(ami.bottom(), other.bottom());
+    ferot rat_rect_new(x1, y1, rt_clamp0(x2 - x1), rt_clamp0(y2 - y1));
+  }
+  kaj union(&ami, other: &Rect) -> Rect {
+    dhoro x1: songkhya = rt_min(ami.x(), other.x());
+    dhoro y1: songkhya = rt_min(ami.y(), other.y());
+    dhoro x2: songkhya = rt_max(ami.right(), other.right());
+    dhoro y2: songkhya = rt_max(ami.bottom(), other.bottom());
+    ferot rat_rect_new(x1, y1, x2 - x1, y2 - y1);
+  }
+}
+kaj rat_position_new(x: songkhya, y: songkhya) -> Position {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(x));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
+  ferot Position { st: buf };
+}
+// unclamped Position for (-1, -1) sentinels (hidden
+// cursor / cursor-get timeout); rat_position_new
+// clamps like upstream u16 coordinates
+kaj rt_position_raw(x: songkhya, y: songkhya) -> Position {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, x);
+  dhoro z2: songkhya = rt_wset(buf, 1, y);
+  ferot Position { st: buf };
+}
+bastobayon Position {
+  kaj x(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj y(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+}
+kaj rat_size_new(w: songkhya, h: songkhya) -> Size {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(w));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(h));
+  ferot Size { st: buf };
+}
+bastobayon Size {
+  kaj width(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj height(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+  kaj area(&ami) -> songkhya { ferot ami.width() * ami.height(); }
+}
+kaj rat_margin_new(horizontal: songkhya, vertical: songkhya) -> Margin {
+  dhoro buf: songkhya = rt_buf(2);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(horizontal));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(vertical));
+  ferot Margin { st: buf };
+}
+bastobayon Margin {
+  kaj horizontal(&ami) -> songkhya { ferot rt_w(ami.st, 0); }
+  kaj vertical(&ami) -> songkhya { ferot rt_w(ami.st, 1); }
+}
+

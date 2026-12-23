@@ -1,0 +1,123 @@
+// pirbaba-ratatui internal module: terminal
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ---- Terminal (test backend) and Frame ----
+
+kaj rat_terminal_new_test(w: songkhya, h: songkhya) -> Terminal {
+  ferot rat_terminal_new_viewport(RAT_VIEWPORT_FULLSCREEN, 0, 0, w, h);
+}
+// Terminal over the test backend with a viewport (Step 8).
+// Fullscreen: (0,0,w,h), term size w x h. Fixed: viewport
+// (x,y,w,h) verbatim, term size (x+w) x (y+h). Inline:
+// viewport (0,y,w,h) with h the inline height, term size
+// w x (y+h). Buffers are sized to the viewport rect with
+// its origin, so diff/draw coordinates stay absolute.
+kaj rat_terminal_new_viewport(kind: songkhya, x: songkhya,
+    y: songkhya, w: songkhya, h: songkhya) -> Terminal {
+  dhoro bodlano vx: songkhya = rtw_max(x, 0);
+  dhoro bodlano vy: songkhya = rtw_max(y, 0);
+  dhoro vw: songkhya = rtw_max(w, 0);
+  dhoro vh: songkhya = rtw_max(h, 0);
+  dhoro bodlano tw: songkhya = vw;
+  dhoro bodlano th: songkhya = vh;
+  jodi kind == RAT_VIEWPORT_FULLSCREEN { vx = 0; vy = 0; }
+  jodi kind == RAT_VIEWPORT_INLINE {
+    vx = 0;
+    tw = vw;
+    th = vy + vh;
+  }
+  jodi kind == RAT_VIEWPORT_FIXED {
+    tw = vx + vw;
+    th = vy + vh;
+  }
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_wset(st, 0, tw);
+  dhoro b: songkhya = rtw_wset(st, 1, th);
+  dhoro area: Rect = rat_rect_new(vx, vy, vw, vh);
+  dhoro cur: Buffer = rat_buffer_new(&area);
+  dhoro prev: Buffer = rat_buffer_new(&area);
+  dhoro c: songkhya = rtw_wset(st, 2, cur.st);
+  dhoro d: songkhya = rtw_wset(st, 3, prev.st);
+  dhoro e: songkhya = rtw_wset(st, 5, kind);
+  dhoro f: songkhya = rtw_wset(st, 6, vx);
+  dhoro g: songkhya = rtw_wset(st, 7, vy);
+  dhoro i: songkhya = rtw_wset(st, 8, vw);
+  dhoro j: songkhya = rtw_wset(st, 9, vh);
+  jodi kind == RAT_VIEWPORT_INLINE {
+    dhoro k: songkhya = rtw_wset(st, 13, vh);
+  }
+  ferot Terminal { st: st };
+}
+kaj rat_terminal_viewport_area(term: &Terminal) -> Rect {
+  ferot term.area();
+}
+kaj rat_terminal_size(term: &Terminal) -> Size {
+  ferot term.size();
+}
+kaj rat_terminal_set_cursor_position(term: &Terminal,
+    x: songkhya, y: songkhya) -> songkhya {
+  ferot term.set_cursor_position(x, y);
+}
+kaj rat_terminal_hide_cursor(term: &Terminal) -> songkhya {
+  ferot term.hide_cursor();
+}
+
+// ---- Banglish + Bangla aliases for the public free fns ----
+// Type names stay English (no type alias in Pirbaba).
+// Method aliases are omitted to stay lean against the
+// method-count budget; free-fn aliases carry the 1:1:1 law.
+
+kaj rat_block_notun() -> Block { ferot rat_block_new(); }
+কাজ রাট_ব্লক_নতুন() -> Block { ferot rat_block_new(); }
+kaj rat_block_border_soho() -> Block { ferot rat_block_bordered(); }
+কাজ রাট_ব্লক_সীমানা_সহ() -> Block { ferot rat_block_bordered(); }
+kaj rat_block_anko(blk: &Block, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_block_render(blk, buf, area);
+}
+কাজ রাট_ব্লক_লেখা_করো(blk: &Block, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_block_render(blk, buf, area);
+}
+kaj rat_block_bhitor(blk: &Block, area: &Rect) -> Rect {
+  ferot rat_block_inner(blk, area);
+}
+কাজ রাট_ব্লক_ভিতর(blk: &Block, area: &Rect) -> Rect {
+  ferot rat_block_inner(blk, area);
+}
+kaj rat_paragraph_notun(text: &lekha) -> Paragraph {
+  ferot rat_paragraph_new(text);
+}
+কাজ রাট_প্যারাগ্রাফ_নতুন(text: &lekha) -> Paragraph {
+  ferot rat_paragraph_new(text);
+}
+kaj rat_paragraph_lekha_theke(text: &Text) -> Paragraph {
+  ferot rat_paragraph_from_text(text);
+}
+কাজ রাট_প্যারাগ্রাফ_লেখা_থেকে(text: &Text) -> Paragraph {
+  ferot rat_paragraph_from_text(text);
+}
+kaj rat_paragraph_anko(para: &Paragraph, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_paragraph_render(para, buf, area);
+}
+কাজ রাট_প্যারাগ্রাফ_লেখা_করো(para: &Paragraph, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_paragraph_render(para, buf, area);
+}
+kaj rat_clear_anko(buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_clear_render(buf, area);
+}
+কাজ রাট_পরিষ্কার_করো(buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_clear_render(buf, area);
+}
+kaj rat_terminal_notun_test(w: songkhya, h: songkhya) -> Terminal {
+  ferot rat_terminal_new_test(w, h);
+}
+কাজ রাট_টার্মিনাল_নতুন_পরীক্ষা(w: songkhya, h: songkhya) -> Terminal {
+  ferot rat_terminal_new_test(w, h);
+}
+kaj rat_ansi_parthokko(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_ansi_diff(prev, cur, out);
+}
+কাজ রাট_আনসি_পার্থক্য(prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_ansi_diff(prev, cur, out);
+}
+

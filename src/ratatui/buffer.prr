@@ -1,0 +1,997 @@
+// pirbaba-ratatui internal module: buffer
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Cell / Buffer =================
+// A fresh or reset cell: symbol " ", fg = bg = -1
+// (unset), modifier 0. Applying a style to a cell is
+// upstream Cell::set_style: set fg/bg replace, modifier
+// becomes (old - style.sub) + style.add.
+kaj rt_cell_reset(rec: songkhya) -> songkhya {
+  dhoro z1: songkhya = rt_set_text(rec, 0, 1, rt_lekha_ptr(" "), 1);
+  dhoro z2: songkhya = rt_wset(rec, 2, 0 - 1);
+  dhoro z3: songkhya = rt_wset(rec, 3, 0 - 1);
+  dhoro z4: songkhya = rt_wset(rec, 4, 0);
+  dhoro z5: songkhya = rt_wset(rec, 5, 0 - 1);
+  ferot 1;
+}
+kaj rt_cell_apply_style(rec: songkhya, style_buf: songkhya) -> songkhya {
+  jodi style_buf == 0 { ferot 0; }
+  jodi rt_w(style_buf, 0) != 0 - 1 {
+    dhoro z1: songkhya = rt_wset(rec, 2, rt_w(style_buf, 0));
+  }
+  jodi rt_w(style_buf, 1) != 0 - 1 {
+    dhoro z2: songkhya = rt_wset(rec, 3, rt_w(style_buf, 1));
+  }
+  jodi rt_w(style_buf, 4) != 0 - 1 {
+    dhoro z4: songkhya = rt_wset(rec, 5, rt_w(style_buf, 4));
+  }
+  dhoro z3: songkhya = rt_wset(rec, 4,
+    rt_or(rt_without(rt_w(rec, 4), rt_w(style_buf, 3)), rt_w(style_buf, 2)));
+  ferot 1;
+}
+kaj rat_cell_new() -> Cell {
+  dhoro buf: songkhya = rt_buf(6);
+  dhoro z: songkhya = rt_cell_reset(buf);
+  ferot Cell { st: buf };
+}
+bastobayon Cell {
+  kaj symbol(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro z: songkhya = rt_jog_ptr(out, rt_w(ami.st, 0), rt_w(ami.st, 1));
+    ferot sotto;
+  }
+  kaj set_symbol(&ami, s: &lekha) -> songkhya {
+    dhoro z: songkhya = rt_set_text(ami.st, 0, 1, rt_lekha_ptr(s), s.doirgho());
+    ferot 1;
+  }
+  kaj fg(&ami) -> songkhya { ferot rt_w(ami.st, 2); }
+  kaj bg(&ami) -> songkhya { ferot rt_w(ami.st, 3); }
+  kaj modifier(&ami) -> songkhya { ferot rt_w(ami.st, 4); }
+  kaj set_fg(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 2, color);
+    ferot 1;
+  }
+  kaj set_bg(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 3, color);
+    ferot 1;
+  }
+  kaj set_modifier(&ami, bits: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 4, rt_clamp0(bits));
+    ferot 1;
+  }
+  kaj underline_color(&ami) -> songkhya { ferot rt_w(ami.st, 5); }
+  kaj set_underline_color(&ami, color: songkhya) -> songkhya {
+    dhoro z: songkhya = rt_wset(ami.st, 5, color);
+    ferot 1;
+  }
+  kaj reset(&ami) -> songkhya {
+    ferot rt_cell_reset(ami.st);
+  }
+}
+kaj rt_buffer_buf(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> songkhya {
+  dhoro buf: songkhya = rt_buf(5);
+  dhoro cw: songkhya = rt_clamp0(w);
+  dhoro ch: songkhya = rt_clamp0(h);
+  dhoro z1: songkhya = rt_wset(buf, 0, rt_clamp0(x));
+  dhoro z2: songkhya = rt_wset(buf, 1, rt_clamp0(y));
+  dhoro z3: songkhya = rt_wset(buf, 2, cw);
+  dhoro z4: songkhya = rt_wset(buf, 3, ch);
+  dhoro cells: songkhya = rt_buf(cw * ch * 6);
+  dhoro z5: songkhya = rt_wset(buf, 4, cells);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < cw * ch {
+    dhoro z6: songkhya = rt_cell_reset(cells + i * 6 * 8);
+    i = i + 1;
+  }
+  ferot buf;
+}
+kaj rat_buffer_new(area: &Rect) -> Buffer {
+  ferot Buffer { st: rt_buffer_buf(area.x(), area.y(), area.width(), area.height()) };
+}
+kaj rat_buffer_empty(w: songkhya, h: songkhya) -> Buffer {
+  ferot Buffer { st: rt_buffer_buf(0, 0, w, h) };
+}
+// cell record address, or 0 when (x, y) is outside
+kaj rt_cell_at(buf: songkhya, x: songkhya, y: songkhya) -> songkhya {
+  jodi buf == 0 { ferot 0; }
+  jodi x < rt_w(buf, 0) { ferot 0; }
+  jodi y < rt_w(buf, 1) { ferot 0; }
+  jodi x >= rt_w(buf, 0) + rt_w(buf, 2) { ferot 0; }
+  jodi y >= rt_w(buf, 1) + rt_w(buf, 3) { ferot 0; }
+  dhoro idx: songkhya = (y - rt_w(buf, 1)) * rt_w(buf, 2) + (x - rt_w(buf, 0));
+  ferot rt_w(buf, 4) + idx * 6 * 8;
+}
+kaj rt_cell_append(rec: songkhya, p: songkhya, len: songkhya) -> songkhya {
+  dhoro old_p: songkhya = rt_w(rec, 0);
+  dhoro old_l: songkhya = rt_w(rec, 1);
+  dhoro np: songkhya = boraddo(old_l + len + 1);
+  jodi np == 0 { ferot 0; }
+  jodi old_l > 0 { onirapod { dhoro c1: songkhya = memkopi(np, old_p, old_l); } }
+  jodi len > 0 { onirapod { dhoro c2: songkhya = memkopi(np + old_l, p, len); } }
+  onirapod { dhoro z0: songkhya = lekho8(np, old_l + len, 0); }
+  dhoro z1: songkhya = rt_wset(rec, 0, np);
+  dhoro z2: songkhya = rt_wset(rec, 1, old_l + len);
+  ferot 1;
+}
+// Write ptr/len text at (x, y) with a style; returns the
+// next x. Upstream set_stringn shape: a start outside
+// the buffer writes nothing and returns x unchanged;
+// writing clips at the right edge, and a wide codepoint
+// that does not fit stops the write. Control codepoints
+// are skipped; zero-width codepoints append to the
+// previous cell written by this call. A wide codepoint
+// leaves a skip cell (symbol "") after it, style
+// applied. Overwriting the second half of an earlier
+// wide symbol blanks its first half.
+kaj rt_buffer_set_ptr(buf: songkhya, x: songkhya, y: songkhya, p: songkhya, len: songkhya, style_buf: songkhya) -> songkhya {
+  jodi rt_cell_at(buf, x, y) == 0 { ferot x; }
+  dhoro right: songkhya = rt_w(buf, 0) + rt_w(buf, 2);
+  dhoro bodlano cx: songkhya = x;
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano last_rec: songkhya = 0;
+  dhoro bodlano stopped: bul = mittha;
+  jotokkhon i < len {
+    jodi stopped == mittha {
+      dhoro d: songkhya = rt_utf8_decode(p, len, i);
+      dhoro bodlano cp: songkhya = 0 - 1;
+      dhoro bodlano blen: songkhya = 1;
+      jodi d >= 0 {
+        cp = d / 4;
+        blen = (d % 4) + 1;
+      }
+      dhoro bodlano wdt: songkhya = 1;
+      jodi cp >= 0 { wdt = rat_char_width(cp); }
+      dhoro bodlano is_control: bul = mittha;
+      jodi cp >= 0 {
+        jodi cp < 32 { is_control = sotto; }
+        jodi cp >= 127 {
+          jodi cp <= 159 { is_control = sotto; }
+        }
+      }
+      jodi is_control {
+        // skipped, like upstream's grapheme filter
+        i = i + blen;
+      } nahole jodi wdt == 0 {
+        jodi last_rec != 0 {
+          dhoro ap: songkhya = rt_cell_append(last_rec, p + i, blen);
+        }
+        i = i + blen;
+      } nahole jodi cx + wdt > right {
+        stopped = sotto;
+      } nahole {
+        jodi cx > rt_w(buf, 0) {
+          dhoro prev: songkhya = rt_cell_at(buf, cx - 1, y);
+          jodi rt_ptr_width(rt_w(prev, 0), rt_w(prev, 1)) == 2 {
+            dhoro zr: songkhya = rt_cell_reset(prev);
+          }
+        }
+        dhoro rec: songkhya = rt_cell_at(buf, cx, y);
+        dhoro z1: songkhya = rt_set_text(rec, 0, 1, p + i, blen);
+        dhoro z2: songkhya = rt_cell_apply_style(rec, style_buf);
+        last_rec = rec;
+        jodi wdt == 2 {
+          dhoro skip: songkhya = rt_cell_at(buf, cx + 1, y);
+          dhoro z3: songkhya = rt_set_text(skip, 0, 1, p, 0);
+          dhoro z4: songkhya = rt_wset(skip, 2, 0 - 1);
+          dhoro z5: songkhya = rt_wset(skip, 3, 0 - 1);
+          dhoro z6: songkhya = rt_wset(skip, 4, 0);
+          dhoro z8: songkhya = rt_wset(skip, 5, 0 - 1);
+          dhoro z7: songkhya = rt_cell_apply_style(skip, style_buf);
+        }
+        cx = cx + wdt;
+        i = i + blen;
+      }
+    } nahole {
+      i = len;
+    }
+  }
+  ferot cx;
+}
+bastobayon Buffer {
+  kaj area(&ami) -> Rect {
+    ferot rat_rect_new(rt_w(ami.st, 0), rt_w(ami.st, 1),
+      rt_w(ami.st, 2), rt_w(ami.st, 3));
+  }
+  kaj width(&ami) -> songkhya { ferot rt_w(ami.st, 2); }
+  kaj height(&ami) -> songkhya { ferot rt_w(ami.st, 3); }
+  kaj cell_symbol(&ami, x: songkhya, y: songkhya, out: &bodlano nijlekha) -> bul {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot mittha; }
+    dhoro z: songkhya = rt_jog_ptr(out, rt_w(rec, 0), rt_w(rec, 1));
+    ferot sotto;
+  }
+  kaj cell_fg(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot rt_w(rec, 2);
+  }
+  kaj cell_bg(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot rt_w(rec, 3);
+  }
+  kaj cell_modifier(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0; }
+    ferot rt_w(rec, 4);
+  }
+  kaj cell_underline_color(&ami, x: songkhya, y: songkhya) -> songkhya {
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec == 0 { ferot 0 - 1; }
+    ferot rt_w(rec, 5);
+  }
+  // snapshot copy of one cell (default cell outside)
+  kaj cell_at(&ami, x: songkhya, y: songkhya) -> Cell {
+    dhoro buf: songkhya = rt_buf(6);
+    dhoro z0: songkhya = rt_cell_reset(buf);
+    dhoro rec: songkhya = rt_cell_at(ami.st, x, y);
+    jodi rec != 0 {
+      dhoro z1: songkhya = rt_set_text(buf, 0, 1, rt_w(rec, 0), rt_w(rec, 1));
+      dhoro z2: songkhya = rt_wset(buf, 2, rt_w(rec, 2));
+      dhoro z3: songkhya = rt_wset(buf, 3, rt_w(rec, 3));
+      dhoro z4: songkhya = rt_wset(buf, 4, rt_w(rec, 4));
+      dhoro z5: songkhya = rt_wset(buf, 5, rt_w(rec, 5));
+    }
+    ferot Cell { st: buf };
+  }
+  kaj set_string(&ami, x: songkhya, y: songkhya, s: &lekha, style: &Style) -> songkhya {
+    ferot rt_buffer_set_ptr(ami.st, x, y, rt_lekha_ptr(s), s.doirgho(), style.st);
+  }
+  kaj set_span(&ami, x: songkhya, y: songkhya, span: &Span) -> songkhya {
+    ferot rt_buffer_set_ptr(ami.st, x, y,
+      rt_w(span.st, 0), rt_w(span.st, 1), rt_w(span.st, 2));
+  }
+  // spans in order from x, line style patched under each
+  // span style, alignment ignored (upstream set_line)
+  kaj set_line(&ami, x: songkhya, y: songkhya, line: &Line) -> songkhya {
+    dhoro bodlano cx: songkhya = x;
+    dhoro n: songkhya = rt_w(line.st, 1);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro sp: songkhya = rt_w(rt_w(line.st, 0) + i * 8, 0);
+      dhoro eff: songkhya = rt_style_patch_buf(rt_w(line.st, 4), rt_w(sp, 2));
+      cx = rt_buffer_set_ptr(ami.st, cx, y, rt_w(sp, 0), rt_w(sp, 1), eff);
+      i = i + 1;
+    }
+    ferot cx;
+  }
+  // apply a style to every cell in area (clipped to the
+  // buffer); returns the number of cells touched
+  kaj set_style(&ami, area: &Rect, style: &Style) -> songkhya {
+    dhoro bodlano mine: Rect = ami.area();
+    dhoro bodlano hit: Rect = mine.intersection(area);
+    dhoro bodlano count: songkhya = 0;
+    dhoro bodlano yy: songkhya = hit.y();
+    jotokkhon yy < hit.bottom() {
+      dhoro bodlano xx: songkhya = hit.x();
+      jotokkhon xx < hit.right() {
+        dhoro rec: songkhya = rt_cell_at(ami.st, xx, yy);
+        dhoro z: songkhya = rt_cell_apply_style(rec, style.st);
+        count = count + 1;
+        xx = xx + 1;
+      }
+      yy = yy + 1;
+    }
+    ferot count;
+  }
+  // reset every cell in area (clipped); returns count.
+  // Addition beyond the upstream-shaped surface: the
+  // Clear widget needs per-cell reset, which style
+  // patching cannot express (unset is not a patch).
+  kaj reset_area(&ami, area: &Rect) -> songkhya {
+    dhoro bodlano mine: Rect = ami.area();
+    dhoro bodlano hit: Rect = mine.intersection(area);
+    dhoro bodlano count: songkhya = 0;
+    dhoro bodlano yy: songkhya = hit.y();
+    jotokkhon yy < hit.bottom() {
+      dhoro bodlano xx: songkhya = hit.x();
+      jotokkhon xx < hit.right() {
+        dhoro rec: songkhya = rt_cell_at(ami.st, xx, yy);
+        dhoro z: songkhya = rt_cell_reset(rec);
+        count = count + 1;
+        xx = xx + 1;
+      }
+      yy = yy + 1;
+    }
+    ferot count;
+  }
+  kaj reset(&ami) -> songkhya {
+    dhoro n: songkhya = rt_w(ami.st, 2) * rt_w(ami.st, 3);
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < n {
+      dhoro z: songkhya = rt_cell_reset(rt_w(ami.st, 4) + i * 6 * 8);
+      i = i + 1;
+    }
+    ferot n;
+  }
+  // differing cells between self and other over the
+  // union of both areas; a cell present on one side
+  // only counts as differing
+  kaj diff_count(&ami, other: &Buffer) -> songkhya {
+    dhoro bodlano mine: Rect = ami.area();
+    dhoro bodlano theirs: Rect = other.area();
+    dhoro bodlano both: Rect = mine.union(&theirs);
+    dhoro bodlano count: songkhya = 0;
+    dhoro bodlano yy: songkhya = both.y();
+    jotokkhon yy < both.bottom() {
+      dhoro bodlano xx: songkhya = both.x();
+      jotokkhon xx < both.right() {
+        dhoro a: songkhya = rt_cell_at(ami.st, xx, yy);
+        dhoro b: songkhya = rt_cell_at(other.st, xx, yy);
+        dhoro bodlano differ: bul = mittha;
+        jodi a == 0 {
+          jodi b != 0 { differ = sotto; }
+        } nahole jodi b == 0 {
+          differ = sotto;
+        } nahole {
+          jodi rt_ptr_eq(rt_w(a, 0), rt_w(a, 1), rt_w(b, 0), rt_w(b, 1)) == mittha {
+            differ = sotto;
+          }
+          jodi rt_w(a, 2) != rt_w(b, 2) { differ = sotto; }
+          jodi rt_w(a, 3) != rt_w(b, 3) { differ = sotto; }
+          jodi rt_w(a, 4) != rt_w(b, 4) { differ = sotto; }
+          jodi rt_w(a, 5) != rt_w(b, 5) { differ = sotto; }
+        }
+        jodi differ { count = count + 1; }
+        xx = xx + 1;
+      }
+      yy = yy + 1;
+    }
+    ferot count;
+  }
+  // rows joined by newline, each row the concatenation
+  // of cell symbols (skip cells contribute nothing, so a
+  // wide symbol occupies its two columns in one glyph);
+  // no trailing newline, trailing spaces kept
+  kaj snapshot(&ami, out: &bodlano nijlekha) -> bul {
+    jodi ami.st == 0 { ferot mittha; }
+    dhoro bodlano yy: songkhya = rt_w(ami.st, 1);
+    dhoro bottom: songkhya = rt_w(ami.st, 1) + rt_w(ami.st, 3);
+    jotokkhon yy < bottom {
+      jodi yy > rt_w(ami.st, 1) {
+        dhoro nl: songkhya = rt_jog(out, "\n");
+      }
+      dhoro bodlano xx: songkhya = rt_w(ami.st, 0);
+      dhoro right: songkhya = rt_w(ami.st, 0) + rt_w(ami.st, 2);
+      jotokkhon xx < right {
+        dhoro rec: songkhya = rt_cell_at(ami.st, xx, yy);
+        dhoro z: songkhya = rt_jog_ptr(out, rt_w(rec, 0), rt_w(rec, 1));
+        xx = xx + 1;
+      }
+      yy = yy + 1;
+    }
+    ferot sotto;
+  }
+}
+
+// ---- Buffer extras (upstream Buffer::with_lines /
+// filled / resize / merge / diff) ----
+// copy one 6-word cell record onto another
+kaj rt_cell_copy_rec(dst: songkhya, src: songkhya) -> songkhya {
+  jodi dst == 0 { ferot 0; }
+  jodi src == 0 { ferot rt_cell_reset(dst); }
+  dhoro z1: songkhya = rt_set_text(dst, 0, 1, rt_w(src, 0), rt_w(src, 1));
+  dhoro z2: songkhya = rt_wset(dst, 2, rt_w(src, 2));
+  dhoro z3: songkhya = rt_wset(dst, 3, rt_w(src, 3));
+  dhoro z4: songkhya = rt_wset(dst, 4, rt_w(src, 4));
+  dhoro z5: songkhya = rt_wset(dst, 5, rt_w(src, 5));
+  ferot 1;
+}
+// point an existing Buffer handle at a fresh buffer
+// word-block, in place (handles are not rebindable
+// here, so resize/merge rewrite the five words).
+kaj rt_buffer_replace(buf_st: songkhya, new_buf: songkhya) -> songkhya {
+  dhoro z1: songkhya = rt_wset(buf_st, 0, rt_w(new_buf, 0));
+  dhoro z2: songkhya = rt_wset(buf_st, 1, rt_w(new_buf, 1));
+  dhoro z3: songkhya = rt_wset(buf_st, 2, rt_w(new_buf, 2));
+  dhoro z4: songkhya = rt_wset(buf_st, 3, rt_w(new_buf, 3));
+  dhoro z5: songkhya = rt_wset(buf_st, 4, rt_w(new_buf, 4));
+  ferot 1;
+}
+// upstream Buffer::with_lines: height is the line
+// count, width is the widest line, area at (0, 0), each
+// line written with set_line (alignment ignored, line
+// style patched under span styles). The Text handle is
+// this port's line collection; rat_text_from("a\nbb")
+// is the with_lines(["a", "bb"]) equivalent. An empty
+// Text (rat_text_new) gives a 0x0 buffer, like
+// with_lines([]); rat_text_from("") is one empty line,
+// a 0x1 buffer, like with_lines([""]).
+kaj rat_buffer_with_lines(text: &Text) -> Buffer {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(text.width(), text.height());
+  dhoro n: songkhya = text.line_count();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro bodlano line: Line = text.line_at(i);
+    dhoro z: songkhya = buf.set_line(0, i, &line);
+    i = i + 1;
+  }
+  ferot buf;
+}
+// upstream Buffer::filled: every cell is a copy of the
+// given cell (symbol, fg, bg, modifier, underline).
+kaj rat_buffer_filled(area: &Rect, cell: &Cell) -> Buffer {
+  dhoro buf: songkhya = rt_buffer_buf(area.x(), area.y(),
+    area.width(), area.height());
+  dhoro cells: songkhya = rt_w(buf, 4);
+  dhoro n: songkhya = rt_w(buf, 2) * rt_w(buf, 3);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z: songkhya = rt_cell_copy_rec(cells + i * 6 * 8, cell.st);
+    i = i + 1;
+  }
+  ferot Buffer { st: buf };
+}
+// upstream Buffer::resize, exactly: the flat cell
+// vector is truncated or extended with reset cells to
+// the new area's cell count, and the area is replaced.
+// This is NOT a top-left crop when the width changes:
+// the surviving cells reflow row-major into the new
+// width (a 4x2 "abcd/efgh" resized to 3x3 reads
+// "abc/def/gh "). Returns 1.
+kaj rat_buffer_resize(buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  dhoro old_cells: songkhya = rt_w(buf.st, 4);
+  dhoro old_n: songkhya = rt_w(buf.st, 2) * rt_w(buf.st, 3);
+  dhoro nb: songkhya = rt_buffer_buf(area.x(), area.y(),
+    area.width(), area.height());
+  dhoro new_cells: songkhya = rt_w(nb, 4);
+  dhoro keep: songkhya = rt_min(old_n, rt_w(nb, 2) * rt_w(nb, 3));
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < keep {
+    dhoro z: songkhya = rt_cell_copy_rec(new_cells + i * 6 * 8,
+      old_cells + i * 6 * 8);
+    i = i + 1;
+  }
+  ferot rt_buffer_replace(buf.st, nb);
+}
+// upstream Buffer::merge: the area becomes the union
+// of both areas, this buffer's cells keep their
+// absolute positions, then every cell of other is
+// copied over (including its reset cells, which erase
+// what was under them). Returns 1.
+kaj rat_buffer_merge(buf: &bodlano Buffer, other: &Buffer) -> songkhya {
+  dhoro bodlano mine: Rect = buf.area();
+  dhoro bodlano theirs: Rect = other.area();
+  dhoro bodlano both: Rect = mine.union(&theirs);
+  dhoro nb: songkhya = rt_buffer_buf(both.x(), both.y(),
+    both.width(), both.height());
+  dhoro bodlano pass: songkhya = 0;
+  jotokkhon pass < 2 {
+    dhoro bodlano src: songkhya = buf.st;
+    jodi pass == 1 { src = other.st; }
+    dhoro sx: songkhya = rt_w(src, 0);
+    dhoro sy: songkhya = rt_w(src, 1);
+    dhoro sw: songkhya = rt_w(src, 2);
+    dhoro sh: songkhya = rt_w(src, 3);
+    dhoro bodlano yy: songkhya = 0;
+    jotokkhon yy < sh {
+      dhoro bodlano xx: songkhya = 0;
+      jotokkhon xx < sw {
+        dhoro rec: songkhya = rt_cell_at(src, sx + xx, sy + yy);
+        dhoro dst: songkhya = rt_cell_at(nb, sx + xx, sy + yy);
+        dhoro z: songkhya = rt_cell_copy_rec(dst, rec);
+        xx = xx + 1;
+      }
+      yy = yy + 1;
+    }
+    pass = pass + 1;
+  }
+  ferot rt_buffer_replace(buf.st, nb);
+}
+// Upstream-shaped diff access. rat_buffer_diff_len
+// counts the updates prev -> next would emit, and
+// rat_buffer_diff_nth_x / _y / _cell read the n-th
+// update (0-based; x/y are -1 and the cell is a reset
+// cell when n is out of range). This is the classic
+// upstream diff rule: row-major over the zipped cell
+// vectors (the shorter height wins; coordinates come
+// from prev's area), a cell is emitted when it differs
+// from prev or sits in the invalidation shadow of a
+// wide glyph, and empty-symbol skip cells in next are
+// never emitted. Unset fg/bg/underline (-1) compare
+// equal to Reset, as upstream cells store Reset. It
+// does not reproduce the full 0.30.2 BufferDiff
+// trailing-cell / CellDiffOption machinery (forced
+// width, always-update, deferred leading cells); for
+// well-formed buffers without diff options the emitted
+// set matches on the cases pinned in tests. The older
+// Buffer.diff_count method is a different, symmetric
+// union-area count and is unchanged.
+kaj rt_cell_eq_upstream(a: songkhya, b: songkhya) -> bul {
+  jodi rt_ptr_eq(rt_w(a, 0), rt_w(a, 1), rt_w(b, 0), rt_w(b, 1)) == mittha {
+    ferot mittha;
+  }
+  dhoro bodlano k: songkhya = 2;
+  jotokkhon k < 6 {
+    dhoro bodlano va: songkhya = rt_w(a, k);
+    dhoro bodlano vb: songkhya = rt_w(b, k);
+    jodi k != 4 {
+      jodi va == 0 - 1 { va = RAT_COLOR_RESET; }
+      jodi vb == 0 - 1 { vb = RAT_COLOR_RESET; }
+    }
+    jodi va != vb { ferot mittha; }
+    k = k + 1;
+  }
+  ferot sotto;
+}
+// n < 0: return the update count. n >= 0: return the
+// flat cell index of the n-th update, or -1.
+kaj rt_diff_scan(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya {
+  dhoro width: songkhya = rt_w(prev.st, 2);
+  jodi width == 0 { ferot 0 - 1; }
+  dhoro prev_n: songkhya = rt_w(prev.st, 2) * rt_w(prev.st, 3);
+  dhoro next_n: songkhya = rt_w(next.st, 2) * rt_w(next.st, 3);
+  dhoro total: songkhya = rt_min(prev_n, next_n);
+  dhoro bodlano invalidated: songkhya = 0;
+  dhoro bodlano seen: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < total {
+    dhoro prec: songkhya = rt_w(prev.st, 4) + i * 6 * 8;
+    dhoro nrec: songkhya = rt_w(next.st, 4) + i * 6 * 8;
+    dhoro bodlano emit: bul = mittha;
+    jodi rt_cell_eq_upstream(prec, nrec) == mittha { emit = sotto; }
+    jodi invalidated > 0 { emit = sotto; }
+    jodi rt_w(nrec, 1) == 0 { emit = mittha; }
+    jodi emit {
+      jodi n >= 0 {
+        jodi seen == n { ferot i; }
+      }
+      seen = seen + 1;
+    }
+    dhoro cur_w: songkhya = rt_ptr_width(rt_w(nrec, 0), rt_w(nrec, 1));
+    dhoro prev_w: songkhya = rt_ptr_width(rt_w(prec, 0), rt_w(prec, 1));
+    dhoro affected: songkhya = rt_max(cur_w, prev_w);
+    invalidated = rt_max(affected, invalidated);
+    jodi invalidated > 0 { invalidated = invalidated - 1; }
+    i = i + 1;
+  }
+  jodi n >= 0 { ferot 0 - 1; }
+  ferot seen;
+}
+kaj rat_buffer_diff_len(prev: &Buffer, next: &Buffer) -> songkhya {
+  dhoro r: songkhya = rt_diff_scan(prev, next, 0 - 1);
+  jodi r < 0 { ferot 0; }
+  ferot r;
+}
+kaj rat_buffer_diff_nth_x(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya {
+  jodi n < 0 { ferot 0 - 1; }
+  dhoro i: songkhya = rt_diff_scan(prev, next, n);
+  jodi i < 0 { ferot 0 - 1; }
+  ferot rt_w(prev.st, 0) + i % rt_w(prev.st, 2);
+}
+kaj rat_buffer_diff_nth_y(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya {
+  jodi n < 0 { ferot 0 - 1; }
+  dhoro i: songkhya = rt_diff_scan(prev, next, n);
+  jodi i < 0 { ferot 0 - 1; }
+  ferot rt_w(prev.st, 1) + i / rt_w(prev.st, 2);
+}
+kaj rat_buffer_diff_nth_cell(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell {
+  dhoro buf: songkhya = rt_buf(6);
+  dhoro z0: songkhya = rt_cell_reset(buf);
+  jodi n < 0 { ferot Cell { st: buf }; }
+  dhoro i: songkhya = rt_diff_scan(prev, next, n);
+  jodi i >= 0 {
+    dhoro z1: songkhya = rt_cell_copy_rec(buf,
+      rt_w(next.st, 4) + i * 6 * 8);
+  }
+  ferot Cell { st: buf };
+}
+
+// ================= symbols =================
+// Border glyph for (border_type, position), appended to
+// out. Unknown type/position appends nothing, mittha.
+// Sets match upstream symbols::border PLAIN / ROUNDED /
+// DOUBLE / THICK (rounded reuses plain edges).
+// Border glyph for (border_type, position), appended to
+// out. Unknown type/position appends nothing, mittha.
+// Sets match upstream symbols::border PLAIN / ROUNDED /
+// DOUBLE / THICK (rounded reuses plain edges). The
+// per-side positions (RAT_SYM_VERTICAL_LEFT and friends)
+// read the same preset glyph as RAT_SYM_VERTICAL /
+// RAT_SYM_HORIZONTAL; a custom set lives on the Block
+// itself (border_set_glyph), not here.
+kaj rat_border_symbol(border_type: songkhya, position: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi position < 0 { ferot mittha; }
+  jodi position > 9 { ferot mittha; }
+  dhoro bodlano pos: songkhya = position;
+  jodi pos == RAT_SYM_VERTICAL_LEFT { pos = RAT_SYM_VERTICAL; }
+  jodi pos == RAT_SYM_VERTICAL_RIGHT { pos = RAT_SYM_VERTICAL; }
+  jodi pos == RAT_SYM_HORIZONTAL_TOP { pos = RAT_SYM_HORIZONTAL; }
+  jodi pos == RAT_SYM_HORIZONTAL_BOTTOM { pos = RAT_SYM_HORIZONTAL; }
+  jodi border_type == RAT_BORDER_TYPE_PLAIN {
+    jodi pos == RAT_SYM_TOP_LEFT { dhoro a1: songkhya = rt_jog(out, "┌"); ferot sotto; }
+    jodi pos == RAT_SYM_TOP_RIGHT { dhoro a2: songkhya = rt_jog(out, "┐"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_LEFT { dhoro a3: songkhya = rt_jog(out, "└"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_RIGHT { dhoro a4: songkhya = rt_jog(out, "┘"); ferot sotto; }
+    jodi pos == RAT_SYM_HORIZONTAL { dhoro a5: songkhya = rt_jog(out, "─"); ferot sotto; }
+    dhoro a6: songkhya = rt_jog(out, "│");
+    ferot sotto;
+  }
+  jodi border_type == RAT_BORDER_TYPE_ROUNDED {
+    jodi pos == RAT_SYM_TOP_LEFT { dhoro b1: songkhya = rt_jog(out, "╭"); ferot sotto; }
+    jodi pos == RAT_SYM_TOP_RIGHT { dhoro b2: songkhya = rt_jog(out, "╮"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_LEFT { dhoro b3: songkhya = rt_jog(out, "╰"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_RIGHT { dhoro b4: songkhya = rt_jog(out, "╯"); ferot sotto; }
+    jodi pos == RAT_SYM_HORIZONTAL { dhoro b5: songkhya = rt_jog(out, "─"); ferot sotto; }
+    dhoro b6: songkhya = rt_jog(out, "│");
+    ferot sotto;
+  }
+  jodi border_type == RAT_BORDER_TYPE_DOUBLE {
+    jodi pos == RAT_SYM_TOP_LEFT { dhoro c1: songkhya = rt_jog(out, "╔"); ferot sotto; }
+    jodi pos == RAT_SYM_TOP_RIGHT { dhoro c2: songkhya = rt_jog(out, "╗"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_LEFT { dhoro c3: songkhya = rt_jog(out, "╚"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_RIGHT { dhoro c4: songkhya = rt_jog(out, "╝"); ferot sotto; }
+    jodi pos == RAT_SYM_HORIZONTAL { dhoro c5: songkhya = rt_jog(out, "═"); ferot sotto; }
+    dhoro c6: songkhya = rt_jog(out, "║");
+    ferot sotto;
+  }
+  jodi border_type == RAT_BORDER_TYPE_THICK {
+    jodi pos == RAT_SYM_TOP_LEFT { dhoro d1: songkhya = rt_jog(out, "┏"); ferot sotto; }
+    jodi pos == RAT_SYM_TOP_RIGHT { dhoro d2: songkhya = rt_jog(out, "┓"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_LEFT { dhoro d3: songkhya = rt_jog(out, "┗"); ferot sotto; }
+    jodi pos == RAT_SYM_BOTTOM_RIGHT { dhoro d4: songkhya = rt_jog(out, "┛"); ferot sotto; }
+    jodi pos == RAT_SYM_HORIZONTAL { dhoro d5: songkhya = rt_jog(out, "━"); ferot sotto; }
+    dhoro d6: songkhya = rt_jog(out, "┃");
+    ferot sotto;
+  }
+  ferot mittha;
+}
+// Block glyph by eighths level 0..8 (RAT_SYM_BLOCK_*),
+// appended to out; out-of-range level appends nothing.
+kaj rat_symbol_block(level: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi level == 0 { dhoro a0: songkhya = rt_jog(out, " "); ferot sotto; }
+  jodi level == 1 { dhoro a1: songkhya = rt_jog(out, "▏"); ferot sotto; }
+  jodi level == 2 { dhoro a2: songkhya = rt_jog(out, "▎"); ferot sotto; }
+  jodi level == 3 { dhoro a3: songkhya = rt_jog(out, "▍"); ferot sotto; }
+  jodi level == 4 { dhoro a4: songkhya = rt_jog(out, "▌"); ferot sotto; }
+  jodi level == 5 { dhoro a5: songkhya = rt_jog(out, "▋"); ferot sotto; }
+  jodi level == 6 { dhoro a6: songkhya = rt_jog(out, "▊"); ferot sotto; }
+  jodi level == 7 { dhoro a7: songkhya = rt_jog(out, "▉"); ferot sotto; }
+  jodi level == 8 { dhoro a8: songkhya = rt_jog(out, "█"); ferot sotto; }
+  ferot mittha;
+}
+
+// Shade glyph by level 0..4 (RAT_SYM_SHADE_*), appended
+// to out; out-of-range level appends nothing. Glyphs
+// match upstream symbols::shade EMPTY / LIGHT / MEDIUM
+// / DARK / FULL.
+kaj rat_symbol_shade(level: songkhya, out: &bodlano nijlekha) -> bul {
+  jodi level == 0 { dhoro a0: songkhya = rt_jog(out, " "); ferot sotto; }
+  jodi level == 1 { dhoro a1: songkhya = rt_jog(out, "░"); ferot sotto; }
+  jodi level == 2 { dhoro a2: songkhya = rt_jog(out, "▒"); ferot sotto; }
+  jodi level == 3 { dhoro a3: songkhya = rt_jog(out, "▓"); ferot sotto; }
+  jodi level == 4 { dhoro a4: songkhya = rt_jog(out, "█"); ferot sotto; }
+  ferot mittha;
+}
+
+// ================= aliases (1:1:1) =================
+// Every public free function above gets one Banglish
+// alias and one Bangla alias, the pirbaba-syn pattern
+// (Bangla function names with the কাজ keyword; type
+// names stay English). Method names stay English in
+// this slice to keep the method-cap budget for the
+// widgets part.
+kaj rat_rong_namkora(kind: songkhya) -> songkhya { ferot rat_color_named(kind); }
+kaj rat_rong_rgb_koro(r: songkhya, g: songkhya, b: songkhya) -> songkhya { ferot rat_color_rgb(r, g, b); }
+kaj rat_rong_suchok_kora(i: songkhya) -> songkhya { ferot rat_color_indexed(i); }
+kaj rat_rong_dhoron(c: songkhya) -> songkhya { ferot rat_color_kind(c); }
+kaj rat_rong_lal(c: songkhya) -> songkhya { ferot rat_color_r(c); }
+kaj rat_rong_sobuj(c: songkhya) -> songkhya { ferot rat_color_g(c); }
+kaj rat_rong_nil(c: songkhya) -> songkhya { ferot rat_color_b(c); }
+kaj rat_rong_suchok(c: songkhya) -> songkhya { ferot rat_color_index(c); }
+kaj rat_akkhor_prostho(cp: songkhya) -> songkhya { ferot rat_char_width(cp); }
+kaj rat_lekha_prostho(s: &lekha) -> songkhya { ferot rat_str_width(s); }
+kaj rat_rect_notun(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> Rect { ferot rat_rect_new(x, y, w, h); }
+kaj rat_obosthan_notun(x: songkhya, y: songkhya) -> Position { ferot rat_position_new(x, y); }
+kaj rat_akar_notun(w: songkhya, h: songkhya) -> Size { ferot rat_size_new(w, h); }
+kaj rat_pranto_notun(horizontal: songkhya, vertical: songkhya) -> Margin { ferot rat_margin_new(horizontal, vertical); }
+kaj rat_sajano_notun(direction: songkhya) -> Layout { ferot rat_layout_new(direction); }
+kaj rat_style_notun() -> Style { ferot rat_style_new(); }
+kaj rat_span_notun(content: &lekha) -> Span { ferot rat_span_new(content); }
+kaj rat_span_style_kora(content: &lekha, style: &Style) -> Span { ferot rat_span_styled(content, style); }
+kaj rat_line_notun() -> Line { ferot rat_line_new(); }
+kaj rat_line_theke(content: &lekha) -> Line { ferot rat_line_from(content); }
+kaj rat_text_notun() -> Text { ferot rat_text_new(); }
+kaj rat_text_theke(content: &lekha) -> Text { ferot rat_text_from(content); }
+kaj rat_sel_notun() -> Cell { ferot rat_cell_new(); }
+kaj rat_buffer_notun(area: &Rect) -> Buffer { ferot rat_buffer_new(area); }
+kaj rat_buffer_khali(w: songkhya, h: songkhya) -> Buffer { ferot rat_buffer_empty(w, h); }
+kaj rat_border_chinho(border_type: songkhya, position: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_border_symbol(border_type, position, out); }
+kaj rat_chinho_block(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_block(level, out); }
+kaj rat_buffer_line_diye(text: &Text) -> Buffer { ferot rat_buffer_with_lines(text); }
+kaj rat_buffer_bhora(area: &Rect, cell: &Cell) -> Buffer { ferot rat_buffer_filled(area, cell); }
+kaj rat_buffer_akar_bodlao(buf: &bodlano Buffer, area: &Rect) -> songkhya { ferot rat_buffer_resize(buf, area); }
+kaj rat_buffer_mishao(buf: &bodlano Buffer, other: &Buffer) -> songkhya { ferot rat_buffer_merge(buf, other); }
+kaj rat_buffer_parthokko_sankhya(prev: &Buffer, next: &Buffer) -> songkhya { ferot rat_buffer_diff_len(prev, next); }
+kaj rat_buffer_parthokko_n_tomo_x(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_x(prev, next, n); }
+kaj rat_buffer_parthokko_n_tomo_y(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_y(prev, next, n); }
+kaj rat_buffer_parthokko_n_tomo_sel(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell { ferot rat_buffer_diff_nth_cell(prev, next, n); }
+kaj rat_chinho_chhaya(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_shade(level, out); }
+kaj rat_rong_parse_koro(s: &lekha) -> songkhya { ferot rat_color_parse(s); }
+kaj rat_rong_parse_thik_ache(s: &lekha) -> bul { ferot rat_color_parse_ok(s); }
+kaj rat_dhaka_man(value: &lekha, mask: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_masked_value(value, mask, out); }
+kaj rat_dhaka_prostho(value: &lekha, mask: &lekha) -> songkhya { ferot rat_masked_width(value, mask); }
+kaj rat_dhaka_span(value: &lekha, mask: &lekha) -> Span { ferot rat_masked_span(value, mask); }
+kaj rat_dhaka_text(value: &lekha, mask: &lekha) -> Text { ferot rat_masked_text(value, mask); }
+kaj rat_text_style_dao(text: &Text) -> Style { ferot rat_text_style(text); }
+kaj rat_text_style_bosao(text: &bodlano Text, style: &Style) -> songkhya { ferot rat_text_set_style(text, style); }
+kaj rat_style_samner_rong(style: &Style, color: songkhya) -> Style { ferot rat_style_fg(style, color); }
+kaj rat_style_pichhoner_rong(style: &Style, color: songkhya) -> Style { ferot rat_style_bg(style, color); }
+kaj rat_style_reset_koro(style: &Style) -> Style { ferot rat_style_reset(style); }
+kaj rat_style_modifier_jog(style: &Style, bits: songkhya) -> Style { ferot rat_style_add_modifier(style, bits); }
+kaj rat_style_modifier_bad(style: &Style, bits: songkhya) -> Style { ferot rat_style_remove_modifier(style, bits); }
+kaj rat_style_mota(style: &Style) -> Style { ferot rat_style_bold(style); }
+kaj rat_style_mridu(style: &Style) -> Style { ferot rat_style_dim(style); }
+kaj rat_style_banka(style: &Style) -> Style { ferot rat_style_italic(style); }
+kaj rat_style_niche_dag(style: &Style) -> Style { ferot rat_style_underlined(style); }
+kaj rat_style_dhire_jholok(style: &Style) -> Style { ferot rat_style_slow_blink(style); }
+kaj rat_style_druto_jholok(style: &Style) -> Style { ferot rat_style_rapid_blink(style); }
+kaj rat_style_ulta(style: &Style) -> Style { ferot rat_style_reversed(style); }
+kaj rat_style_lukano(style: &Style) -> Style { ferot rat_style_hidden(style); }
+kaj rat_style_kata_dag(style: &Style) -> Style { ferot rat_style_crossed_out(style); }
+kaj rat_span_samner_rong(span: &Span, color: songkhya) -> Span { ferot rat_span_fg(span, color); }
+kaj rat_span_pichhoner_rong(span: &Span, color: songkhya) -> Span { ferot rat_span_bg(span, color); }
+kaj rat_span_reset_koro(span: &Span) -> Span { ferot rat_span_reset(span); }
+kaj rat_span_modifier_jog(span: &Span, bits: songkhya) -> Span { ferot rat_span_add_modifier(span, bits); }
+kaj rat_span_modifier_bad(span: &Span, bits: songkhya) -> Span { ferot rat_span_remove_modifier(span, bits); }
+kaj rat_span_mota(span: &Span) -> Span { ferot rat_span_bold(span); }
+kaj rat_span_mridu(span: &Span) -> Span { ferot rat_span_dim(span); }
+kaj rat_span_banka(span: &Span) -> Span { ferot rat_span_italic(span); }
+kaj rat_span_niche_dag(span: &Span) -> Span { ferot rat_span_underlined(span); }
+kaj rat_span_dhire_jholok(span: &Span) -> Span { ferot rat_span_slow_blink(span); }
+kaj rat_span_druto_jholok(span: &Span) -> Span { ferot rat_span_rapid_blink(span); }
+kaj rat_span_ulta(span: &Span) -> Span { ferot rat_span_reversed(span); }
+kaj rat_span_lukano(span: &Span) -> Span { ferot rat_span_hidden(span); }
+kaj rat_span_kata_dag(span: &Span) -> Span { ferot rat_span_crossed_out(span); }
+kaj rat_line_samner_rong(line: &Line, color: songkhya) -> Line { ferot rat_line_fg(line, color); }
+kaj rat_line_pichhoner_rong(line: &Line, color: songkhya) -> Line { ferot rat_line_bg(line, color); }
+kaj rat_line_reset_koro(line: &Line) -> Line { ferot rat_line_reset(line); }
+kaj rat_line_modifier_jog(line: &Line, bits: songkhya) -> Line { ferot rat_line_add_modifier(line, bits); }
+kaj rat_line_modifier_bad(line: &Line, bits: songkhya) -> Line { ferot rat_line_remove_modifier(line, bits); }
+kaj rat_line_mota(line: &Line) -> Line { ferot rat_line_bold(line); }
+kaj rat_line_mridu(line: &Line) -> Line { ferot rat_line_dim(line); }
+kaj rat_line_banka(line: &Line) -> Line { ferot rat_line_italic(line); }
+kaj rat_line_niche_dag(line: &Line) -> Line { ferot rat_line_underlined(line); }
+kaj rat_line_dhire_jholok(line: &Line) -> Line { ferot rat_line_slow_blink(line); }
+kaj rat_line_druto_jholok(line: &Line) -> Line { ferot rat_line_rapid_blink(line); }
+kaj rat_line_ulta(line: &Line) -> Line { ferot rat_line_reversed(line); }
+kaj rat_line_lukano(line: &Line) -> Line { ferot rat_line_hidden(line); }
+kaj rat_line_kata_dag(line: &Line) -> Line { ferot rat_line_crossed_out(line); }
+kaj rat_text_samner_rong(text: &Text, color: songkhya) -> Text { ferot rat_text_fg(text, color); }
+kaj rat_text_pichhoner_rong(text: &Text, color: songkhya) -> Text { ferot rat_text_bg(text, color); }
+kaj rat_text_reset_koro(text: &Text) -> Text { ferot rat_text_reset(text); }
+kaj rat_text_modifier_jog(text: &Text, bits: songkhya) -> Text { ferot rat_text_add_modifier(text, bits); }
+kaj rat_text_modifier_bad(text: &Text, bits: songkhya) -> Text { ferot rat_text_remove_modifier(text, bits); }
+kaj rat_text_mota(text: &Text) -> Text { ferot rat_text_bold(text); }
+kaj rat_text_mridu(text: &Text) -> Text { ferot rat_text_dim(text); }
+kaj rat_text_banka(text: &Text) -> Text { ferot rat_text_italic(text); }
+kaj rat_text_niche_dag(text: &Text) -> Text { ferot rat_text_underlined(text); }
+kaj rat_text_dhire_jholok(text: &Text) -> Text { ferot rat_text_slow_blink(text); }
+kaj rat_text_druto_jholok(text: &Text) -> Text { ferot rat_text_rapid_blink(text); }
+kaj rat_text_ulta(text: &Text) -> Text { ferot rat_text_reversed(text); }
+kaj rat_text_lukano(text: &Text) -> Text { ferot rat_text_hidden(text); }
+kaj rat_text_kata_dag(text: &Text) -> Text { ferot rat_text_crossed_out(text); }
+kaj rat_span_kala(span: &Span) -> Span { ferot rat_span_black(span); }
+kaj rat_span_pichhone_kala(span: &Span) -> Span { ferot rat_span_on_black(span); }
+kaj rat_span_lal(span: &Span) -> Span { ferot rat_span_red(span); }
+kaj rat_span_pichhone_lal(span: &Span) -> Span { ferot rat_span_on_red(span); }
+kaj rat_span_sobuj(span: &Span) -> Span { ferot rat_span_green(span); }
+kaj rat_span_pichhone_sobuj(span: &Span) -> Span { ferot rat_span_on_green(span); }
+kaj rat_span_holud(span: &Span) -> Span { ferot rat_span_yellow(span); }
+kaj rat_span_pichhone_holud(span: &Span) -> Span { ferot rat_span_on_yellow(span); }
+kaj rat_span_nil(span: &Span) -> Span { ferot rat_span_blue(span); }
+kaj rat_span_pichhone_nil(span: &Span) -> Span { ferot rat_span_on_blue(span); }
+kaj rat_span_mejenta(span: &Span) -> Span { ferot rat_span_magenta(span); }
+kaj rat_span_pichhone_mejenta(span: &Span) -> Span { ferot rat_span_on_magenta(span); }
+kaj rat_span_sayan(span: &Span) -> Span { ferot rat_span_cyan(span); }
+kaj rat_span_pichhone_sayan(span: &Span) -> Span { ferot rat_span_on_cyan(span); }
+kaj rat_span_dhusor(span: &Span) -> Span { ferot rat_span_gray(span); }
+kaj rat_span_pichhone_dhusor(span: &Span) -> Span { ferot rat_span_on_gray(span); }
+kaj rat_span_garo_dhusor(span: &Span) -> Span { ferot rat_span_dark_gray(span); }
+kaj rat_span_pichhone_garo_dhusor(span: &Span) -> Span { ferot rat_span_on_dark_gray(span); }
+kaj rat_span_halka_lal(span: &Span) -> Span { ferot rat_span_light_red(span); }
+kaj rat_span_pichhone_halka_lal(span: &Span) -> Span { ferot rat_span_on_light_red(span); }
+kaj rat_span_halka_sobuj(span: &Span) -> Span { ferot rat_span_light_green(span); }
+kaj rat_span_pichhone_halka_sobuj(span: &Span) -> Span { ferot rat_span_on_light_green(span); }
+kaj rat_span_halka_holud(span: &Span) -> Span { ferot rat_span_light_yellow(span); }
+kaj rat_span_pichhone_halka_holud(span: &Span) -> Span { ferot rat_span_on_light_yellow(span); }
+kaj rat_span_halka_nil(span: &Span) -> Span { ferot rat_span_light_blue(span); }
+kaj rat_span_pichhone_halka_nil(span: &Span) -> Span { ferot rat_span_on_light_blue(span); }
+kaj rat_span_halka_mejenta(span: &Span) -> Span { ferot rat_span_light_magenta(span); }
+kaj rat_span_pichhone_halka_mejenta(span: &Span) -> Span { ferot rat_span_on_light_magenta(span); }
+kaj rat_span_halka_sayan(span: &Span) -> Span { ferot rat_span_light_cyan(span); }
+kaj rat_span_pichhone_halka_sayan(span: &Span) -> Span { ferot rat_span_on_light_cyan(span); }
+kaj rat_span_shada(span: &Span) -> Span { ferot rat_span_white(span); }
+kaj rat_span_pichhone_shada(span: &Span) -> Span { ferot rat_span_on_white(span); }
+
+কাজ রাট_রঙ_নামকরা(kind: songkhya) -> songkhya { ferot rat_color_named(kind); }
+কাজ রাট_রঙ_আরজিবি(r: songkhya, g: songkhya, b: songkhya) -> songkhya { ferot rat_color_rgb(r, g, b); }
+কাজ রাট_রঙ_সূচক_করা(i: songkhya) -> songkhya { ferot rat_color_indexed(i); }
+কাজ রাট_রঙ_ধরন(c: songkhya) -> songkhya { ferot rat_color_kind(c); }
+কাজ রাট_রঙ_লাল(c: songkhya) -> songkhya { ferot rat_color_r(c); }
+কাজ রাট_রঙ_সবুজ(c: songkhya) -> songkhya { ferot rat_color_g(c); }
+কাজ রাট_রঙ_নীল(c: songkhya) -> songkhya { ferot rat_color_b(c); }
+কাজ রাট_রঙ_সূচক(c: songkhya) -> songkhya { ferot rat_color_index(c); }
+কাজ রাট_অক্ষর_প্রস্থ(cp: songkhya) -> songkhya { ferot rat_char_width(cp); }
+কাজ রাট_লেখা_প্রস্থ(s: &lekha) -> songkhya { ferot rat_str_width(s); }
+কাজ রাট_রেক্ট_নতুন(x: songkhya, y: songkhya, w: songkhya, h: songkhya) -> Rect { ferot rat_rect_new(x, y, w, h); }
+কাজ রাট_অবস্থান_নতুন(x: songkhya, y: songkhya) -> Position { ferot rat_position_new(x, y); }
+কাজ রাট_আকার_নতুন(w: songkhya, h: songkhya) -> Size { ferot rat_size_new(w, h); }
+কাজ রাট_প্রান্ত_নতুন(horizontal: songkhya, vertical: songkhya) -> Margin { ferot rat_margin_new(horizontal, vertical); }
+কাজ রাট_সাজানো_নতুন(direction: songkhya) -> Layout { ferot rat_layout_new(direction); }
+কাজ রাট_স্টাইল_নতুন() -> Style { ferot rat_style_new(); }
+কাজ রাট_স্প্যান_নতুন(content: &lekha) -> Span { ferot rat_span_new(content); }
+কাজ রাট_স্প্যান_স্টাইল_করা(content: &lekha, style: &Style) -> Span { ferot rat_span_styled(content, style); }
+কাজ রাট_লাইন_নতুন() -> Line { ferot rat_line_new(); }
+কাজ রাট_লাইন_থেকে(content: &lekha) -> Line { ferot rat_line_from(content); }
+কাজ রাট_টেক্সট_নতুন() -> Text { ferot rat_text_new(); }
+কাজ রাট_টেক্সট_থেকে(content: &lekha) -> Text { ferot rat_text_from(content); }
+কাজ রাট_সেল_নতুন() -> Cell { ferot rat_cell_new(); }
+কাজ রাট_বাফার_নতুন(area: &Rect) -> Buffer { ferot rat_buffer_new(area); }
+কাজ রাট_বাফার_খালি(w: songkhya, h: songkhya) -> Buffer { ferot rat_buffer_empty(w, h); }
+কাজ রাট_বর্ডার_চিহ্ন(border_type: songkhya, position: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_border_symbol(border_type, position, out); }
+কাজ রাট_চিহ্ন_ব্লক(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_block(level, out); }
+কাজ রাট_বাফার_লাইন_দিয়ে(text: &Text) -> Buffer { ferot rat_buffer_with_lines(text); }
+কাজ রাট_বাফার_ভরা(area: &Rect, cell: &Cell) -> Buffer { ferot rat_buffer_filled(area, cell); }
+কাজ রাট_বাফার_আকার_বদলাও(buf: &bodlano Buffer, area: &Rect) -> songkhya { ferot rat_buffer_resize(buf, area); }
+কাজ রাট_বাফার_মেশাও(buf: &bodlano Buffer, other: &Buffer) -> songkhya { ferot rat_buffer_merge(buf, other); }
+কাজ রাট_বাফার_পার্থক্য_সংখ্যা(prev: &Buffer, next: &Buffer) -> songkhya { ferot rat_buffer_diff_len(prev, next); }
+কাজ রাট_বাফার_পার্থক্য_ন_তম_এক্স(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_x(prev, next, n); }
+কাজ রাট_বাফার_পার্থক্য_ন_তম_ওয়াই(prev: &Buffer, next: &Buffer, n: songkhya) -> songkhya { ferot rat_buffer_diff_nth_y(prev, next, n); }
+কাজ রাট_বাফার_পার্থক্য_ন_তম_সেল(prev: &Buffer, next: &Buffer, n: songkhya) -> Cell { ferot rat_buffer_diff_nth_cell(prev, next, n); }
+কাজ রাট_চিহ্ন_ছায়া(level: songkhya, out: &bodlano nijlekha) -> bul { ferot rat_symbol_shade(level, out); }
+কাজ রাট_রঙ_পার্স_করো(s: &lekha) -> songkhya { ferot rat_color_parse(s); }
+কাজ রাট_রঙ_পার্স_ঠিক_আছে(s: &lekha) -> bul { ferot rat_color_parse_ok(s); }
+কাজ রাট_ঢাকা_মান(value: &lekha, mask: &lekha, out: &bodlano nijlekha) -> bul { ferot rat_masked_value(value, mask, out); }
+কাজ রাট_ঢাকা_প্রস্থ(value: &lekha, mask: &lekha) -> songkhya { ferot rat_masked_width(value, mask); }
+কাজ রাট_ঢাকা_স্প্যান(value: &lekha, mask: &lekha) -> Span { ferot rat_masked_span(value, mask); }
+কাজ রাট_ঢাকা_টেক্সট(value: &lekha, mask: &lekha) -> Text { ferot rat_masked_text(value, mask); }
+কাজ রাট_টেক্সট_স্টাইল_দাও(text: &Text) -> Style { ferot rat_text_style(text); }
+কাজ রাট_টেক্সট_স্টাইল_বসাও(text: &bodlano Text, style: &Style) -> songkhya { ferot rat_text_set_style(text, style); }
+কাজ রাট_স্টাইল_সামনের_রঙ(style: &Style, color: songkhya) -> Style { ferot rat_style_fg(style, color); }
+কাজ রাট_স্টাইল_পিছনের_রঙ(style: &Style, color: songkhya) -> Style { ferot rat_style_bg(style, color); }
+কাজ রাট_স্টাইল_রিসেট_করো(style: &Style) -> Style { ferot rat_style_reset(style); }
+কাজ রাট_স্টাইল_মডিফায়ার_যোগ(style: &Style, bits: songkhya) -> Style { ferot rat_style_add_modifier(style, bits); }
+কাজ রাট_স্টাইল_মডিফায়ার_বাদ(style: &Style, bits: songkhya) -> Style { ferot rat_style_remove_modifier(style, bits); }
+কাজ রাট_স্টাইল_মোটা(style: &Style) -> Style { ferot rat_style_bold(style); }
+কাজ রাট_স্টাইল_মৃদু(style: &Style) -> Style { ferot rat_style_dim(style); }
+কাজ রাট_স্টাইল_বাঁকা(style: &Style) -> Style { ferot rat_style_italic(style); }
+কাজ রাট_স্টাইল_নিচে_দাগ(style: &Style) -> Style { ferot rat_style_underlined(style); }
+কাজ রাট_স্টাইল_ধীরে_ঝলক(style: &Style) -> Style { ferot rat_style_slow_blink(style); }
+কাজ রাট_স্টাইল_দ্রুত_ঝলক(style: &Style) -> Style { ferot rat_style_rapid_blink(style); }
+কাজ রাট_স্টাইল_উল্টা(style: &Style) -> Style { ferot rat_style_reversed(style); }
+কাজ রাট_স্টাইল_লুকানো(style: &Style) -> Style { ferot rat_style_hidden(style); }
+কাজ রাট_স্টাইল_কাটা_দাগ(style: &Style) -> Style { ferot rat_style_crossed_out(style); }
+কাজ রাট_স্প্যান_সামনের_রঙ(span: &Span, color: songkhya) -> Span { ferot rat_span_fg(span, color); }
+কাজ রাট_স্প্যান_পিছনের_রঙ(span: &Span, color: songkhya) -> Span { ferot rat_span_bg(span, color); }
+কাজ রাট_স্প্যান_রিসেট_করো(span: &Span) -> Span { ferot rat_span_reset(span); }
+কাজ রাট_স্প্যান_মডিফায়ার_যোগ(span: &Span, bits: songkhya) -> Span { ferot rat_span_add_modifier(span, bits); }
+কাজ রাট_স্প্যান_মডিফায়ার_বাদ(span: &Span, bits: songkhya) -> Span { ferot rat_span_remove_modifier(span, bits); }
+কাজ রাট_স্প্যান_মোটা(span: &Span) -> Span { ferot rat_span_bold(span); }
+কাজ রাট_স্প্যান_মৃদু(span: &Span) -> Span { ferot rat_span_dim(span); }
+কাজ রাট_স্প্যান_বাঁকা(span: &Span) -> Span { ferot rat_span_italic(span); }
+কাজ রাট_স্প্যান_নিচে_দাগ(span: &Span) -> Span { ferot rat_span_underlined(span); }
+কাজ রাট_স্প্যান_ধীরে_ঝলক(span: &Span) -> Span { ferot rat_span_slow_blink(span); }
+কাজ রাট_স্প্যান_দ্রুত_ঝলক(span: &Span) -> Span { ferot rat_span_rapid_blink(span); }
+কাজ রাট_স্প্যান_উল্টা(span: &Span) -> Span { ferot rat_span_reversed(span); }
+কাজ রাট_স্প্যান_লুকানো(span: &Span) -> Span { ferot rat_span_hidden(span); }
+কাজ রাট_স্প্যান_কাটা_দাগ(span: &Span) -> Span { ferot rat_span_crossed_out(span); }
+কাজ রাট_লাইন_সামনের_রঙ(line: &Line, color: songkhya) -> Line { ferot rat_line_fg(line, color); }
+কাজ রাট_লাইন_পিছনের_রঙ(line: &Line, color: songkhya) -> Line { ferot rat_line_bg(line, color); }
+কাজ রাট_লাইন_রিসেট_করো(line: &Line) -> Line { ferot rat_line_reset(line); }
+কাজ রাট_লাইন_মডিফায়ার_যোগ(line: &Line, bits: songkhya) -> Line { ferot rat_line_add_modifier(line, bits); }
+কাজ রাট_লাইন_মডিফায়ার_বাদ(line: &Line, bits: songkhya) -> Line { ferot rat_line_remove_modifier(line, bits); }
+কাজ রাট_লাইন_মোটা(line: &Line) -> Line { ferot rat_line_bold(line); }
+কাজ রাট_লাইন_মৃদু(line: &Line) -> Line { ferot rat_line_dim(line); }
+কাজ রাট_লাইন_বাঁকা(line: &Line) -> Line { ferot rat_line_italic(line); }
+কাজ রাট_লাইন_নিচে_দাগ(line: &Line) -> Line { ferot rat_line_underlined(line); }
+কাজ রাট_লাইন_ধীরে_ঝলক(line: &Line) -> Line { ferot rat_line_slow_blink(line); }
+কাজ রাট_লাইন_দ্রুত_ঝলক(line: &Line) -> Line { ferot rat_line_rapid_blink(line); }
+কাজ রাট_লাইন_উল্টা(line: &Line) -> Line { ferot rat_line_reversed(line); }
+কাজ রাট_লাইন_লুকানো(line: &Line) -> Line { ferot rat_line_hidden(line); }
+কাজ রাট_লাইন_কাটা_দাগ(line: &Line) -> Line { ferot rat_line_crossed_out(line); }
+কাজ রাট_টেক্সট_সামনের_রঙ(text: &Text, color: songkhya) -> Text { ferot rat_text_fg(text, color); }
+কাজ রাট_টেক্সট_পিছনের_রঙ(text: &Text, color: songkhya) -> Text { ferot rat_text_bg(text, color); }
+কাজ রাট_টেক্সট_রিসেট_করো(text: &Text) -> Text { ferot rat_text_reset(text); }
+কাজ রাট_টেক্সট_মডিফায়ার_যোগ(text: &Text, bits: songkhya) -> Text { ferot rat_text_add_modifier(text, bits); }
+কাজ রাট_টেক্সট_মডিফায়ার_বাদ(text: &Text, bits: songkhya) -> Text { ferot rat_text_remove_modifier(text, bits); }
+কাজ রাট_টেক্সট_মোটা(text: &Text) -> Text { ferot rat_text_bold(text); }
+কাজ রাট_টেক্সট_মৃদু(text: &Text) -> Text { ferot rat_text_dim(text); }
+কাজ রাট_টেক্সট_বাঁকা(text: &Text) -> Text { ferot rat_text_italic(text); }
+কাজ রাট_টেক্সট_নিচে_দাগ(text: &Text) -> Text { ferot rat_text_underlined(text); }
+কাজ রাট_টেক্সট_ধীরে_ঝলক(text: &Text) -> Text { ferot rat_text_slow_blink(text); }
+কাজ রাট_টেক্সট_দ্রুত_ঝলক(text: &Text) -> Text { ferot rat_text_rapid_blink(text); }
+কাজ রাট_টেক্সট_উল্টা(text: &Text) -> Text { ferot rat_text_reversed(text); }
+কাজ রাট_টেক্সট_লুকানো(text: &Text) -> Text { ferot rat_text_hidden(text); }
+কাজ রাট_টেক্সট_কাটা_দাগ(text: &Text) -> Text { ferot rat_text_crossed_out(text); }
+কাজ রাট_স্প্যান_কালা(span: &Span) -> Span { ferot rat_span_black(span); }
+কাজ রাট_স্প্যান_পিছনে_কালা(span: &Span) -> Span { ferot rat_span_on_black(span); }
+কাজ রাট_স্প্যান_লাল(span: &Span) -> Span { ferot rat_span_red(span); }
+কাজ রাট_স্প্যান_পিছনে_লাল(span: &Span) -> Span { ferot rat_span_on_red(span); }
+কাজ রাট_স্প্যান_সবুজ(span: &Span) -> Span { ferot rat_span_green(span); }
+কাজ রাট_স্প্যান_পিছনে_সবুজ(span: &Span) -> Span { ferot rat_span_on_green(span); }
+কাজ রাট_স্প্যান_হলুদ(span: &Span) -> Span { ferot rat_span_yellow(span); }
+কাজ রাট_স্প্যান_পিছনে_হলুদ(span: &Span) -> Span { ferot rat_span_on_yellow(span); }
+কাজ রাট_স্প্যান_নীল(span: &Span) -> Span { ferot rat_span_blue(span); }
+কাজ রাট_স্প্যান_পিছনে_নীল(span: &Span) -> Span { ferot rat_span_on_blue(span); }
+কাজ রাট_স্প্যান_ম্যাজেন্টা(span: &Span) -> Span { ferot rat_span_magenta(span); }
+কাজ রাট_স্প্যান_পিছনে_ম্যাজেন্টা(span: &Span) -> Span { ferot rat_span_on_magenta(span); }
+কাজ রাট_স্প্যান_সায়ান(span: &Span) -> Span { ferot rat_span_cyan(span); }
+কাজ রাট_স্প্যান_পিছনে_সায়ান(span: &Span) -> Span { ferot rat_span_on_cyan(span); }
+কাজ রাট_স্প্যান_ধূসর(span: &Span) -> Span { ferot rat_span_gray(span); }
+কাজ রাট_স্প্যান_পিছনে_ধূসর(span: &Span) -> Span { ferot rat_span_on_gray(span); }
+কাজ রাট_স্প্যান_গাঢ়_ধূসর(span: &Span) -> Span { ferot rat_span_dark_gray(span); }
+কাজ রাট_স্প্যান_পিছনে_গাঢ়_ধূসর(span: &Span) -> Span { ferot rat_span_on_dark_gray(span); }
+কাজ রাট_স্প্যান_হালকা_লাল(span: &Span) -> Span { ferot rat_span_light_red(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_লাল(span: &Span) -> Span { ferot rat_span_on_light_red(span); }
+কাজ রাট_স্প্যান_হালকা_সবুজ(span: &Span) -> Span { ferot rat_span_light_green(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_সবুজ(span: &Span) -> Span { ferot rat_span_on_light_green(span); }
+কাজ রাট_স্প্যান_হালকা_হলুদ(span: &Span) -> Span { ferot rat_span_light_yellow(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_হলুদ(span: &Span) -> Span { ferot rat_span_on_light_yellow(span); }
+কাজ রাট_স্প্যান_হালকা_নীল(span: &Span) -> Span { ferot rat_span_light_blue(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_নীল(span: &Span) -> Span { ferot rat_span_on_light_blue(span); }
+কাজ রাট_স্প্যান_হালকা_ম্যাজেন্টা(span: &Span) -> Span { ferot rat_span_light_magenta(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_ম্যাজেন্টা(span: &Span) -> Span { ferot rat_span_on_light_magenta(span); }
+কাজ রাট_স্প্যান_হালকা_সায়ান(span: &Span) -> Span { ferot rat_span_light_cyan(span); }
+কাজ রাট_স্প্যান_পিছনে_হালকা_সায়ান(span: &Span) -> Span { ferot rat_span_on_light_cyan(span); }
+কাজ রাট_স্প্যান_সাদা(span: &Span) -> Span { ferot rat_span_white(span); }
+কাজ রাট_স্প্যান_পিছনে_সাদা(span: &Span) -> Span { ferot rat_span_on_white(span); }
+// pirbaba-ratatui widgets slice: Block, Paragraph, Clear,
+// Terminal (test backend), Frame and the ANSI diff emitter.
+// Concatenated after the core slice into src/lib.prr; uses
+// only the core contract API (Rect, Style, Span, Line, Text,
+// Buffer, rat_border_symbol, rat_char_width, rat_str_width,
+// rat_color_* and the RAT_* constants). Independent
+// reimplementation; rendering behaviour follows upstream
+// ratatui 0.30.2 (block.rs, paragraph.rs, reflow.rs,
+// clear.rs) as verified against the upstream tree, no Rust
+// source copied.
+//
+// Handle structs, word-buffer storage (boraddo / poro64 /
+// lekho64 / poro8 / lekho8 / memkopi in onirapod), the
+// pirbaba-syn pattern. Internal helpers are rtw_-prefixed.
+//
+// Block layout (words):
+//   0 borders 1 border_type 2 title_p 3 title_l
+//   4 has_title 5 title_alignment (default alignment)
+//   6 pad_left 7 pad_right 8 pad_top 9 pad_bottom
+//   10..12 style fg/bg/modifier
+//   13..15 border style fg/bg/modifier
+//   16..18 title style fg/bg/modifier (all titles)
+//   19 titles vec header 20 title_position (default)
+//   21 custom border glyphs (16 words, 0 = preset set)
+//   Words 2/3 mirror the first title and word 4 is
+//   "any title" for legacy readers; the titles vec is
+//   authoritative. Title record (9 words, the grapheme
+//   vec stride): 0 text_p 1 text_l 2 position
+//   (-1 inherit default, else RAT_TITLE_*) 3 alignment
+//   (-1 inherit default, else RAT_ALIGN_*) 4..6 style
+//   fg/bg/modifier (the title's own Line style, patched
+//   over the all-titles style) 7 width 8 reserved.
+//   Custom glyph buffer (16 words): (ptr, len) pairs in
+//   upstream border::Set order: top_left, top_right,
+//   bottom_left, bottom_right, vertical_left,
+//   vertical_right, horizontal_top, horizontal_bottom.
+// Paragraph layout (words):
+//   0 text handle 1 wrap_on 2 wrap_trim 3 alignment
+//   4 scroll_y 5..7 style fg/bg/modifier
+//   8 block handle 9 has_block 10 scroll_x
+// Terminal layout (words, Step 8 viewport):
+//   0 term width 1 term height 2 current buffer handle
+//   3 previous buffer handle 4 frame count
+//   5 viewport kind 6 viewport x 7 viewport y
+//   8 viewport width 9 viewport height
+//   10 cursor x 11 cursor y 12 cursor state (0 hidden/
+//   none, 1 set) 13 inline height
+// Frame layout (words):
+//   0 buffer handle 1 x 2 y 3 width 4 height
+//   5 terminal handle (Step 8 cursor back-pointer)
+// Grapheme record (9 words):
+//   0 byte_p 1 byte_l 2 width 3 is_whitespace
+//   4 fg 5 bg 6 modifier 7 codepoint
+// Vec header (3 words): 0 records_p 1 count 2 capacity,
+// record stride 8 (graphemes). Composed-line record
+// (5 words): 0 graphemes_p 1 count 2 capacity
+//   3 alignment 4 width.
+

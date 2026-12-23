@@ -461,7 +461,8 @@ No problems recorded yet.
 ## Workarounds in tree
 
 - RT1: widget `bastobayon` blocks hoisted directly
-  after their `kathamo` declarations in `src/lib.prr`.
+  after their `kathamo` declarations in
+  `src/ratatui/widgets.prr` (spliced by `src/lib.prr`).
 - RT2: hand-rolled combining/wide width subset table
   in `rat_char_width`; ZWJ/emoji sequences not
   clustered (documented divergence).
@@ -473,5 +474,6 @@ No problems recorded yet.
 - RT6: Circle trig is quadrant-reduced Taylor series
   (rcv_sin_deg/rcv_cos_deg), error under 1e-12.
 - RT3: interactive backend binds libc termios/ioctl/
-  poll directly (own FFI in src/lib.prr); raw-mode
+  poll directly (own FFI in src/ratatui/backend.prr
+  and events.prr); raw-mode
   saved state lives in `sthayi bodlano` globals (RT7).

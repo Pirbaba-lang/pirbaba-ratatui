@@ -1,0 +1,403 @@
+// pirbaba-ratatui internal module: tabs
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Step 2: tabs =================
+// pirbaba-ratatui Step 2 slice: Tabs.
+// Independent reimplementation; rendering behaviour
+// follows upstream ratatui 0.30.2 (tabs.rs render /
+// render_tabs) as verified against the upstream tree,
+// no Rust source copied.
+//
+// Tabs layout (words, 24 allocated):
+//   0 titles_p 1 titles_n 2 titles_cap
+//     (record stride 1: Line handle)
+//   3 selected (-1 = none; an out-of-range index is
+//     stored as given, as upstream select(usize) does,
+//     and simply highlights nothing)
+//   4 block handle 5 has_block
+//   6..8 style fg/bg/modifier
+//   9..11 highlight style fg/bg/modifier
+//     (default fg/bg unset, modifier REVERSED)
+//   12 divider_p 13 divider_l
+//     (default the upstream symbols::line::VERTICAL
+//     glyph, not an ASCII pipe)
+//   14 padding_left_p 15 padding_left_l (default " ")
+//   16 padding_right_p 17 padding_right_l (default " ")
+//   18..20 divider style fg/bg/modifier (blank = plain)
+//   21 padding_left Line handle 22 padding_right Line handle
+//   23 flags: 1 left line, 2 right line, 4 titles bulk
+// Style words are fg/bg plus the packed add/sub/
+// underline word (rtw_style_store), so sub_modifier
+// and underline colour survive storage.
+//
+// Selection model: rat_tabs_new() starts empty with no
+// selection. The first pushed title selects index 0
+// when nothing is selected yet (mirroring upstream
+// Tabs::new(titles) / titles() defaulting to Some(0)
+// for a non-empty title list). select(-1) clears the
+// selection (upstream select(None)); any other
+// negative index clamps to -1. A selection made before
+// the first push is kept as given, not clamped to the
+// eventual title count (upstream titles() clamps; see
+// notes -- documented divergence of the push model).
+// Deselecting after titles exist, then pushing more,
+// does not reselect.
+//
+// Divider takes a styled Span (divider_span) and
+// padding styled Lines (padding_line and friends);
+// the plain setters clear the styled state. Titles pushed
+// with push_line keep their span styles and line
+// style. The Line handle (and the Block handle) is
+// stored shared, as Paragraph stores its Text handle:
+// later mutation of that Line/Block is visible here.
+// store a dup of text at words pidx/lidx; returns 1
+kaj rtb_set_text(st: songkhya, pidx: songkhya, lidx: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, pidx, rtw_dup_lekha(text));
+  dhoro b: songkhya = rtw_wset(st, lidx, text.doirgho());
+  ferot 1;
+}
+
+// growable title array push (header words 0..2, record
+// stride 1 word); returns the record address, count
+// already incremented.
+kaj rtb_titles_push(st: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro cap: songkhya = rtw_w(st, 2);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap);
+    dhoro op: songkhya = rtw_w(st, 0);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 8); } }
+    }
+    dhoro z: songkhya = rtw_wset(st, 0, np);
+    dhoro z2: songkhya = rtw_wset(st, 2, ncap);
+  }
+  dhoro z3: songkhya = rtw_wset(st, 1, n + 1);
+  ferot rtw_w(st, 0) + n * 8;
+}
+
+kaj rtb_push_line(st: songkhya, line: &Line) -> songkhya {
+  dhoro before: songkhya = rtw_w(st, 1);
+  dhoro rec: songkhya = rtb_titles_push(st);
+  dhoro a: songkhya = rtw_wset(rec, 0, line.st);
+  jodi before == 0 {
+    jodi rtw_w(st, 3) == 0 - 1 {
+      jodi (rtw_w(st, 23) & 4) == 0 {
+        dhoro b: songkhya = rtw_wset(st, 3, 0);
+      }
+    }
+  }
+  ferot before + 1;
+}
+
+kaj rtb_push_title(st: songkhya, text: &lekha) -> songkhya {
+  dhoro line: Line = rat_line_from(text);
+  ferot rtb_push_line(st, &line);
+}
+
+// select(-1) = none (upstream select(None)); any other
+// negative clamps to -1; a non-negative index is stored
+// as given even when out of range (upstream stores
+// Some(i) and rendering highlights nothing).
+kaj rtb_select(st: songkhya, i: songkhya) -> songkhya {
+  dhoro bodlano v: songkhya = i;
+  jodi v < 0 - 1 { v = 0 - 1; }
+  dhoro a: songkhya = rtw_wset(st, 3, v);
+  ferot 1;
+}
+
+kaj rat_tabs_new() -> Tabs {
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_wset(st, 3, 0 - 1);
+  dhoro b: songkhya = rtw_style_blank(st, 6);
+  dhoro c: songkhya = rtw_style_blank(st, 9);
+  dhoro d: songkhya = rtw_wset(st, 11, RAT_MOD_REVERSED);
+  dhoro e: songkhya = rtb_set_text(st, 12, 13, "│");
+  dhoro f: songkhya = rtb_set_text(st, 14, 15, " ");
+  dhoro g: songkhya = rtb_set_text(st, 16, 17, " ");
+  dhoro h: songkhya = rtw_style_blank(st, 18);
+  ferot Tabs { st: st };
+}
+
+// render the plain text stored at words pidx/lidx at
+// (x, y), clipped to clip_w columns; returns the width
+// written. A blank style is used so the cells keep the
+// base/block style already applied, as upstream
+// set_line/set_span with an unstyled Span/Line does
+// (Cell::set_style with an empty style changes
+// nothing). A codepoint wider than the remaining clip
+// is dropped whole and stops this segment, matching
+// upstream set_stringn; the caller still tries the
+// next segment in the remaining columns.
+kaj rtb_render_plain(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    st: songkhya, pidx: songkhya, lidx: songkhya, clip_w: songkhya) -> songkhya {
+  dhoro blank: Style = rat_style_new();
+  ferot rtw_render_clip(buf, x, y, rtw_w(st, pidx), rtw_w(st, lidx),
+    0, clip_w, &blank);
+}
+
+// render one title Line at (x, y), clipped to clip_w
+// columns; returns the width written. Spans in order,
+// effective style is the line style patched under each
+// span style, alignment ignored (upstream
+// Buffer::set_line). The Buffer set_line of Step 1 has
+// no width clip, so spans go through rtw_render_clip
+// one by one. A span that writes nothing because its
+// first codepoint is wider than the remaining clip
+// does not stop the line: the next span is tried in
+// the same columns, as upstream set_line does. The
+// loop stops before a span when no columns remain.
+kaj rtb_render_line(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    line_st: songkhya, clip_w: songkhya) -> songkhya {
+  dhoro line: Line = Line { st: line_st };
+  dhoro line_style: Style = line.style();
+  dhoro bodlano cx: songkhya = x;
+  dhoro n: songkhya = line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jodi clip_w <= 0 { cholbe = 0; }
+  jotokkhon cholbe == 1 {
+    jodi i >= n { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro span: Span = line.span_at(i);
+      dhoro span_style: Style = span.style();
+      dhoro eff: Style = line_style.patch(&span_style);
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro ok: bul = span.content(&bodlano tmp);
+      dhoro len: songkhya = nijlekha_doirgho(&tmp);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+      dhoro owned: songkhya = rtw_dup(ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro used: songkhya = rtw_render_clip(buf, cx, y, owned, len,
+        0, clip_w - (cx - x), &eff);
+      cx = cx + used;
+      i = i + 1;
+      jodi cx - x >= clip_w { cholbe = 0; }
+    }
+  }
+  ferot cx - x;
+}
+
+// upstream render + render_tabs, step for step:
+// intersect with the buffer (empty: return 0), apply
+// the base style to the whole clipped area, render the
+// block over it (the block style therefore wins where
+// both set a field; the base style is NOT re-applied
+// to the inner area, unlike Paragraph), then walk the
+// titles on the inner area's top row. Each tab is
+// padding_left, title, padding_right, then the divider
+// unless it is the last title. Every segment is
+// clipped to the columns remaining in the inner area
+// and the walk breaks as soon as a segment leaves no
+// columns: after the left padding (title not tried),
+// after the title (right padding not tried), and after
+// the right padding or on the last title (divider not
+// drawn). A segment that writes nothing because its
+// first codepoint is too wide for the remaining
+// columns does not break the walk. The highlight style
+// is patched over exactly the title cells written --
+// not the padding, not the divider, and not any
+// truncated-away part of the title. Returns 1 when the
+// clipped area was non-empty, even if the inner area
+// or the title list is empty.
+kaj rtb_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro base_style: Style = rtw_style_at(st, 6);
+  dhoro ss: songkhya = buf.set_style(&clipped, &base_style);
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
+  jodi rtw_w(st, 5) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 4) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro bodlano x: songkhya = inner.x();
+  dhoro y: songkhya = inner.y();
+  dhoro right: songkhya = inner.right();
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jodi n == 0 { cholbe = 0; }
+  jotokkhon cholbe == 1 {
+    dhoro bodlano last: songkhya = 0;
+    jodi i == n - 1 { last = 1; }
+    jodi right - x <= 0 { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro lp: songkhya = rtb_render_padding(buf, x, y, st, 1, right - x);
+      x = x + lp;
+    }
+    jodi cholbe == 1 {
+      jodi right - x <= 0 { cholbe = 0; }
+    }
+    jodi cholbe == 1 {
+      dhoro title_x: songkhya = x;
+      dhoro line_st: songkhya = rtw_w(rtw_w(st, 0) + i * 8, 0);
+      dhoro tw: songkhya = rtb_render_line(buf, x, y, line_st, right - x);
+      x = x + tw;
+      jodi i == rtw_w(st, 3) {
+        dhoro hl_area: Rect = rat_rect_new(title_x, y, x - title_x, 1);
+        dhoro hl_style: Style = rtw_style_at(st, 9);
+        dhoro hs: songkhya = buf.set_style(&hl_area, &hl_style);
+      }
+    }
+    jodi cholbe == 1 {
+      jodi right - x <= 0 { cholbe = 0; }
+    }
+    jodi cholbe == 1 {
+      dhoro rp: songkhya = rtb_render_padding(buf, x, y, st, 2, right - x);
+      x = x + rp;
+    }
+    jodi cholbe == 1 {
+      jodi right - x <= 0 { cholbe = 0; }
+      jodi last == 1 { cholbe = 0; }
+    }
+    jodi cholbe == 1 {
+      dhoro dv: songkhya = rtb_render_divider(buf, x, y, st, right - x);
+      x = x + dv;
+    }
+    i = i + 1;
+    jodi i >= n { cholbe = 0; }
+  }
+  ferot 1;
+}
+
+kaj rtb_titles_begin(st: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 1, 0);
+  dhoro flags: songkhya = rtw_w(st, 23);
+  jodi (flags & 4) == 0 {
+    dhoro b: songkhya = rtw_wset(st, 23, flags + 4);
+  }
+  ferot 0;
+}
+kaj rtb_titles_end(st: songkhya) -> songkhya {
+  dhoro flags: songkhya = rtw_w(st, 23);
+  jodi (flags & 4) != 0 {
+    dhoro a: songkhya = rtw_wset(st, 23, flags - 4);
+  }
+  dhoro n: songkhya = rtw_w(st, 1);
+  jodi n == 0 {
+    dhoro b: songkhya = rtw_wset(st, 3, 0 - 1);
+    ferot 0;
+  }
+  dhoro sel: songkhya = rtw_w(st, 3);
+  jodi sel < 0 {
+    dhoro c: songkhya = rtw_wset(st, 3, 0);
+  }
+  jodi sel >= n {
+    dhoro d: songkhya = rtw_wset(st, 3, n - 1);
+  }
+  ferot n;
+}
+kaj rtb_set_divider_span(st: songkhya, span: &Span) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro ok: bul = span.content(&bodlano tmp);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro a: songkhya = rtb_set_text(st, 12, 13, view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  dhoro span_style: Style = span.style();
+  ferot rtw_style_store(st, 18, &span_style);
+}
+// side 1 = left (words 14/15, handle 21), 2 = right
+// (words 16/17, handle 22); the flag bit equals side
+kaj rtb_set_padding_line(st: songkhya, side: songkhya,
+    line: &Line) -> songkhya {
+  dhoro bodlano handle_off: songkhya = 21;
+  jodi side == 2 { handle_off = 22; }
+  dhoro a: songkhya = rtw_wset(st, handle_off,
+    rt_line_copy(line.st));
+  dhoro flags: songkhya = rtw_w(st, 23);
+  jodi (flags & side) == 0 {
+    dhoro b: songkhya = rtw_wset(st, 23, flags + side);
+  }
+  ferot 1;
+}
+kaj rtb_clear_padding_line(st: songkhya,
+    side: songkhya) -> songkhya {
+  dhoro flags: songkhya = rtw_w(st, 23);
+  jodi (flags & side) != 0 {
+    dhoro a: songkhya = rtw_wset(st, 23, flags - side);
+  }
+  ferot 1;
+}
+kaj rtb_divider_width(st: songkhya) -> songkhya {
+  ferot rtl_ptr_width(rtw_w(st, 12), rtw_w(st, 13));
+}
+kaj rtb_padding_width(st: songkhya, side: songkhya) -> songkhya {
+  jodi (rtw_w(st, 23) & side) != 0 {
+    dhoro bodlano handle_off: songkhya = 21;
+    jodi side == 2 { handle_off = 22; }
+    dhoro line: Line = Line { st: rtw_w(st, handle_off) };
+    ferot line.width();
+  }
+  jodi side == 2 {
+    ferot rtl_ptr_width(rtw_w(st, 16), rtw_w(st, 17));
+  }
+  ferot rtl_ptr_width(rtw_w(st, 14), rtw_w(st, 15));
+}
+kaj rtb_width(st: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, 1);
+  jodi n == 0 { ferot 0; }
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro line_st: songkhya = rtw_w(rtw_w(st, 0) + i * 8, 0);
+    dhoro line: Line = Line { st: line_st };
+    total = total + line.width();
+    i = i + 1;
+  }
+  total = total + (n - 1) * rtb_divider_width(st);
+  total = total + n * rtb_padding_width(st, 1);
+  total = total + n * rtb_padding_width(st, 2);
+  ferot total;
+}
+// divider segment: plain text with the stored divider
+// style (blank until divider_span, so the old blank-
+// style rendering is unchanged)
+kaj rtb_render_divider(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, st: songkhya, clip_w: songkhya) -> songkhya {
+  dhoro style: Style = rtw_style_at(st, 18);
+  ferot rtw_render_clip(buf, x, y, rtw_w(st, 12),
+    rtw_w(st, 13), 0, clip_w, &style);
+}
+// padding segment: the styled Line when set (set_line
+// semantics via rtb_render_line), else plain text
+kaj rtb_render_padding(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, st: songkhya, side: songkhya,
+    clip_w: songkhya) -> songkhya {
+  jodi (rtw_w(st, 23) & side) != 0 {
+    dhoro bodlano handle_off: songkhya = 21;
+    jodi side == 2 { handle_off = 22; }
+    ferot rtb_render_line(buf, x, y, rtw_w(st, handle_off),
+      clip_w);
+  }
+  jodi side == 2 {
+    ferot rtb_render_plain(buf, x, y, st, 16, 17, clip_w);
+  }
+  ferot rtb_render_plain(buf, x, y, st, 14, 15, clip_w);
+}
+
+kaj rat_tabs_render(tabs: &Tabs, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rtb_render(tabs.st, buf, area);
+}
+
+// ---- tabs aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1). Type and method names stay English, as in
+// Step 1.
+kaj rat_tabs_notun() -> Tabs { ferot rat_tabs_new(); }
+কাজ রাট_ট্যাবস_নতুন() -> Tabs { ferot rat_tabs_new(); }
+kaj rat_tabs_anko(tabs: &Tabs, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_tabs_render(tabs, buf, area);
+}
+কাজ রাট_ট্যাবস_লেখা_করো(tabs: &Tabs, buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_tabs_render(tabs, buf, area);
+}
+

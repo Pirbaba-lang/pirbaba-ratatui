@@ -1,0 +1,325 @@
+// pirbaba-ratatui internal module: scrollbar
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Step 2: scrollbar =================
+// Scrollbar slice (Step 2 widgets breadth): Scrollbar and
+// ScrollbarState, following upstream ratatui 0.30.2
+// ratatui-widgets/src/scrollbar.rs and the symbol sets in
+// ratatui-core/src/symbols/scrollbar.rs, no Rust source
+// copied. Handle structs, word-buffer storage, rts_
+// internal prefix. Setters mutate in place and return 1
+// (0 only for an unknown orientation / symbol-set kind,
+// which leaves the widget unchanged); the state scroll
+// helpers return the new position.
+//
+// Scrollbar layout (words):
+//   0 orientation
+//   1 thumb_p 2 thumb_l
+//   3 track_p 4 track_l 5 has_track
+//   6 begin_p 7 begin_l 8 has_begin
+//   9 end_p 10 end_l 11 has_end
+//   12..14 thumb style fg/bg/modifier
+//   15..17 track style fg/bg/modifier
+//   18..20 begin style fg/bg/modifier
+//   21..23 end style fg/bg/modifier
+// ScrollbarState layout (words):
+//   0 content_length 1 position 2 viewport_content_length
+// State values clamp to 0..1000000000 (songkhya, not
+// usize; the cap keeps the thumb-ratio products inside
+// 64-bit range -- upstream's usize::MAX state cases are
+// a documented divergence, see notes).
+// clamp a state value into 0..1000000000
+kaj rts_clamp_state(v: songkhya) -> songkhya {
+  jodi v < 0 { ferot 0; }
+  jodi v > 1000000000 { ferot 1000000000; }
+  ferot v;
+}
+
+kaj rts_is_vertical(kind: songkhya) -> bul {
+  jodi kind == RAT_SCROLLBAR_VERTICAL_RIGHT { ferot sotto; }
+  jodi kind == RAT_SCROLLBAR_VERTICAL_LEFT { ferot sotto; }
+  ferot mittha;
+}
+
+kaj rts_set_glyph(st: songkhya, pidx: songkhya, lidx: songkhya, s: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, pidx, rtw_dup_lekha(s));
+  dhoro b: songkhya = rtw_wset(st, lidx, s.doirgho());
+  ferot 1;
+}
+
+// upstream symbols(set): the thumb always takes the set
+// glyph; track/begin/end only when still present, so an
+// explicit no_track/no_begin/no_end survives a set or
+// orientation change.
+kaj rts_apply_glyphs(st: songkhya, track: &lekha, thumb: &lekha, begin: &lekha, end: &lekha) -> songkhya {
+  dhoro a: songkhya = rts_set_glyph(st, 1, 2, thumb);
+  jodi rtw_w(st, 5) != 0 {
+    dhoro b: songkhya = rts_set_glyph(st, 3, 4, track);
+  }
+  jodi rtw_w(st, 8) != 0 {
+    dhoro c: songkhya = rts_set_glyph(st, 6, 7, begin);
+  }
+  jodi rtw_w(st, 11) != 0 {
+    dhoro d: songkhya = rts_set_glyph(st, 9, 10, end);
+  }
+  ferot 1;
+}
+
+// symbol sets, upstream symbols::scrollbar:
+// DOUBLE_VERTICAL track double-vertical-line thumb full
+// block begin up-triangle end down-triangle;
+// DOUBLE_HORIZONTAL the horizontal twins; VERTICAL /
+// HORIZONTAL single line with arrow glyphs.
+kaj rts_apply_set(st: songkhya, set_kind: songkhya) -> songkhya {
+  jodi set_kind == RAT_SCROLLBAR_SET_DOUBLE_VERTICAL {
+    ferot rts_apply_glyphs(st, "║", "█", "▲", "▼");
+  }
+  jodi set_kind == RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL {
+    ferot rts_apply_glyphs(st, "═", "█", "◄", "►");
+  }
+  jodi set_kind == RAT_SCROLLBAR_SET_VERTICAL {
+    ferot rts_apply_glyphs(st, "│", "█", "↑", "↓");
+  }
+  jodi set_kind == RAT_SCROLLBAR_SET_HORIZONTAL {
+    ferot rts_apply_glyphs(st, "─", "█", "←", "→");
+  }
+  ferot 0;
+}
+
+kaj rts_set_orientation(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > 3 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 0, kind);
+  jodi rts_is_vertical(kind) {
+    ferot rts_apply_set(st, RAT_SCROLLBAR_SET_DOUBLE_VERTICAL);
+  }
+  ferot rts_apply_set(st, RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL);
+}
+
+kaj rts_orientation_and_symbol(st: songkhya, kind: songkhya,
+    set_kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > 3 { ferot 0; }
+  jodi set_kind < 0 { ferot 0; }
+  jodi set_kind > 3 { ferot 0; }
+  dhoro a: songkhya = rtw_wset(st, 0, kind);
+  ferot rts_apply_set(st, set_kind);
+}
+
+// upstream Scrollbar::new(orientation): double symbol
+// set for the orientation, all styles unset, all parts
+// present. An unknown kind falls back to vertical-right
+// (the upstream Default).
+kaj rat_scrollbar_new(orientation: songkhya) -> Scrollbar {
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro bodlano kind: songkhya = orientation;
+  jodi kind < 0 { kind = RAT_SCROLLBAR_VERTICAL_RIGHT; }
+  jodi kind > 3 { kind = RAT_SCROLLBAR_VERTICAL_RIGHT; }
+  dhoro a: songkhya = rtw_wset(st, 0, kind);
+  dhoro b: songkhya = rtw_wset(st, 5, 1);
+  dhoro c: songkhya = rtw_wset(st, 8, 1);
+  dhoro d: songkhya = rtw_wset(st, 11, 1);
+  dhoro e: songkhya = rtw_style_blank(st, 12);
+  dhoro f: songkhya = rtw_style_blank(st, 15);
+  dhoro g: songkhya = rtw_style_blank(st, 18);
+  dhoro h: songkhya = rtw_style_blank(st, 21);
+  jodi rts_is_vertical(kind) {
+    dhoro i: songkhya = rts_apply_set(st, RAT_SCROLLBAR_SET_DOUBLE_VERTICAL);
+  } nahole {
+    dhoro j: songkhya = rts_apply_set(st, RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL);
+  }
+  ferot Scrollbar { st: st };
+}
+
+// upstream ScrollbarState::new(content_length): position
+// 0, viewport 0 (unset; rendering then uses the area
+// extent as the viewport length).
+kaj rat_scrollbar_state_new(content_length: songkhya) -> ScrollbarState {
+  dhoro st: songkhya = rtw_buf(3);
+  dhoro a: songkhya = rtw_wset(st, 0, rts_clamp_state(content_length));
+  ferot ScrollbarState { st: st };
+}
+
+// upstream max_position(): the end position the state
+// helpers use. A set viewport gives
+// content - viewport (saturating); an unset viewport
+// cannot infer the rendered area, so content - 1.
+kaj rts_state_max(st: songkhya) -> songkhya {
+  dhoro bodlano viewport: songkhya = rtw_w(st, 2);
+  jodi viewport == 0 { viewport = 1; }
+  ferot rtw_sub(rtw_w(st, 0), viewport);
+}
+
+// upstream rounded_ratio(value, scale, total):
+// value * scale / total rounded to nearest, halves up,
+// plain integer division. total is never 0 at the call
+// sites; guarded anyway.
+kaj rts_rounded_ratio(value: songkhya, scale: songkhya, total: songkhya) -> songkhya {
+  jodi total <= 0 { ferot 0; }
+  ferot (value * scale + total / 2) / total;
+}
+
+// display width of the glyph stored at (pidx, lidx)
+kaj rts_glyph_width(st: songkhya, pidx: songkhya, lidx: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(st, pidx), rtw_w(st, lidx));
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro w: songkhya = rat_str_width(view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot w;
+}
+
+// write the glyph at (pidx, lidx) with the style words
+// at style_off into one cell, upstream
+// buf.set_string(x, y, symbol, style)
+kaj rts_put(st: songkhya, buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    pidx: songkhya, lidx: songkhya, style_off: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(st, pidx), rtw_w(st, lidx));
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro style: Style = rtw_style_at(st, style_off);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, &style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot nxt;
+}
+
+// upstream StatefulWidget::render for Scrollbar, ported
+// step for step (scrollbar.rs render + bar_symbols +
+// part_lengths + scrollbar_area +
+// track_length_excluding_arrow_heads + viewport_length):
+// - the area is clipped to the buffer; empty renders
+//   nothing
+// - content_length 0 renders nothing (not even arrows)
+// - track length = extent - begin width - end width
+//   (saturating); a zero track renders nothing, so an
+//   extent of 1 or 2 with both arrows stays blank
+// - the bar occupies one edge of the clipped area:
+//   right/left column or bottom/top row, begin first
+// - viewport = state viewport, or the full extent (not
+//   the track) when unset
+// - thumb length / start from 0.30.2 part_lengths
+//   exactly (historical thumb-start formula; upstream
+//   main's later travel-over-max-scroll fix is not in
+//   0.30.2) and both clamps
+// - a removed track leaves its cells untouched; a
+//   removed begin/end consumes no cell
+// Returns 1 when the bar was drawn, 0 on an early out.
+kaj rts_render(st: songkhya, buf: &bodlano Buffer, area: &Rect, state_st: songkhya) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro content: songkhya = rtw_w(state_st, 0);
+  jodi content == 0 { ferot 0; }
+  dhoro kind: songkhya = rtw_w(st, 0);
+  dhoro vertical: bul = rts_is_vertical(kind);
+  dhoro bodlano extent: songkhya = clipped.width();
+  jodi vertical { extent = clipped.height(); }
+  dhoro bodlano begin_w: songkhya = 0;
+  jodi rtw_w(st, 8) != 0 { begin_w = rts_glyph_width(st, 6, 7); }
+  dhoro bodlano end_w: songkhya = 0;
+  jodi rtw_w(st, 11) != 0 { end_w = rts_glyph_width(st, 9, 10); }
+  dhoro track_len: songkhya = rtw_sub(rtw_sub(extent, begin_w), end_w);
+  jodi track_len == 0 { ferot 0; }
+  // viewport_length
+  dhoro bodlano viewport: songkhya = rtw_w(state_st, 2);
+  jodi viewport == 0 { viewport = extent; }
+  // part_lengths
+  dhoro max_position: songkhya = rtw_sub(content, 1);
+  dhoro start_position: songkhya = rtw_min(rtw_max(rtw_w(state_st, 1), 0), max_position);
+  dhoro max_viewport_position: songkhya = max_position + viewport;
+  dhoro bodlano thumb_len: songkhya = track_len;
+  dhoro bodlano thumb_start: songkhya = 0;
+  jodi max_viewport_position != 0 {
+    thumb_len = rts_rounded_ratio(viewport, track_len, max_viewport_position);
+    thumb_len = rtw_min(rtw_max(thumb_len, 1), track_len);
+    dhoro travel: songkhya = rtw_sub(track_len, thumb_len);
+    // ratatui 0.30.2 thumb start (the oracle version):
+    // rounded_ratio over max_viewport_position for every
+    // position. Upstream main later changed scrollable
+    // content to travel over content - viewport (issue
+    // 1681, thumb flush at the end); that is NOT 0.30.2
+    // behaviour and the differential scenes pin 0.30.2.
+    thumb_start = rts_rounded_ratio(start_position, track_len, max_viewport_position);
+    thumb_start = rtw_min(rtw_max(thumb_start, 0), travel);
+  }
+  // edge origin and step
+  dhoro bodlano ox: songkhya = clipped.x();
+  dhoro bodlano oy: songkhya = clipped.y();
+  dhoro bodlano dx: songkhya = 1;
+  dhoro bodlano dy: songkhya = 0;
+  jodi vertical {
+    dx = 0;
+    dy = 1;
+    jodi kind == RAT_SCROLLBAR_VERTICAL_RIGHT { ox = clipped.right() - 1; }
+  } nahole {
+    jodi kind == RAT_SCROLLBAR_HORIZONTAL_BOTTOM { oy = clipped.bottom() - 1; }
+  }
+  // bar_symbols sequence, one cell per step, truncated
+  // at the extent exactly like upstream's zip of the
+  // edge cells with the symbol iterator
+  dhoro bodlano begin_cells: songkhya = 0;
+  jodi rtw_w(st, 8) != 0 { begin_cells = 1; }
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < extent {
+    dhoro cx: songkhya = ox + dx * i;
+    dhoro cy: songkhya = oy + dy * i;
+    jodi begin_cells == 1 {
+      jodi i == 0 {
+        dhoro z0: songkhya = rts_put(st, buf, cx, cy, 6, 7, 18);
+      }
+    }
+    jodi i >= begin_cells {
+      dhoro k: songkhya = i - begin_cells;
+      jodi k < thumb_start {
+        jodi rtw_w(st, 5) != 0 {
+          dhoro z1: songkhya = rts_put(st, buf, cx, cy, 3, 4, 15);
+        }
+      } nahole jodi k < thumb_start + thumb_len {
+        dhoro z2: songkhya = rts_put(st, buf, cx, cy, 1, 2, 12);
+      } nahole jodi k < track_len {
+        jodi rtw_w(st, 5) != 0 {
+          dhoro z3: songkhya = rts_put(st, buf, cx, cy, 3, 4, 15);
+        }
+      } nahole jodi k == track_len {
+        // exactly one end cell; any cells past it (wide
+        // arrow glyphs) stay untouched, as upstream's
+        // symbol iterator simply ends there
+        jodi rtw_w(st, 11) != 0 {
+          dhoro z4: songkhya = rts_put(st, buf, cx, cy, 9, 10, 21);
+        }
+      }
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+kaj rat_scrollbar_render(bar: &Scrollbar, buf: &bodlano Buffer, area: &Rect, state: &ScrollbarState) -> songkhya {
+  ferot rts_render(bar.st, buf, area, state.st);
+}
+
+// ---- scrollbar aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1 law; type and method names stay English).
+kaj rat_scrollbar_notun(orientation: songkhya) -> Scrollbar {
+  ferot rat_scrollbar_new(orientation);
+}
+কাজ রাট_স্ক্রলবার_নতুন(orientation: songkhya) -> Scrollbar {
+  ferot rat_scrollbar_new(orientation);
+}
+kaj rat_scrollbar_obostha_notun(content_length: songkhya) -> ScrollbarState {
+  ferot rat_scrollbar_state_new(content_length);
+}
+কাজ রাট_স্ক্রলবার_অবস্থা_নতুন(content_length: songkhya) -> ScrollbarState {
+  ferot rat_scrollbar_state_new(content_length);
+}
+kaj rat_scrollbar_anko(bar: &Scrollbar, buf: &bodlano Buffer, area: &Rect, state: &ScrollbarState) -> songkhya {
+  ferot rat_scrollbar_render(bar, buf, area, state);
+}
+কাজ রাট_স্ক্রলবার_লেখা_করো(bar: &Scrollbar, buf: &bodlano Buffer, area: &Rect, state: &ScrollbarState) -> songkhya {
+  ferot rat_scrollbar_render(bar, buf, area, state);
+}
+

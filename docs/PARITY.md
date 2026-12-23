@@ -1,13 +1,13 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 9 (core + List/Table/Tabs/
+Honest matrix for Step 10 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
 (tests/cases) and/or the 77 differential buffer scenes
-+ 9 byte scenes (both NO_COLOR modes) + the layout
++ 11 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
 byte-for-byte in CI), plus the pty end-to-end proof
@@ -52,7 +52,7 @@ solver divergence).
 | Border symbols | have | rat_border_symbol for the four border types |
 | Layout solver | partial | same weighted constraint system + strengths as upstream cassowary, solved as LP (Bland simplex); degenerate optima can pick a different vertex than kasuari, n>10 equality pairs become chains; see below |
 | Layout constraints | partial | Length/Percentage/Ratio/Min/Max/Fill + signed spacing (overlap) + margin + spacers; percentage/ratio of full extent (0.30.2) |
-| Style extras | partial | underline colour (Style/Cell/Buffer, SGR 58; widget style triples drop it); Stylize shorthands for Style/Span/Line/Text (+ Span color shorthands); no not_* forms, widget Stylize, or underline-variant modifiers |
+| Style extras | partial | underline colour (Style/Cell/Buffer + widget-stored styles, SGR 58); Stylize shorthands for Style/Span/Line/Text (+ Span color shorthands); no not_* forms, widget Stylize, or underline-variant modifiers |
 | Text extras | partial | Masked as free fns (per-codepoint, value not retained); grapheme handling simplified vs unicode-segmentation |
 | Buffer extras | partial | with_lines/filled/resize (flat reflow)/merge exact; diff_len + diff_nth_* accessors (classic diff rule); no BufferDiff iterator / CellDiffOption semantics |
 | Block extras | partial | bottom/multiple titles and custom border set (per-glyph, starts from preset) have; no shadow or border merging (post-0.30.2 upstream), no styled-span titles |
@@ -70,9 +70,9 @@ solver divergence).
 | Sparkline | partial | SparklineBar type + bulk data_begin/push_bar, data/absent items, per-bar styles, max auto/explicit, direction, bar sets + custom glyphs, all markers incl. braille/quadrant/sextant/octant; values clamp 0..1e15 (upstream u64) |
 | BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, label Lines, custom bar set, bulk bars/groups, text_value, style layers; values clamp 0..1e12 |
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
-| calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent, stored styles lose sub_modifier |
+| calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent |
 | macros | missing | later step |
-| crossterm backend + events | have | cell-diff draw byte-matched in 9 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
+| crossterm backend + events | have | cell-diff draw byte-matched in 11 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
 | termion / termwiz / termina backends | missing | later step |
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
@@ -100,7 +100,7 @@ Step 8 surface and honest divergences:
   force_color_output; construction-time probe is the
   divergence. Degradation bytes are exact: SetColors
   ESC[;m, underline/reset ESC[m, tail ESC[m x3 +
-  ESC[0m. scene_compare.sh proves all 9 byte scenes
+  ESC[0m. scene_compare.sh proves all 11 byte scenes
   with NO_COLOR unset and NO_COLOR=1.
 - SIGWINCH: sigaction with a plain onirapod handler
   installed via fn_addr (pirbaba-libc precedent; fat
@@ -135,10 +135,9 @@ Step 8 surface and honest divergences:
   for 0.30.2. Both are case-pinned as implemented.
 - Underline colour: Style/Cell/Buffer field, patch
   semantics, SGR 58 emission in crossterm order,
-  byte-scene proven. Widget-stored styles are
-  fg/bg/modifier triples and drop underline colour
-  (like sub_modifier in calendar styles); Paragraph
-  grapheme path carries it.
+  byte-scene proven. Widget-stored styles carry it
+  (and sub_modifier) in a packed style word
+  (add/sub/underline), so no widget drops either.
 - Kitty: functional/media/modifier key codes,
   forced modifier bits, alternate shifted keys,
   keypad/caps/num state bits, unmapped PUA as Char,

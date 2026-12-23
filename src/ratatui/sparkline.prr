@@ -1,0 +1,784 @@
+// pirbaba-ratatui internal module: sparkline
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Sparkline =================
+// ================= sparkline =================
+// Sparkline slice: following upstream ratatui 0.30.2
+// ratatui-widgets/src/sparkline.rs and the symbol sets
+// in ratatui-core/src/symbols/ (bar, braille, pixel,
+// shade, half_block, block, marker), no Rust source
+// copied. Handle struct, word-buffer storage, rsp_
+// internal prefix. Setters mutate in place and return
+// 1; push_* return the new data count; clear_data
+// returns 0; an unknown direction / bar-set / marker
+// kind (or an invalid custom-marker codepoint) returns
+// 0 and leaves the widget unchanged.
+//
+// 0.30.2 Sparkline surface covered: block, style,
+// absent_value_style, absent_value_symbol, data (u64,
+// Option<u64> and SparklineBar items, as push_value /
+// push_absent / push_value_styled / push_absent_styled),
+// max, bar_set (both presets and a custom nine-glyph
+// set), direction, and marker (Bar, HalfBlock, Block,
+// Dot, Custom, Braille, Quadrant, Sextant, Octant).
+//
+// Sparkline layout (words, 64 allocated):
+//   0 data_p 1 data_n 2 data_cap
+//     (record stride 6 words: 0 present (0 absent,
+//     1 present) 1 value 2 has_style
+//     3..5 bar style fg/bg/modifier)
+//   3 max_value 4 has_max (0 = automatic, upstream
+//     None; 1 = explicit, upstream Some)
+//   5 direction 6 bar_set_kind 7 marker_kind
+//   8 marker_custom_cp
+//   9 block handle 10 has_block
+//   11..13 style fg/bg/modifier
+//   14..16 absent style fg/bg/modifier
+//   17 absent_symbol_p 18 absent_symbol_l
+//   19..36 bar glyphs, nine ptr/len pairs in ascending
+//     order: empty, one_eighth, one_quarter,
+//     three_eighths, half, five_eighths,
+//     three_quarters, seven_eighths, full
+// SparklineBar (8): 0 present 1 value 2 has_style
+//   3..5 style fg/bg/modifier 6..7 reserved
+// Style words are fg/bg plus the packed add/sub/
+// underline word (rtw_style_store), so sub_modifier
+// and underline colour survive storage. The Block handle is
+// stored shared, as Paragraph stores its Text handle:
+// later mutation of that Block is visible here.
+//
+// Values and the explicit max are songkhya clamped to
+// 0..1000000000000000, not u64: a negative push reads
+// as 0, and upstream's u64::MAX cases clamp to the cap
+// (ratios between two clamped values still render
+// exactly). The cap keeps the scaling arithmetic below
+// exact in 64 bits for any area height.
+//
+// Render arithmetic is upstream's, integer throughout
+// (no float anywhere in sparkline.rs):
+//   effective max = explicit max, else the largest
+//     present value, else 1 (empty or all-absent data)
+//   total_ticks = 0 when max is 0, else
+//     min(value * (height * sub_rows) / max,
+//         height * sub_rows)   (floor division)
+//   sub_rows by marker: Bar 8, HalfBlock 2,
+//     Block/Dot/Custom 1, Braille/Octant 4, Sextant 3,
+//     Quadrant 2
+//   a cell row j from the bottom shows
+//     clamp(total_ticks - j * sub_rows, 0, sub_rows)
+//     ticks, drawn with the glyph for that tick count
+// Single-width markers take the first min(width, data)
+// items: left-to-right from the left edge, right-to-
+// left from the right edge, so data past the width is
+// dropped from the end in both directions (but still
+// counts toward an automatic max, which is taken over
+// the whole dataset). Double-width markers pack two
+// items per column and take the first 2 * width items
+// the same way. Every row of a drawn column is written,
+// including empty ticks (a styled space); columns past
+// the data are left untouched, and the widget style is
+// NOT applied to the whole area (upstream sets it per
+// drawn cell only, patched under the bar or absent
+// style). An absent item fills its whole column with
+// the absent symbol and style; in a double-width cell
+// an absent item beside a present one is an empty
+// sub-column, and the cell style is the right-hand
+// present item's, else the left-hand one's.
+
+kaj rsp_clamp_value(v: songkhya) -> songkhya {
+  jodi v < 0 { ferot 0; }
+  jodi v > 1000000000000000 { ferot 1000000000000000; }
+  ferot v;
+}
+
+// store a dup of text at words pidx/lidx; returns 1
+kaj rsp_set_text(st: songkhya, pidx: songkhya, lidx: songkhya,
+    text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, pidx, rtw_dup_lekha(text));
+  dhoro b: songkhya = rtw_wset(st, lidx, text.doirgho());
+  ferot 1;
+}
+
+// growable data array push (header words 0..2, record
+// stride 6 words); returns the record address, count
+// already incremented. The record is zeroed: rtw_buf
+// zeroes fresh capacity, but a slot reused after
+// clear_data still holds the old record.
+kaj rsp_data_push(st: songkhya) -> songkhya {
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro cap: songkhya = rtw_w(st, 2);
+  jodi n >= cap {
+    dhoro bodlano ncap: songkhya = cap * 2;
+    jodi ncap < 8 { ncap = 8; }
+    dhoro np: songkhya = rtw_buf(ncap * 6);
+    dhoro op: songkhya = rtw_w(st, 0);
+    jodi op != 0 {
+      jodi n > 0 { onirapod { dhoro c: songkhya = memkopi(np, op, n * 48); } }
+    }
+    dhoro z: songkhya = rtw_wset(st, 0, np);
+    dhoro z2: songkhya = rtw_wset(st, 2, ncap);
+  }
+  dhoro rec: songkhya = rtw_w(st, 0) + n * 48;
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < 6 {
+    dhoro zk: songkhya = rtw_wset(rec, k, 0);
+    k = k + 1;
+  }
+  dhoro z3: songkhya = rtw_wset(st, 1, n + 1);
+  ferot rec;
+}
+
+kaj rsp_push_plain(st: songkhya, present: songkhya, v: songkhya) -> songkhya {
+  dhoro rec: songkhya = rsp_data_push(st);
+  dhoro a: songkhya = rtw_wset(rec, 0, present);
+  dhoro b: songkhya = rtw_wset(rec, 1, rsp_clamp_value(v));
+  ferot rtw_w(st, 1);
+}
+
+kaj rsp_push_styled(st: songkhya, present: songkhya, v: songkhya,
+    s: &Style) -> songkhya {
+  dhoro rec: songkhya = rsp_data_push(st);
+  dhoro a: songkhya = rtw_wset(rec, 0, present);
+  dhoro b: songkhya = rtw_wset(rec, 1, rsp_clamp_value(v));
+  dhoro c: songkhya = rtw_wset(rec, 2, 1);
+  dhoro d: songkhya = rtw_style_store(rec, 3, s);
+  ferot rtw_w(st, 1);
+}
+
+// capacity is kept; the next pushes reuse the slots
+kaj rsp_clear_data(st: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 1, 0);
+  ferot 0;
+}
+
+kaj rsp_bar_make(present: songkhya, v: songkhya) -> songkhya {
+  dhoro st: songkhya = rtw_buf(8);
+  dhoro a: songkhya = rtw_wset(st, 0, present);
+  dhoro b: songkhya = rtw_wset(st, 1, rsp_clamp_value(v));
+  dhoro c: songkhya = rtw_style_blank(st, 3);
+  ferot st;
+}
+// upstream From<u64> for SparklineBar
+kaj rat_sparkline_bar_new(value: songkhya) -> SparklineBar {
+  ferot SparklineBar { st: rsp_bar_make(1, value) };
+}
+// upstream From<Option<u64>> with None
+kaj rat_sparkline_bar_absent() -> SparklineBar {
+  ferot SparklineBar { st: rsp_bar_make(0, 0) };
+}
+// From<u64> then style(Style), in one constructor
+kaj rat_sparkline_bar_styled(value: songkhya,
+    s: &Style) -> SparklineBar {
+  dhoro st: songkhya = rsp_bar_make(1, value);
+  dhoro a: songkhya = rtw_wset(st, 2, 1);
+  dhoro b: songkhya = rtw_style_store(st, 3, s);
+  ferot SparklineBar { st: st };
+}
+kaj rsp_push_bar(st: songkhya, bar_st: songkhya) -> songkhya {
+  dhoro rec: songkhya = rsp_data_push(st);
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon k < 6 {
+    dhoro zk: songkhya = rtw_wset(rec, k, rtw_w(bar_st, k));
+    k = k + 1;
+  }
+  ferot rtw_w(st, 1);
+}
+kaj rsp_bar_at(st: songkhya, i: songkhya) -> songkhya {
+  dhoro rec: songkhya = rsp_rec_at(st, i);
+  jodi rec == 0 { ferot rsp_bar_make(0, 0); }
+  dhoro out: songkhya = rsp_bar_make(rtw_w(rec, 0),
+    rtw_w(rec, 1));
+  dhoro a: songkhya = rtw_wset(out, 2, rtw_w(rec, 2));
+  dhoro b: songkhya = rtw_wset(out, 3, rtw_w(rec, 3));
+  dhoro c: songkhya = rtw_wset(out, 4, rtw_w(rec, 4));
+  dhoro d: songkhya = rtw_wset(out, 5, rtw_w(rec, 5));
+  ferot out;
+}
+
+kaj rsp_rec_at(st: songkhya, i: songkhya) -> songkhya {
+  jodi i < 0 { ferot 0; }
+  jodi i >= rtw_w(st, 1) { ferot 0; }
+  ferot rtw_w(st, 0) + i * 48;
+}
+
+kaj rsp_value_at(st: songkhya, i: songkhya) -> songkhya {
+  dhoro rec: songkhya = rsp_rec_at(st, i);
+  jodi rec == 0 { ferot 0 - 1; }
+  jodi rtw_w(rec, 0) == 0 { ferot 0 - 1; }
+  ferot rtw_w(rec, 1);
+}
+
+kaj rsp_is_absent(st: songkhya, i: songkhya) -> bul {
+  dhoro rec: songkhya = rsp_rec_at(st, i);
+  jodi rec == 0 { ferot mittha; }
+  jodi rtw_w(rec, 0) == 0 { ferot sotto; }
+  ferot mittha;
+}
+
+kaj rsp_set_max(st: songkhya, v: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 3, rsp_clamp_value(v));
+  ferot rtw_wset(st, 4, 1);
+}
+
+kaj rsp_clear_max(st: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, 3, 0);
+  ferot rtw_wset(st, 4, 0);
+}
+
+kaj rsp_set_direction(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == RAT_SPARKLINE_LEFT_TO_RIGHT {
+    ferot rtw_wset(st, 5, kind);
+  }
+  jodi kind == RAT_SPARKLINE_RIGHT_TO_LEFT {
+    ferot rtw_wset(st, 5, kind);
+  }
+  ferot 0;
+}
+
+// one bar glyph by level 0 (empty) .. 8 (full); the
+// glyph words sit at 19 + 2*level (ptr) and 20 + 2*level
+// (len) in the Sparkline layout
+kaj rsp_set_bar_glyph(st: songkhya, level: songkhya,
+    glyph: &lekha) -> songkhya {
+  jodi level < 0 { ferot 0; }
+  jodi level > 8 { ferot 0; }
+  dhoro a: songkhya = rsp_set_text(st, 19 + 2 * level,
+    20 + 2 * level, glyph);
+  ferot rtw_wset(st, 6, RAT_BAR_SET_CUSTOM);
+}
+
+// upstream symbols::bar presets. NINE_LEVELS is the
+// default set; THREE_LEVELS maps ticks 0..8 to
+// space, space, half, half, half, half, half, full,
+// full. CUSTOM and unknown kinds return 0 unchanged:
+// a custom set only enters through bar_set_custom_glyph.
+kaj rsp_set_bar_set(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == RAT_BAR_SET_NINE_LEVELS {
+    dhoro a0: songkhya = rsp_set_text(st, 19, 20, " ");
+    dhoro a1: songkhya = rsp_set_text(st, 21, 22, "▁");
+    dhoro a2: songkhya = rsp_set_text(st, 23, 24, "▂");
+    dhoro a3: songkhya = rsp_set_text(st, 25, 26, "▃");
+    dhoro a4: songkhya = rsp_set_text(st, 27, 28, "▄");
+    dhoro a5: songkhya = rsp_set_text(st, 29, 30, "▅");
+    dhoro a6: songkhya = rsp_set_text(st, 31, 32, "▆");
+    dhoro a7: songkhya = rsp_set_text(st, 33, 34, "▇");
+    dhoro a8: songkhya = rsp_set_text(st, 35, 36, "█");
+    ferot rtw_wset(st, 6, kind);
+  }
+  jodi kind == RAT_BAR_SET_THREE_LEVELS {
+    dhoro b0: songkhya = rsp_set_text(st, 19, 20, " ");
+    dhoro b1: songkhya = rsp_set_text(st, 21, 22, " ");
+    dhoro b2: songkhya = rsp_set_text(st, 23, 24, "▄");
+    dhoro b3: songkhya = rsp_set_text(st, 25, 26, "▄");
+    dhoro b4: songkhya = rsp_set_text(st, 27, 28, "▄");
+    dhoro b5: songkhya = rsp_set_text(st, 29, 30, "▄");
+    dhoro b6: songkhya = rsp_set_text(st, 31, 32, "▄");
+    dhoro b7: songkhya = rsp_set_text(st, 33, 34, "█");
+    dhoro b8: songkhya = rsp_set_text(st, 35, 36, "█");
+    ferot rtw_wset(st, 6, kind);
+  }
+  ferot 0;
+}
+
+kaj rsp_set_marker(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind < 0 { ferot 0; }
+  jodi kind > RAT_MARKER_CUSTOM { ferot 0; }
+  ferot rtw_wset(st, 7, kind);
+}
+
+kaj rsp_set_marker_custom(st: songkhya, cp: songkhya) -> songkhya {
+  jodi cp < 0 { ferot 0; }
+  jodi cp > 1114111 { ferot 0; }
+  jodi cp >= 55296 {
+    jodi cp <= 57343 { ferot 0; }
+  }
+  dhoro a: songkhya = rtw_wset(st, 8, cp);
+  ferot rtw_wset(st, 7, RAT_MARKER_CUSTOM);
+}
+
+// upstream defaults: no block, no data, automatic max,
+// NINE_LEVELS bar set, left-to-right, Bar marker,
+// absent symbol one space (symbols::shade::EMPTY),
+// all styles unset
+kaj rat_sparkline_new() -> Sparkline {
+  dhoro st: songkhya = rtw_buf(64);
+  dhoro a: songkhya = rtw_wset(st, 5, RAT_SPARKLINE_LEFT_TO_RIGHT);
+  dhoro b: songkhya = rtw_wset(st, 7, RAT_MARKER_BAR);
+  dhoro c: songkhya = rtw_wset(st, 8, 42);
+  dhoro d: songkhya = rtw_style_blank(st, 11);
+  dhoro e: songkhya = rtw_style_blank(st, 14);
+  dhoro f: songkhya = rsp_set_text(st, 17, 18, " ");
+  dhoro g: songkhya = rsp_set_bar_set(st, RAT_BAR_SET_NINE_LEVELS);
+  ferot Sparkline { st: st };
+}
+
+// explicit max if set, else the largest present value
+// over the whole dataset, else 1 (upstream unwrap_or)
+kaj rsp_effective_max(st: songkhya) -> songkhya {
+  jodi rtw_w(st, 4) == 1 { ferot rtw_w(st, 3); }
+  dhoro bodlano best: songkhya = 0 - 1;
+  dhoro n: songkhya = rtw_w(st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rtw_w(st, 0) + i * 48;
+    jodi rtw_w(rec, 0) == 1 {
+      jodi rtw_w(rec, 1) > best { best = rtw_w(rec, 1); }
+    }
+    i = i + 1;
+  }
+  jodi best < 0 { ferot 1; }
+  ferot best;
+}
+
+// upstream scale_height: 0 when max is 0, else
+// min(value * max_ticks / max, max_ticks) with floor
+// division, max_ticks = height * sub_rows. Upstream
+// multiplies in u128; here value and max are capped at
+// 1e15 and the product is divided bit by bit, so the
+// result is exact for any height: value >= max caps
+// to max_ticks outright, and below that the running
+// remainder stays under twice the cap.
+kaj rsp_scale(value: songkhya, max_h: songkhya, height: songkhya,
+    sub_rows: songkhya) -> songkhya {
+  jodi max_h == 0 { ferot 0; }
+  dhoro max_ticks: songkhya = height * sub_rows;
+  jodi value >= max_h { ferot max_ticks; }
+  dhoro bodlano pow: songkhya = 1;
+  jotokkhon pow * 2 <= max_ticks { pow = pow * 2; }
+  dhoro bodlano quot: songkhya = 0;
+  dhoro bodlano rem: songkhya = 0;
+  jotokkhon pow >= 1 {
+    quot = quot * 2;
+    rem = rem * 2;
+    jodi (max_ticks / pow) % 2 == 1 { rem = rem + value; }
+    quot = quot + rem / max_h;
+    rem = rem % max_h;
+    pow = pow / 2;
+  }
+  ferot quot;
+}
+
+// upstream cell_ticks: ticks falling in row j from the
+// bottom, clamp(total - j * sub_rows, 0, sub_rows)
+kaj rsp_cell_ticks(total: songkhya, j: songkhya,
+    sub_rows: songkhya) -> songkhya {
+  dhoro base: songkhya = j * sub_rows;
+  jodi total >= base + sub_rows { ferot sub_rows; }
+  jodi total <= base { ferot 0; }
+  ferot total - base;
+}
+
+// upstream column_pattern: bit (2 * row_from_top +
+// offset) for each filled sub-row, bars fill bottom-up
+kaj rsp_column_pattern(ticks: songkhya, sub_rows: songkhya,
+    offset: songkhya) -> songkhya {
+  dhoro bodlano pattern: songkhya = 0;
+  dhoro bodlano row: songkhya = 0;
+  jotokkhon row < ticks {
+    dhoro row_from_top: songkhya = sub_rows - 1 - row;
+    dhoro bodlano bit: songkhya = 1;
+    dhoro bodlano k: songkhya = 0;
+    jotokkhon k < 2 * row_from_top + offset {
+      bit = bit * 2;
+      k = k + 1;
+    }
+    pattern = pattern + bit;
+    row = row + 1;
+  }
+  ferot pattern;
+}
+
+// write ptr/len text into one cell with a style,
+// upstream cell.set_symbol + cell.set_style for the
+// single-width glyphs used here; a wide or multi-
+// codepoint glyph goes through Buffer.set_string and
+// spreads or leaves a skip cell instead of occupying
+// one cell as upstream (documented divergence, only
+// reachable through a custom bar glyph, a custom
+// marker codepoint or the absent symbol)
+kaj rsp_put_ptr(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    p: songkhya, len: songkhya, style: &Style) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, p, len);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot nxt;
+}
+
+kaj rsp_put_lit(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    glyph: &lekha, style: &Style) -> songkhya {
+  ferot buf.set_string(x, y, glyph, style);
+}
+
+// append one codepoint, UTF-8 encoded
+kaj rsp_jog_cp(out: &bodlano nijlekha, cp: songkhya) -> songkhya {
+  jodi cp < 128 {
+    dhoro a: bul = bait_jog(out, cp);
+    ferot 1;
+  }
+  jodi cp < 2048 {
+    dhoro b1: bul = bait_jog(out, 192 + cp / 64);
+    dhoro b2: bul = bait_jog(out, 128 + cp % 64);
+    ferot 2;
+  }
+  jodi cp < 65536 {
+    dhoro c1: bul = bait_jog(out, 224 + cp / 4096);
+    dhoro c2: bul = bait_jog(out, 128 + (cp / 64) % 64);
+    dhoro c3: bul = bait_jog(out, 128 + cp % 64);
+    ferot 3;
+  }
+  dhoro d1: bul = bait_jog(out, 240 + cp / 262144);
+  dhoro d2: bul = bait_jog(out, 128 + (cp / 4096) % 64);
+  dhoro d3: bul = bait_jog(out, 128 + (cp / 64) % 64);
+  dhoro d4: bul = bait_jog(out, 128 + cp % 64);
+  ferot 4;
+}
+
+kaj rsp_put_cp(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    cp: songkhya, style: &Style) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rsp_jog_cp(&bodlano tmp, cp);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot nxt;
+}
+
+// the pattern-th codepoint of a glyph table string
+kaj rsp_put_table(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    table: &lekha, pattern: songkhya, style: &Style) -> songkhya {
+  dhoro p: songkhya = rtw_lekha_ptr(table);
+  dhoro len: songkhya = table.doirgho();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano k: songkhya = 0;
+  jotokkhon i < len {
+    dhoro dec: songkhya = rtw_utf8_decode(p, len, i);
+    dhoro blen: songkhya = dec % 8;
+    jodi k == pattern {
+      ferot rsp_put_ptr(buf, x, y, p + i, blen, style);
+    }
+    i = i + blen;
+    k = k + 1;
+  }
+  ferot x;
+}
+
+// pixel glyph tables for the double-width markers, in
+// upstream row-major bit-pattern order (bit = x + 2 * y,
+// y = 0 is the top sub-row): the pattern is the index.
+// Quadrant 16 and sextant 64 glyphs fit one literal;
+// braille and octant are four 64-glyph chunks selected
+// by pattern / 64, indexed by pattern % 64.
+kaj rsp_put_pixel(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    marker_kind: songkhya, pattern: songkhya,
+    style: &Style) -> songkhya {
+  jodi marker_kind == RAT_MARKER_QUADRANT {
+    ferot rsp_put_table(buf, x, y, " ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█", pattern, style);
+  }
+  jodi marker_kind == RAT_MARKER_SEXTANT {
+    ferot rsp_put_table(buf, x, y, " 🬀🬁🬂🬃🬄🬅🬆🬇🬈🬉🬊🬋🬌🬍🬎🬏🬐🬑🬒🬓▌🬔🬕🬖🬗🬘🬙🬚🬛🬜🬝🬞🬟🬠🬡🬢🬣🬤🬥🬦🬧▐🬨🬩🬪🬫🬬🬭🬮🬯🬰🬱🬲🬳🬴🬵🬶🬷🬸🬹🬺🬻█", pattern, style);
+  }
+  jodi marker_kind == RAT_MARKER_BRAILLE {
+    jodi pattern / 64 == 0 {
+      ferot rsp_put_table(buf, x, y, "⠀⠁⠈⠉⠂⠃⠊⠋⠐⠑⠘⠙⠒⠓⠚⠛⠄⠅⠌⠍⠆⠇⠎⠏⠔⠕⠜⠝⠖⠗⠞⠟⠠⠡⠨⠩⠢⠣⠪⠫⠰⠱⠸⠹⠲⠳⠺⠻⠤⠥⠬⠭⠦⠧⠮⠯⠴⠵⠼⠽⠶⠷⠾⠿", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 1 {
+      ferot rsp_put_table(buf, x, y, "⡀⡁⡈⡉⡂⡃⡊⡋⡐⡑⡘⡙⡒⡓⡚⡛⡄⡅⡌⡍⡆⡇⡎⡏⡔⡕⡜⡝⡖⡗⡞⡟⡠⡡⡨⡩⡢⡣⡪⡫⡰⡱⡸⡹⡲⡳⡺⡻⡤⡥⡬⡭⡦⡧⡮⡯⡴⡵⡼⡽⡶⡷⡾⡿", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 2 {
+      ferot rsp_put_table(buf, x, y, "⢀⢁⢈⢉⢂⢃⢊⢋⢐⢑⢘⢙⢒⢓⢚⢛⢄⢅⢌⢍⢆⢇⢎⢏⢔⢕⢜⢝⢖⢗⢞⢟⢠⢡⢨⢩⢢⢣⢪⢫⢰⢱⢸⢹⢲⢳⢺⢻⢤⢥⢬⢭⢦⢧⢮⢯⢴⢵⢼⢽⢶⢷⢾⢿", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 3 {
+      ferot rsp_put_table(buf, x, y, "⣀⣁⣈⣉⣂⣃⣊⣋⣐⣑⣘⣙⣒⣓⣚⣛⣄⣅⣌⣍⣆⣇⣎⣏⣔⣕⣜⣝⣖⣗⣞⣟⣠⣡⣨⣩⣢⣣⣪⣫⣰⣱⣸⣹⣲⣳⣺⣻⣤⣥⣬⣭⣦⣧⣮⣯⣴⣵⣼⣽⣶⣷⣾⣿", pattern % 64, style);
+    }
+  }
+  jodi marker_kind == RAT_MARKER_OCTANT {
+    jodi pattern / 64 == 0 {
+      ferot rsp_put_table(buf, x, y, " 𜺨𜺫🮂𜴀▘𜴁𜴂𜴃𜴄▝𜴅𜴆𜴇𜴈▀𜴉𜴊𜴋𜴌🯦𜴍𜴎𜴏𜴐𜴑𜴒𜴓𜴔𜴕𜴖𜴗𜴘𜴙𜴚𜴛𜴜𜴝𜴞𜴟🯧𜴠𜴡𜴢𜴣𜴤𜴥𜴦𜴧𜴨𜴩𜴪𜴫𜴬𜴭𜴮𜴯𜴰𜴱𜴲𜴳𜴴𜴵🮅", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 1 {
+      ferot rsp_put_table(buf, x, y, "𜺣𜴶𜴷𜴸𜴹𜴺𜴻𜴼𜴽𜴾𜴿𜵀𜵁𜵂𜵃𜵄▖𜵅𜵆𜵇𜵈▌𜵉𜵊𜵋𜵌▞𜵍𜵎𜵏𜵐▛𜵑𜵒𜵓𜵔𜵕𜵖𜵗𜵘𜵙𜵚𜵛𜵜𜵝𜵞𜵟𜵠𜵡𜵢𜵣𜵤𜵥𜵦𜵧𜵨𜵩𜵪𜵫𜵬𜵭𜵮𜵯𜵰", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 2 {
+      ferot rsp_put_table(buf, x, y, "𜺠𜵱𜵲𜵳𜵴𜵵𜵶𜵷𜵸𜵹𜵺𜵻𜵼𜵽𜵾𜵿𜶀𜶁𜶂𜶃𜶄𜶅𜶆𜶇𜶈𜶉𜶊𜶋𜶌𜶍𜶎𜶏▗𜶐𜶑𜶒𜶓▚𜶔𜶕𜶖𜶗▐𜶘𜶙𜶚𜶛▜𜶜𜶝𜶞𜶟𜶠𜶡𜶢𜶣𜶤𜶥𜶦𜶧𜶨𜶩𜶪𜶫", pattern % 64, style);
+    }
+    nahole jodi pattern / 64 == 3 {
+      ferot rsp_put_table(buf, x, y, "▂𜶬𜶭𜶮𜶯𜶰𜶱𜶲𜶳𜶴𜶵𜶶𜶷𜶸𜶹𜶺𜶻𜶼𜶽𜶾𜶿𜷀𜷁𜷂𜷃𜷄𜷅𜷆𜷇𜷈𜷉𜷊𜷋𜷌𜷍𜷎𜷏𜷐𜷑𜷒𜷓𜷔𜷕𜷖𜷗𜷘𜷙𜷚▄𜷛𜷜𜷝𜷞▙𜷟𜷠𜷡𜷢▟𜷣▆𜷤𜷥█", pattern % 64, style);
+    }
+  }
+  ferot x;
+}
+
+// widget style patched under one bar's own style
+// (upstream self.style.patch(item.style)); a bar with
+// no style patches the default style, a no-op
+kaj rsp_bar_style(st: songkhya, rec: songkhya) -> Style {
+  // rt_style_patch_buf directly: returning base.patch(&own)
+  // trips the drop checker (borrow stored in a droppable
+  // return value), CI 51227026428
+  dhoro base: Style = rtw_style_at(st, 11);
+  jodi rtw_w(rec, 2) == 1 {
+    dhoro own: Style = rtw_style_at(rec, 3);
+    ferot Style { st: rt_style_patch_buf(base.st, own.st) };
+  }
+  dhoro blank: Style = rat_style_new();
+  ferot Style { st: rt_style_patch_buf(base.st, blank.st) };
+}
+
+// upstream render_absent_column: every row of the
+// column takes the absent symbol, styled widget style
+// patched under the absent style
+kaj rsp_absent_column(st: songkhya, buf: &bodlano Buffer,
+    x: songkhya, inner: &Rect) -> songkhya {
+  dhoro base: Style = rtw_style_at(st, 11);
+  dhoro absent: Style = rtw_style_at(st, 14);
+  dhoro eff: Style = base.patch(&absent);
+  dhoro bodlano y: songkhya = inner.y();
+  jotokkhon y < inner.bottom() {
+    dhoro z: songkhya = rsp_put_ptr(buf, x, y,
+      rtw_w(st, 17), rtw_w(st, 18), &eff);
+    y = y + 1;
+  }
+  ferot 1;
+}
+
+// upstream set_single_width_cell, by marker kind; the
+// Bar arm is symbol_for_height over the stored glyphs
+// (ticks past 8 read as full, as upstream's catch-all)
+kaj rsp_single_cell(st: songkhya, buf: &bodlano Buffer,
+    x: songkhya, y: songkhya, ticks: songkhya,
+    style: &Style) -> songkhya {
+  dhoro marker_kind: songkhya = rtw_w(st, 7);
+  jodi marker_kind == RAT_MARKER_HALF_BLOCK {
+    jodi ticks == 0 { ferot rsp_put_lit(buf, x, y, " ", style); }
+    jodi ticks == 1 { ferot rsp_put_lit(buf, x, y, "▄", style); }
+    ferot rsp_put_lit(buf, x, y, "█", style);
+  }
+  jodi marker_kind == RAT_MARKER_BLOCK {
+    jodi ticks > 0 { ferot rsp_put_lit(buf, x, y, "█", style); }
+    ferot rsp_put_lit(buf, x, y, " ", style);
+  }
+  jodi marker_kind == RAT_MARKER_DOT {
+    jodi ticks > 0 { ferot rsp_put_lit(buf, x, y, "•", style); }
+    ferot rsp_put_lit(buf, x, y, " ", style);
+  }
+  jodi marker_kind == RAT_MARKER_CUSTOM {
+    jodi ticks > 0 {
+      ferot rsp_put_cp(buf, x, y, rtw_w(st, 8), style);
+    }
+    ferot rsp_put_lit(buf, x, y, " ", style);
+  }
+  dhoro bodlano level: songkhya = ticks;
+  jodi level < 0 { level = 0; }
+  jodi level > 8 { level = 8; }
+  ferot rsp_put_ptr(buf, x, y, rtw_w(st, 19 + level * 2),
+    rtw_w(st, 20 + level * 2), style);
+}
+
+// upstream render_single_width: the first
+// min(width, data) items, one column each, from the
+// left edge left-to-right and from the right edge
+// right-to-left; every row of a drawn column written
+kaj rsp_render_single(st: songkhya, buf: &bodlano Buffer,
+    inner: &Rect, max_h: songkhya, sub_rows: songkhya) -> songkhya {
+  dhoro count: songkhya = rtw_min(inner.width(), rtw_w(st, 1));
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < count {
+    dhoro bodlano x: songkhya = inner.x() + i;
+    jodi rtw_w(st, 5) == RAT_SPARKLINE_RIGHT_TO_LEFT {
+      x = inner.right() - i - 1;
+    }
+    dhoro rec: songkhya = rtw_w(st, 0) + i * 48;
+    jodi rtw_w(rec, 0) == 1 {
+      dhoro total: songkhya = rsp_scale(rtw_w(rec, 1), max_h,
+        inner.height(), sub_rows);
+      dhoro eff: Style = rsp_bar_style(st, rec);
+      dhoro bodlano j: songkhya = 0;
+      jotokkhon j < inner.height() {
+        dhoro y: songkhya = inner.bottom() - 1 - j;
+        dhoro ticks: songkhya = rsp_cell_ticks(total, j, sub_rows);
+        dhoro z: songkhya = rsp_single_cell(st, buf, x, y, ticks, &eff);
+        j = j + 1;
+      }
+    } nahole {
+      dhoro z2: songkhya = rsp_absent_column(st, buf, x, inner);
+    }
+    i = i + 1;
+  }
+  ferot 1;
+}
+
+// one double-width sub-column: ticks for the item at
+// index i, 0 when the item is absent or out of range
+kaj rsp_item_ticks(st: songkhya, i: songkhya, max_h: songkhya,
+    height: songkhya, sub_rows: songkhya) -> songkhya {
+  dhoro rec: songkhya = rsp_rec_at(st, i);
+  jodi rec == 0 { ferot 0; }
+  jodi rtw_w(rec, 0) == 0 { ferot 0; }
+  ferot rsp_scale(rtw_w(rec, 1), max_h, height, sub_rows);
+}
+
+kaj rsp_item_present(st: songkhya, i: songkhya) -> bul {
+  dhoro rec: songkhya = rsp_rec_at(st, i);
+  jodi rec == 0 { ferot mittha; }
+  jodi rtw_w(rec, 0) == 1 { ferot sotto; }
+  ferot mittha;
+}
+
+// upstream render_double_width: two items per column,
+// the first 2 * width items; right-to-left the right
+// sub-column takes the earlier index so data still
+// progresses right to left inside the cell. A column
+// with no item at all is left untouched; a column with
+// no present item is an absent column; otherwise the
+// cell style is the right-hand present item's, else
+// the left-hand one's (an absent item never overrides
+// a visible one, and an unstyled right item does not
+// inherit the left item's style).
+kaj rsp_render_double(st: songkhya, buf: &bodlano Buffer,
+    inner: &Rect, max_h: songkhya, sub_rows: songkhya) -> songkhya {
+  dhoro bodlano col: songkhya = 0;
+  jotokkhon col < inner.width() {
+    dhoro x: songkhya = inner.x() + col;
+    dhoro bodlano idx_left: songkhya = 2 * col;
+    dhoro bodlano idx_right: songkhya = 2 * col + 1;
+    jodi rtw_w(st, 5) == RAT_SPARKLINE_RIGHT_TO_LEFT {
+      dhoro dist: songkhya = inner.width() - 1 - col;
+      idx_left = 2 * dist + 1;
+      idx_right = 2 * dist;
+    }
+    dhoro left_rec: songkhya = rsp_rec_at(st, idx_left);
+    dhoro right_rec: songkhya = rsp_rec_at(st, idx_right);
+    dhoro bodlano drawn: songkhya = 1;
+    jodi left_rec == 0 {
+      jodi right_rec == 0 { drawn = 0; }
+    }
+    jodi drawn == 1 {
+      dhoro left_present: bul = rsp_item_present(st, idx_left);
+      dhoro right_present: bul = rsp_item_present(st, idx_right);
+      jodi left_present == mittha {
+        jodi right_present == mittha {
+          dhoro z0: songkhya = rsp_absent_column(st, buf, x, inner);
+          drawn = 2;
+        }
+      }
+      jodi drawn == 1 {
+        dhoro ticks_left: songkhya = rsp_item_ticks(st, idx_left,
+          max_h, inner.height(), sub_rows);
+        dhoro ticks_right: songkhya = rsp_item_ticks(st, idx_right,
+          max_h, inner.height(), sub_rows);
+        dhoro bodlano style_rec: songkhya = left_rec;
+        jodi right_present { style_rec = right_rec; }
+        dhoro eff: Style = rsp_bar_style(st, style_rec);
+        dhoro bodlano j: songkhya = 0;
+        jotokkhon j < inner.height() {
+          dhoro y: songkhya = inner.bottom() - 1 - j;
+          dhoro pattern: songkhya =
+            rsp_column_pattern(rsp_cell_ticks(ticks_left, j, sub_rows),
+              sub_rows, 0)
+            + rsp_column_pattern(rsp_cell_ticks(ticks_right, j, sub_rows),
+              sub_rows, 1);
+          dhoro z: songkhya = rsp_put_pixel(buf, x, y, rtw_w(st, 7),
+            pattern, &eff);
+          j = j + 1;
+        }
+      }
+    }
+    col = col + 1;
+  }
+  ferot 1;
+}
+
+// upstream Widget::render + render_sparkline: clip to
+// the buffer (empty: return 0), render the block over
+// the clipped area and draw inside it; an empty inner
+// area or empty data still returns 1. The widget style
+// is not applied to the whole area, only per drawn
+// cell. Marker dispatch is upstream's: Braille and
+// Octant 4 sub-rows, Sextant 3, Quadrant 2 (all
+// double-width), HalfBlock 2, Block/Dot/Custom 1, Bar
+// 8 (single-width). The bar set is read only by Bar.
+kaj rsp_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
+  jodi rtw_w(st, 10) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 9) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro max_h: songkhya = rsp_effective_max(st);
+  dhoro marker_kind: songkhya = rtw_w(st, 7);
+  jodi marker_kind == RAT_MARKER_BRAILLE {
+    ferot rsp_render_double(st, buf, &inner, max_h, 4);
+  }
+  jodi marker_kind == RAT_MARKER_OCTANT {
+    ferot rsp_render_double(st, buf, &inner, max_h, 4);
+  }
+  jodi marker_kind == RAT_MARKER_SEXTANT {
+    ferot rsp_render_double(st, buf, &inner, max_h, 3);
+  }
+  jodi marker_kind == RAT_MARKER_QUADRANT {
+    ferot rsp_render_double(st, buf, &inner, max_h, 2);
+  }
+  jodi marker_kind == RAT_MARKER_HALF_BLOCK {
+    ferot rsp_render_single(st, buf, &inner, max_h, 2);
+  }
+  jodi marker_kind == RAT_MARKER_BLOCK {
+    ferot rsp_render_single(st, buf, &inner, max_h, 1);
+  }
+  jodi marker_kind == RAT_MARKER_DOT {
+    ferot rsp_render_single(st, buf, &inner, max_h, 1);
+  }
+  jodi marker_kind == RAT_MARKER_CUSTOM {
+    ferot rsp_render_single(st, buf, &inner, max_h, 1);
+  }
+  ferot rsp_render_single(st, buf, &inner, max_h, 8);
+}
+
+kaj rat_sparkline_render(spark: &Sparkline, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rsp_render(spark.st, buf, area);
+}
+
+// ---- sparkline aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1 law; type and method names stay English).
+kaj rat_sparkline_notun() -> Sparkline { ferot rat_sparkline_new(); }
+কাজ রাট_স্পার্কলাইন_নতুন() -> Sparkline { ferot rat_sparkline_new(); }
+kaj rat_sparkline_anko(spark: &Sparkline, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_sparkline_render(spark, buf, area);
+}
+কাজ রাট_স্পার্কলাইন_লেখা_করো(spark: &Sparkline, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_sparkline_render(spark, buf, area);
+}
+kaj rat_sparkline_bar_notun(value: songkhya) -> SparklineBar {
+  ferot rat_sparkline_bar_new(value);
+}
+কাজ রাট_স্পার্কলাইন_বার_নতুন(value: songkhya) -> SparklineBar {
+  ferot rat_sparkline_bar_new(value);
+}
+kaj rat_sparkline_bar_onuposthit() -> SparklineBar {
+  ferot rat_sparkline_bar_absent();
+}
+কাজ রাট_স্পার্কলাইন_বার_অনুপস্থিত() -> SparklineBar {
+  ferot rat_sparkline_bar_absent();
+}
+kaj rat_sparkline_bar_style_kora(value: songkhya,
+    s: &Style) -> SparklineBar {
+  ferot rat_sparkline_bar_styled(value, s);
+}
+কাজ রাট_স্পার্কলাইন_বার_স্টাইল_করা(value: songkhya,
+    s: &Style) -> SparklineBar {
+  ferot rat_sparkline_bar_styled(value, s);
+}
+

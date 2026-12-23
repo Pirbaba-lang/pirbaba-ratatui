@@ -1,5 +1,34 @@
 # Changelog
 
+## 0.10.0
+
+Step 10: structural — module split before the CL52
+cap bites, plus style-storage widening, on released
+Pirbaba 0.13.1.
+
+- Module split: src/lib.prr (825,197 bytes, ~175 KB
+  of headroom under the ~1 MiB per-module cap) is now
+  a splice over src/ratatui/*.prr in original source
+  order (core, layout, style, buffer, widgets, block,
+  terminal, list, table, tabs, scrollbar, gauge,
+  sparkline, barchart, canvas, chart, backend,
+  events, fill_logo, calendar, aliases). Largest
+  module canvas.prr ~128 KB (world-map data); every
+  module is under 300 KB. Consumer API unchanged:
+  `byabohar ratatui;` brings in the same names in the
+  same order (impls stay hoisted in widgets.prr, RT1).
+- Style-storage widening: widget-stored styles were
+  fg/bg/effective-modifier triples and dropped
+  sub_modifier and underline colour. The third word
+  now packs add_modifier (bits 0..15), sub_modifier
+  (bits 16..31) and underline colour + 1 (bits 32..),
+  lossless for every colour encoding, so every widget
+  layout keeps its offsets while stored styles keep
+  the full Style. Block titles, List item patch,
+  LineGauge gauge_style, calendar style patching,
+  Paragraph grapheme records and Chart original style
+  carry the packed word end to end.
+
 ## 0.9.0
 
 Step 9: parity hardening (Table and Tabs partial ->

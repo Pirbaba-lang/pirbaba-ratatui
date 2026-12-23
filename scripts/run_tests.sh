@@ -57,7 +57,7 @@ check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 
 check "scenes header"   0 "SCENE plain-title 20x5" - tools/scenes/ratatui-scenes
 check "scenes last"     0 "SCENE sparkline-bars" - tools/scenes/ratatui-scenes
 check "scenes bytes first" 0 "BYTESCENE bytes-plain" - tools/scenes/ratatui-scenes
-check "scenes bytes last"  0 "BYTESCENE bytes-viewport-fixed" - tools/scenes/ratatui-scenes
+check "scenes bytes last"  0 "BYTESCENE bytes-sub-modifier" - tools/scenes/ratatui-scenes
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

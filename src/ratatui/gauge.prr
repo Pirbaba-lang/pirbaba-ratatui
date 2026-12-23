@@ -1,0 +1,572 @@
+// pirbaba-ratatui internal module: gauge
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= Gauge / LineGauge =================
+// ================= gauge / line gauge =================
+// Gauge and LineGauge, following upstream ratatui
+// 0.30.2 ratatui-widgets/src/gauge.rs (render /
+// render_gauge / get_unicode_block and the LineGauge
+// render) and symbols::line / symbols::block, no Rust
+// source copied. Handle structs, word-buffer storage,
+// rtg_ internal prefix (layouts at the kathamo
+// declarations). Setters mutate in place and return 1
+// (0 only for an unknown line-set kind).
+//
+// Upstream surface notes (0.30.2): Gauge has percent,
+// ratio, label (Span), gauge_style, style, use_unicode
+// and block -- no filled/unfilled symbol setters and no
+// getters. LineGauge has ratio (no percent), label
+// (Line), filled_symbol, unfilled_symbol, filled_style,
+// unfilled_style, style and block, plus the deprecated
+// line_set (since 0.30.0) and gauge_style (since
+// 0.27.0), both kept here for parity. percent on
+// LineGauge, get_ratio/get_percent on both, and
+// label_style on both are documented extensions.
+//
+// Clamping divergence: upstream percent/ratio assert
+// (panic) outside 0..=100 / 0.0..=1.0. Here percent
+// clamps to 0..=100 and ratio clamps to 0.0..=1.0, with
+// NaN read as 0.0 and -0.0 normalised to 0.0, matching
+// this library's other clamping setters. Render math
+// then follows upstream exactly for every stored ratio.
+//
+// Ratio storage: word 0 of both widgets holds the
+// doshomik64 bit pattern (doshomik64_bit /
+// bit_doshomik64, wrapped in onirapod like the syn/clap
+// precedent).
+
+// clamp a ratio into 0.0..=1.0; NaN becomes 0.0
+kaj rtg_clamp_ratio(value: doshomik64) -> doshomik64 {
+  jodi value != value { ferot 0.0; }
+  jodi value <= 0.0 { ferot 0.0; }
+  jodi value >= 1.0 { ferot 1.0; }
+  ferot value;
+}
+
+kaj rtg_set_ratio(st: songkhya, value: doshomik64) -> songkhya {
+  dhoro clamped: doshomik64 = rtg_clamp_ratio(value);
+  dhoro bodlano bits: songkhya = 0;
+  onirapod { bits = doshomik64_bit(clamped); }
+  ferot rtw_wset(st, 0, bits);
+}
+
+kaj rtg_ratio_of(st: songkhya) -> doshomik64 {
+  dhoro bits: songkhya = rtw_w(st, 0);
+  onirapod { ferot bit_doshomik64(bits); }
+  ferot 0.0;
+}
+
+// percent clamps to 0..=100; the stored ratio is
+// percent / 100 in doshomik64, as upstream
+kaj rtg_set_percent(st: songkhya, p: songkhya) -> songkhya {
+  dhoro clamped: songkhya = rtw_min(rtw_max(p, 0), 100);
+  dhoro value: doshomik64 = rupantor::<doshomik64>(clamped) / 100.0;
+  ferot rtg_set_ratio(st, value);
+}
+
+// floor for a non-negative value: the cast truncates
+// toward zero, which is floor on this domain
+kaj rtg_floor(value: doshomik64) -> songkhya {
+  jodi value <= 0.0 { ferot 0; }
+  ferot rupantor::<songkhya>(value);
+}
+
+// round to nearest, halves away from zero (Rust
+// f64::round), for a non-negative value. The fractional
+// part is compared directly instead of floor(x + 0.5),
+// which would round the largest double below 0.5 up to
+// 1 through addition rounding.
+kaj rtg_round(value: doshomik64) -> songkhya {
+  dhoro whole: songkhya = rtg_floor(value);
+  dhoro frac: doshomik64 = value - rupantor::<doshomik64>(whole);
+  jodi frac >= 0.5 { ferot whole + 1; }
+  ferot whole;
+}
+
+// round to nearest, halves to even, for a non-negative
+// value: Rust float formatting ({:3.0} in the LineGauge
+// default label) rounds ties to even, unlike f64::round
+kaj rtg_round_even(value: doshomik64) -> songkhya {
+  dhoro whole: songkhya = rtg_floor(value);
+  dhoro frac: doshomik64 = value - rupantor::<doshomik64>(whole);
+  jodi frac > 0.5 { ferot whole + 1; }
+  jodi frac == 0.5 {
+    jodi whole % 2 == 1 { ferot whole + 1; }
+  }
+  ferot whole;
+}
+
+// round(ratio * 100) with f64::round semantics: the
+// Gauge default label number and get_percent
+kaj rtg_percent_of(st: songkhya) -> songkhya {
+  ferot rtg_round(rtg_ratio_of(st) * 100.0);
+}
+
+// store a dup of text at words pidx/lidx; returns 1
+kaj rtg_set_text(st: songkhya, pidx: songkhya, lidx: songkhya,
+    text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, pidx, rtw_dup_lekha(text));
+  dhoro b: songkhya = rtw_wset(st, lidx, text.doirgho());
+  ferot 1;
+}
+
+// display width of the text stored at words pidx/lidx
+kaj rtg_text_width(st: songkhya, pidx: songkhya, lidx: songkhya) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(st, pidx), rtw_w(st, lidx));
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro w: songkhya = rat_str_width(view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot w;
+}
+
+// write the text stored at words pidx/lidx into one cell
+// with the given style, upstream set_symbol + set_style
+// for a single-width glyph (a wider or multi-codepoint
+// symbol advances per codepoint through set_string,
+// where upstream stores the whole symbol in one cell;
+// documented divergence, as for Scrollbar glyphs)
+kaj rtg_put_text(st: songkhya, buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, pidx: songkhya, lidx: songkhya,
+    style: &Style) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_w(st, pidx), rtw_w(st, lidx));
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot nxt;
+}
+
+// a Style carrying exactly fg/bg and no modifier: patching
+// it over a cell replaces fg/bg and leaves the modifier
+// the earlier set_style applied, upstream set_fg/set_bg
+kaj rtg_fg_bg_style(fg: songkhya, bg: songkhya) -> Style {
+  dhoro bodlano s: Style = rat_style_new();
+  dhoro a: songkhya = s.fg(fg);
+  dhoro b: songkhya = s.bg(bg);
+  ferot s;
+}
+
+// upstream gauge_style.fg.unwrap_or(Color::Reset): an
+// unset word (-1) reads as RESET, a set color as itself
+kaj rtg_or_reset(color: songkhya) -> songkhya {
+  jodi color == 0 - 1 { ferot RAT_COLOR_RESET; }
+  ferot color;
+}
+
+kaj rtg_set_label_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro a: songkhya = rtg_set_text(st, 10, 11, text);
+  ferot rtw_wset(st, 12, 1);
+}
+
+// label_span copies the span text and style (upstream
+// stores the Span itself)
+kaj rtg_set_label_span(st: songkhya, span: &Span) -> songkhya {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro ok: bul = span.content(&bodlano tmp);
+  dhoro len: songkhya = nijlekha_doirgho(&tmp);
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+  dhoro owned: songkhya = rtw_dup(ptr, len);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  dhoro a: songkhya = rtw_wset(st, 10, owned);
+  dhoro b: songkhya = rtw_wset(st, 11, len);
+  dhoro span_style: Style = span.style();
+  dhoro c: songkhya = rtw_style_store(st, 13, &span_style);
+  ferot rtw_wset(st, 12, 1);
+}
+
+kaj rtg_set_label_line_text(st: songkhya, text: &lekha) -> songkhya {
+  dhoro line: Line = rat_line_from(text);
+  dhoro a: songkhya = rtw_wset(st, 16, line.st);
+  ferot rtw_wset(st, 17, 1);
+}
+
+// deprecated upstream LineGauge gauge_style: filled is
+// the style with fg kept (Reset when unset) and bg
+// Reset, unfilled is the style with the old bg as fg
+// (Reset when unset) and bg Reset; add/sub modifiers
+// and underline colour carry over in the packed word
+kaj rtg_line_gauge_style(st: songkhya, s: &Style) -> songkhya {
+  dhoro a: songkhya = rtw_style_store(st, 6, s);
+  dhoro b: songkhya = rtw_wset(st, 6, rtg_or_reset(s.fg_color()));
+  dhoro c: songkhya = rtw_wset(st, 7, RAT_COLOR_RESET);
+  dhoro d: songkhya = rtw_style_store(st, 9, s);
+  dhoro e: songkhya = rtw_wset(st, 9, rtg_or_reset(s.bg_color()));
+  dhoro f: songkhya = rtw_wset(st, 10, RAT_COLOR_RESET);
+  ferot 1;
+}
+
+// deprecated upstream line_set: both symbols take the
+// set's horizontal glyph. Unknown kind returns 0 and
+// changes nothing.
+kaj rtg_apply_glyph(st: songkhya, glyph: &lekha) -> songkhya {
+  dhoro a: songkhya = rtg_set_text(st, 12, 13, glyph);
+  ferot rtg_set_text(st, 14, 15, glyph);
+}
+
+kaj rtg_apply_line_set(st: songkhya, kind: songkhya) -> songkhya {
+  jodi kind == RAT_LINE_SET_NORMAL { ferot rtg_apply_glyph(st, "─"); }
+  jodi kind == RAT_LINE_SET_ROUNDED { ferot rtg_apply_glyph(st, "─"); }
+  jodi kind == RAT_LINE_SET_DOUBLE { ferot rtg_apply_glyph(st, "═"); }
+  jodi kind == RAT_LINE_SET_THICK { ferot rtg_apply_glyph(st, "━"); }
+  jodi kind == RAT_LINE_SET_LIGHT_DOUBLE_DASHED {
+    ferot rtg_apply_glyph(st, "╌");
+  }
+  jodi kind == RAT_LINE_SET_HEAVY_DOUBLE_DASHED {
+    ferot rtg_apply_glyph(st, "╍");
+  }
+  jodi kind == RAT_LINE_SET_LIGHT_TRIPLE_DASHED {
+    ferot rtg_apply_glyph(st, "┄");
+  }
+  jodi kind == RAT_LINE_SET_HEAVY_TRIPLE_DASHED {
+    ferot rtg_apply_glyph(st, "┅");
+  }
+  jodi kind == RAT_LINE_SET_LIGHT_QUADRUPLE_DASHED {
+    ferot rtg_apply_glyph(st, "┈");
+  }
+  jodi kind == RAT_LINE_SET_HEAVY_QUADRUPLE_DASHED {
+    ferot rtg_apply_glyph(st, "┉");
+  }
+  ferot 0;
+}
+
+// upstream Gauge::default: ratio 0, no label, no unicode,
+// blank styles, no block
+kaj rat_gauge_new() -> Gauge {
+  dhoro st: songkhya = rtw_buf(24);
+  dhoro a: songkhya = rtw_style_blank(st, 4);
+  dhoro b: songkhya = rtw_style_blank(st, 7);
+  dhoro c: songkhya = rtw_style_blank(st, 13);
+  ferot Gauge { st: st };
+}
+
+// upstream LineGauge::default: ratio 0, no label, both
+// symbols the NORMAL horizontal glyph, blank styles,
+// no block
+kaj rat_line_gauge_new() -> LineGauge {
+  dhoro st: songkhya = rtw_buf(32);
+  dhoro a: songkhya = rtw_style_blank(st, 3);
+  dhoro b: songkhya = rtw_style_blank(st, 6);
+  dhoro c: songkhya = rtw_style_blank(st, 9);
+  dhoro d: songkhya = rtw_style_blank(st, 18);
+  dhoro e: songkhya = rtg_set_text(st, 12, 13, "─");
+  dhoro f: songkhya = rtg_set_text(st, 14, 15, "─");
+  ferot LineGauge { st: st };
+}
+
+// render the Gauge label (explicit text or the default
+// percentage) clipped to clip_w columns at (x, y);
+// returns the width written. The default label is
+// format!("{}%", round(ratio * 100)) upstream, unstyled;
+// an explicit label carries the stored label style.
+// Clipping is rtw_render_clip, upstream set_span with
+// max_width = the clamped label width.
+kaj rtg_gauge_label(st: songkhya, buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, clip_w: songkhya) -> songkhya {
+  jodi rtw_w(st, 12) == 1 {
+    dhoro label_style: Style = rtw_style_at(st, 13);
+    ferot rtw_render_clip(buf, x, y, rtw_w(st, 10), rtw_w(st, 11),
+      0, clip_w, &label_style);
+  }
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro a: songkhya = rtw_jog_num(&bodlano tmp, rtg_percent_of(st));
+  dhoro b: songkhya = rtw_jog(&bodlano tmp, "%");
+  dhoro len: songkhya = nijlekha_doirgho(&tmp);
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+  dhoro owned: songkhya = rtw_dup(ptr, len);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  dhoro blank: Style = rat_style_new();
+  ferot rtw_render_clip(buf, x, y, owned, len, 0, clip_w, &blank);
+}
+
+// width of the label rtg_gauge_label would write before
+// clipping (upstream label.width())
+kaj rtg_gauge_label_width(st: songkhya) -> songkhya {
+  jodi rtw_w(st, 12) == 1 {
+    ferot rtg_text_width(st, 10, 11);
+  }
+  dhoro pct: songkhya = rtg_percent_of(st);
+  dhoro bodlano digits: songkhya = 1;
+  jodi pct >= 10 { digits = 2; }
+  jodi pct >= 100 { digits = 3; }
+  ferot digits + 1;
+}
+
+// upstream Gauge render + render_gauge, step for step:
+// intersect with the buffer (empty: return 0), apply the
+// base style to the whole clipped area, render the block
+// over it, then the bar in the block inner area. An
+// empty inner area returns 1 with the block drawn, as
+// Tabs does. In the inner area: gauge_style patches
+// every cell first (so unfilled cells keep their symbol
+// under the gauge style); the filled width is
+// width * ratio, ending at floor(filled) with unicode
+// or round(filled) without; filled cells take the full
+// block glyph with fg/bg forced to the gauge fg/bg (or
+// Reset when unset), except the label cells on the
+// label row, which take a space with fg/bg swapped so
+// the label, patched over them last, reads inverted
+// against the bar. The label is centered: clamped width
+// min(area width, label width), column
+// left + (width - clamped) / 2, row top + height / 2.
+// With unicode and ratio < 1, the cell at the filled
+// end takes the eighths block for round(frac * 8) when
+// that is 1..=8 (8 is the full block), symbol only, so
+// its style stays the gauge style; a 0 level leaves the
+// cell untouched. The label renders last and overwrites
+// any partial block under it.
+kaj rtg_gauge_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro base_style: Style = rtw_style_at(st, 4);
+  dhoro ss: songkhya = buf.set_style(&clipped, &base_style);
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
+  jodi rtw_w(st, 3) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 2) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro gauge_style: Style = rtw_style_at(st, 7);
+  dhoro gs: songkhya = buf.set_style(&inner, &gauge_style);
+  dhoro ratio: doshomik64 = rtg_ratio_of(st);
+  dhoro label_w: songkhya = rtg_gauge_label_width(st);
+  dhoro clamped_w: songkhya = rtw_min(inner.width(), label_w);
+  dhoro label_col: songkhya = inner.x() + (inner.width() - clamped_w) / 2;
+  dhoro label_row: songkhya = inner.y() + inner.height() / 2;
+  dhoro filled: doshomik64 = rupantor::<doshomik64>(inner.width()) * ratio;
+  dhoro bodlano end: songkhya = inner.x();
+  jodi rtw_w(st, 1) == 1 {
+    end = inner.x() + rtg_floor(filled);
+  } nahole {
+    end = inner.x() + rtg_round(filled);
+  }
+  dhoro filled_style: Style = rtg_fg_bg_style(
+    rtg_or_reset(rtw_w(st, 7)), rtg_or_reset(rtw_w(st, 8)));
+  dhoro label_cell_style: Style = rtg_fg_bg_style(
+    rtg_or_reset(rtw_w(st, 8)), rtg_or_reset(rtw_w(st, 7)));
+  dhoro bodlano y: songkhya = inner.y();
+  jotokkhon y < inner.bottom() {
+    dhoro bodlano x: songkhya = inner.x();
+    jotokkhon x < end {
+      dhoro bodlano in_label: songkhya = 0;
+      jodi y == label_row {
+        jodi x >= label_col {
+          // 0.30.2 off-by-one, pinned: the cell just past
+          // the label is also an inverted space (upstream
+          // main later changed > to >=; oracle is 0.30.2)
+          jodi x <= label_col + clamped_w { in_label = 1; }
+        }
+      }
+      jodi in_label == 1 {
+        dhoro z1: songkhya = buf.set_string(x, y, " ", &label_cell_style);
+      } nahole {
+        dhoro z2: songkhya = buf.set_string(x, y, "█", &filled_style);
+      }
+      x = x + 1;
+    }
+    jodi rtw_w(st, 1) == 1 {
+      jodi ratio < 1.0 {
+        jodi end < inner.right() {
+          dhoro frac: doshomik64 = filled
+            - rupantor::<doshomik64>(rtg_floor(filled));
+          dhoro level: songkhya = rtg_round(frac * 8.0);
+          jodi level >= 1 {
+            jodi level <= 8 {
+              dhoro bodlano tmp: nijlekha = nijlekha_notun();
+              dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+              dhoro ok: bul = rat_symbol_block(level, &bodlano tmp);
+              dhoro view: &lekha = nijlekha_lekha(&tmp);
+              dhoro blank: Style = rat_style_new();
+              dhoro z3: songkhya = buf.set_string(end, y, view, &blank);
+              dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+            }
+          }
+        }
+      }
+    }
+    y = y + 1;
+  }
+  dhoro lw: songkhya = rtg_gauge_label(st, buf, label_col, label_row,
+    clamped_w);
+  ferot 1;
+}
+
+kaj rat_gauge_render(gauge: &Gauge, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rtg_gauge_render(gauge.st, buf, area);
+}
+
+// render one label Line at (x, y), clipped to clip_w
+// columns; returns the width written. Spans in order,
+// effective style is the line style patched under the
+// optional label_style extension patched under each span
+// style, alignment ignored (upstream Buffer::set_line).
+// A span whose first codepoint is wider than the
+// remaining clip writes nothing and the next span is
+// tried in the same columns, as upstream set_line does.
+kaj rtg_render_label_line(buf: &bodlano Buffer, x: songkhya,
+    y: songkhya, line_st: songkhya, clip_w: songkhya,
+    extra: &Style, has_extra: songkhya) -> songkhya {
+  dhoro line: Line = Line { st: line_st };
+  dhoro line_style: Style = line.style();
+  dhoro bodlano cx: songkhya = x;
+  dhoro n: songkhya = line.span_count();
+  dhoro bodlano i: songkhya = 0;
+  dhoro bodlano cholbe: songkhya = 1;
+  jodi clip_w <= 0 { cholbe = 0; }
+  jotokkhon cholbe == 1 {
+    jodi i >= n { cholbe = 0; }
+    jodi cholbe == 1 {
+      dhoro span: Span = line.span_at(i);
+      dhoro span_style: Style = span.style();
+      dhoro bodlano eff: Style = line_style.patch(&span_style);
+      jodi has_extra == 1 {
+        dhoro mid: Style = line_style.patch(extra);
+        eff = mid.patch(&span_style);
+      }
+      dhoro bodlano tmp: nijlekha = nijlekha_notun();
+      dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+      dhoro ok: bul = span.content(&bodlano tmp);
+      dhoro len: songkhya = nijlekha_doirgho(&tmp);
+      dhoro bodlano ptr: songkhya = 0;
+      onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+      dhoro owned: songkhya = rtw_dup(ptr, len);
+      dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+      dhoro used: songkhya = rtw_render_clip(buf, cx, y, owned, len,
+        0, clip_w - (cx - x), &eff);
+      cx = cx + used;
+      i = i + 1;
+      jodi cx - x >= clip_w { cholbe = 0; }
+    }
+  }
+  ferot cx - x;
+}
+
+// the LineGauge label at (x, y) clipped to clip_w
+// columns; returns the width written. The default label
+// is format!("{:3.0}%", ratio * 100) upstream: the
+// percentage right-aligned in three columns with
+// ties-to-even rounding, then %, unstyled.
+kaj rtg_line_gauge_label(st: songkhya, buf: &bodlano Buffer,
+    x: songkhya, y: songkhya, clip_w: songkhya) -> songkhya {
+  jodi rtw_w(st, 17) == 1 {
+    dhoro extra: Style = rtw_style_at(st, 18);
+    ferot rtg_render_label_line(buf, x, y, rtw_w(st, 16), clip_w,
+      &extra, rtw_w(st, 21));
+  }
+  dhoro pct: songkhya = rtg_round_even(rtg_ratio_of(st) * 100.0);
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  jodi pct < 10 { dhoro p1: songkhya = rtw_jog(&bodlano tmp, "  "); }
+  jodi pct >= 10 {
+    jodi pct < 100 { dhoro p2: songkhya = rtw_jog(&bodlano tmp, " "); }
+  }
+  dhoro a: songkhya = rtw_jog_num(&bodlano tmp, pct);
+  dhoro b: songkhya = rtw_jog(&bodlano tmp, "%");
+  dhoro len: songkhya = nijlekha_doirgho(&tmp);
+  dhoro bodlano ptr: songkhya = 0;
+  onirapod { ptr = nijlekha_tottho_thikana(&tmp); }
+  dhoro owned: songkhya = rtw_dup(ptr, len);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  dhoro blank: Style = rat_style_new();
+  ferot rtw_render_clip(buf, x, y, owned, len, 0, clip_w, &blank);
+}
+
+// upstream LineGauge render, step for step: intersect
+// with the buffer (empty: return 0), apply the base
+// style to the whole clipped area, render the block
+// over it, then the bar on the inner area's top row
+// only (height beyond one row is untouched apart from
+// the base/block styles). An empty inner area returns 1
+// with the block drawn, as Tabs does. The label renders
+// left-aligned clipped to the inner width; the bar
+// starts one column after the label's written width
+// (the gap cell is untouched), and when that start is
+// at or past the right edge nothing more renders. The
+// filled end is start + floor((right - start) * ratio);
+// filled cells take the filled symbol/style, the rest
+// of the row the unfilled symbol/style, both patched
+// over the base/block styles.
+kaj rtg_line_gauge_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro buf_area: Rect = buf.area();
+  dhoro clipped: Rect = area.intersection(&buf_area);
+  jodi clipped.is_empty() { ferot 0; }
+  dhoro base_style: Style = rtw_style_at(st, 3);
+  dhoro ss: songkhya = buf.set_style(&clipped, &base_style);
+  dhoro bodlano inner: Rect = Rect { st: clipped.st };
+  jodi rtw_w(st, 2) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 1) };
+    dhoro br: songkhya = blk.render(buf, &clipped);
+    inner = blk.inner(&clipped);
+  }
+  jodi inner.is_empty() { ferot 1; }
+  dhoro y: songkhya = inner.y();
+  dhoro written: songkhya = rtg_line_gauge_label(st, buf, inner.x(), y,
+    inner.width());
+  dhoro start: songkhya = inner.x() + written + 1;
+  jodi start >= inner.right() { ferot 1; }
+  dhoro span_w: songkhya = inner.right() - start;
+  dhoro ratio: doshomik64 = rtg_ratio_of(st);
+  dhoro filled: doshomik64 = rupantor::<doshomik64>(span_w) * ratio;
+  dhoro filled_w: songkhya = rtg_floor(filled);
+  dhoro end: songkhya = start + filled_w;
+  dhoro filled_style: Style = rtw_style_at(st, 6);
+  dhoro unfilled_style: Style = rtw_style_at(st, 9);
+  dhoro bodlano x: songkhya = start;
+  jotokkhon x < end {
+    dhoro z1: songkhya = rtg_put_text(st, buf, x, y, 12, 13,
+      &filled_style);
+    x = x + 1;
+  }
+  jotokkhon x < inner.right() {
+    dhoro z2: songkhya = rtg_put_text(st, buf, x, y, 14, 15,
+      &unfilled_style);
+    x = x + 1;
+  }
+  ferot 1;
+}
+
+kaj rat_line_gauge_render(gauge: &LineGauge, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rtg_line_gauge_render(gauge.st, buf, area);
+}
+
+// ---- gauge aliases (Banglish + Bangla, 1:1:1) ----
+// Banglish + Bangla aliases for the public free fns
+// (1:1:1 law; type and method names stay English).
+kaj rat_gauge_notun() -> Gauge { ferot rat_gauge_new(); }
+কাজ রাট_গেজ_নতুন() -> Gauge { ferot rat_gauge_new(); }
+kaj rat_gauge_anko(gauge: &Gauge, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_gauge_render(gauge, buf, area);
+}
+কাজ রাট_গেজ_লেখা_করো(gauge: &Gauge, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_gauge_render(gauge, buf, area);
+}
+kaj rat_line_gauge_notun() -> LineGauge {
+  ferot rat_line_gauge_new();
+}
+কাজ রাট_লাইন_গেজ_নতুন() -> LineGauge {
+  ferot rat_line_gauge_new();
+}
+kaj rat_line_gauge_anko(gauge: &LineGauge, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_line_gauge_render(gauge, buf, area);
+}
+কাজ রাট_লাইন_গেজ_লেখা_করো(gauge: &LineGauge,
+    buf: &bodlano Buffer, area: &Rect) -> songkhya {
+  ferot rat_line_gauge_render(gauge, buf, area);
+}
+

@@ -1298,6 +1298,8 @@ fn main() {
     bytes_underline();
     bytes_mouse_capture();
     bytes_viewport_fixed();
+    bytes_underline_widgets();
+    bytes_sub_modifier();
     layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
@@ -1536,6 +1538,59 @@ fn bytes_viewport_fixed() {
         std::mem::forget(terminal);
     }
     print_bytescene("bytes-viewport-fixed", &out);
+}
+
+// Step 10 byte scenes: underline colour stored on
+// widgets (named / RGB / indexed) and remove_modifier
+// stored on widgets over a bold+underlined buffer.
+fn bytes_underline_widgets() {
+    let area = Rect::new(0, 0, 20, 6);
+    let mut buf = Buffer::empty(area);
+    Block::bordered()
+        .style(
+            Style::new()
+                .add_modifier(Modifier::UNDERLINED)
+                .underline_color(Color::Red),
+        )
+        .render(Rect::new(0, 0, 20, 3), &mut buf);
+    Paragraph::new("para")
+        .style(
+            Style::new()
+                .add_modifier(Modifier::UNDERLINED)
+                .underline_color(Color::Rgb(10, 20, 30)),
+        )
+        .render(Rect::new(0, 3, 20, 1), &mut buf);
+    List::new(["one", "two"])
+        .style(
+            Style::new()
+                .add_modifier(Modifier::UNDERLINED)
+                .underline_color(Color::Indexed(200)),
+        )
+        .render(Rect::new(0, 4, 20, 2), &mut buf);
+    print_bytescene("bytes-underline-widgets", &draw_bytes(&buf));
+}
+
+fn bytes_sub_modifier() {
+    let area = Rect::new(0, 0, 20, 4);
+    let mut buf = Buffer::empty(area);
+    buf.set_style(
+        area,
+        Style::new().add_modifier(Modifier::BOLD | Modifier::UNDERLINED),
+    );
+    let sub = Style::new().remove_modifier(Modifier::BOLD);
+    Paragraph::new("para")
+        .style(sub)
+        .render(Rect::new(0, 0, 20, 1), &mut buf);
+    List::new(["one", "two"])
+        .style(sub)
+        .render(Rect::new(0, 1, 20, 2), &mut buf);
+    Table::new(
+        [Row::new(["aa", "bb"])],
+        [Constraint::Length(5), Constraint::Length(5)],
+    )
+    .style(sub)
+    .render(Rect::new(0, 3, 20, 1), &mut buf);
+    print_bytescene("bytes-sub-modifier", &draw_bytes(&buf));
 }
 
 // ---- Step 7: layout Flex matrix differential ----

@@ -1,0 +1,482 @@
+// pirbaba-ratatui internal module: calendar
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+
+// ================= calendar Monthly =================
+// ---- rcal_ internal helpers ----
+
+// date clamps (time::Date range; see header)
+shorashori kaj rcal_clamp_year(year: songkhya) -> songkhya {
+  jodi year < 1 { ferot 1; }
+  jodi year > 9999 { ferot 9999; }
+  ferot year;
+}
+shorashori kaj rcal_clamp_month(month: songkhya) -> songkhya {
+  jodi month < 1 { ferot 1; }
+  jodi month > 12 { ferot 12; }
+  ferot month;
+}
+kaj rcal_is_leap(year: songkhya) -> songkhya {
+  dhoro y: songkhya = rcal_clamp_year(year);
+  jodi y % 400 == 0 { ferot 1; }
+  jodi y % 100 == 0 { ferot 0; }
+  jodi y % 4 == 0 { ferot 1; }
+  ferot 0;
+}
+kaj rcal_days_in_month(year: songkhya, month: songkhya) -> songkhya {
+  dhoro m: songkhya = rcal_clamp_month(month);
+  jodi m == 2 { ferot 28 + rcal_is_leap(year); }
+  jodi m == 4 { ferot 30; }
+  jodi m == 6 { ferot 30; }
+  jodi m == 9 { ferot 30; }
+  jodi m == 11 { ferot 30; }
+  ferot 31;
+}
+kaj rcal_clamp_day(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro dim: songkhya = rcal_days_in_month(year, month);
+  jodi day < 1 { ferot 1; }
+  jodi day > dim { ferot dim; }
+  ferot day;
+}
+// days since 1970-01-01, days-from-civil; the year
+// clamp keeps every division operand non-negative
+kaj rcal_days_from_civil(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro bodlano y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  jodi m <= 2 { y = y - 1; }
+  dhoro era: songkhya = y / 400;
+  dhoro yoe: songkhya = y - era * 400;
+  dhoro bodlano mp: songkhya = m + 9;
+  jodi m > 2 { mp = m - 3; }
+  dhoro doy: songkhya = (153 * mp + 2) / 5 + d - 1;
+  dhoro doe: songkhya = yoe * 365 + yoe / 4 - yoe / 100 + doy;
+  ferot era * 146097 + doe - 719468;
+}
+// 0 = Sunday .. 6 = Saturday (1970-01-01 was Thursday)
+kaj rcal_weekday(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  dhoro days: songkhya = rcal_days_from_civil(year, month, day);
+  dhoro bodlano r: songkhya = (days + 4) % 7;
+  jodi r < 0 { r = r + 7; }
+  ferot r;
+}
+// week rows for the display month (see header)
+kaj rcal_week_rows(year: songkhya, month: songkhya) -> songkhya {
+  dhoro wd: songkhya = rcal_weekday(year, month, 1);
+  dhoro dim: songkhya = rcal_days_in_month(year, month);
+  ferot (wd + dim + 6) / 7;
+}
+kaj rcal_month_name(month: songkhya, out: &bodlano nijlekha) -> songkhya {
+  dhoro m: songkhya = rcal_clamp_month(month);
+  jodi m == 1 { ferot rtw_jog(out, "January"); }
+  jodi m == 2 { ferot rtw_jog(out, "February"); }
+  jodi m == 3 { ferot rtw_jog(out, "March"); }
+  jodi m == 4 { ferot rtw_jog(out, "April"); }
+  jodi m == 5 { ferot rtw_jog(out, "May"); }
+  jodi m == 6 { ferot rtw_jog(out, "June"); }
+  jodi m == 7 { ferot rtw_jog(out, "July"); }
+  jodi m == 8 { ferot rtw_jog(out, "August"); }
+  jodi m == 9 { ferot rtw_jog(out, "September"); }
+  jodi m == 10 { ferot rtw_jog(out, "October"); }
+  jodi m == 11 { ferot rtw_jog(out, "November"); }
+  ferot rtw_jog(out, "December");
+}
+
+// ---- event store ----
+
+// record address for the clamped date, or 0
+kaj rcal_store_find(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya) -> songkhya {
+  jodi store_st == 0 { ferot 0; }
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  dhoro n: songkhya = rtw_w(store_st, 1);
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro rec: songkhya = rtw_w(store_st, 0) + i * 6 * 8;
+    jodi rtw_w(rec, 0) == y {
+      jodi rtw_w(rec, 1) == m {
+        jodi rtw_w(rec, 2) == d { ferot rec; }
+      }
+    }
+    i = i + 1;
+  }
+  ferot 0;
+}
+kaj rcal_store_add(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya, style: &Style) -> songkhya {
+  jodi store_st == 0 { ferot 0; }
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro d: songkhya = rcal_clamp_day(y, m, day);
+  dhoro bodlano rec: songkhya = rcal_store_find(store_st, y, m, d);
+  jodi rec == 0 {
+    rec = rt_arr_push(store_st, 0, 6);
+    dhoro a: songkhya = rtw_wset(rec, 0, y);
+    dhoro b: songkhya = rtw_wset(rec, 1, m);
+    dhoro c: songkhya = rtw_wset(rec, 2, d);
+  }
+  ferot rtw_style_store(rec, 3, style);
+}
+kaj rcal_store_get_style(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya) -> Style {
+  dhoro rec: songkhya = rcal_store_find(store_st, year, month, day);
+  jodi rec == 0 { ferot rat_style_new(); }
+  ferot rtw_style_at(rec, 3);
+}
+// event style words into a 3-word scratch; unset when
+// the store is absent or the date was never added
+kaj rcal_event_words(store_st: songkhya, year: songkhya,
+    month: songkhya, day: songkhya, out: songkhya) -> songkhya {
+  dhoro a: songkhya = rtw_wset(out, 0, 0 - 1);
+  dhoro b: songkhya = rtw_wset(out, 1, 0 - 1);
+  dhoro c: songkhya = rtw_wset(out, 2, 0);
+  dhoro rec: songkhya = rcal_store_find(store_st, year, month, day);
+  jodi rec == 0 { ferot 0; }
+  dhoro d: songkhya = rtw_wset(out, 0, rtw_w(rec, 3));
+  dhoro e: songkhya = rtw_wset(out, 1, rtw_w(rec, 4));
+  dhoro f: songkhya = rtw_wset(out, 2, rtw_w(rec, 5));
+  ferot 1;
+}
+
+// ---- style patching over stored words ----
+
+// upstream Style::patch on stored style words (the
+// third word is the packed add/sub/underline word)
+kaj rcal_patch_style(fg1: songkhya, bg1: songkhya, mod1: songkhya,
+    fg2: songkhya, bg2: songkhya, mod2: songkhya) -> Style {
+  dhoro base: Style = rtw_style_from_packed(fg1, bg1, mod1);
+  dhoro other: Style = rtw_style_from_packed(fg2, bg2, mod2);
+  ferot Style { st: rt_style_patch_buf(base.st, other.st) };
+}
+// upstream format_date style for one grid day
+kaj rcal_day_style(st: songkhya, year: songkhya, month: songkhya,
+    day: songkhya) -> Style {
+  dhoro ev: songkhya = rtw_buf(3);
+  dhoro found: songkhya = rcal_event_words(rtw_w(st, 3), year, month, day, ev);
+  jodi month == rtw_w(st, 1) {
+    ferot rcal_patch_style(rtw_w(st, 17), rtw_w(st, 18), rtw_w(st, 19),
+      rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
+  }
+  jodi rtw_w(st, 5) == 1 {
+    dhoro base: Style = rcal_patch_style(rtw_w(st, 17), rtw_w(st, 18),
+      rtw_w(st, 19), rtw_w(st, 6), rtw_w(st, 7), rtw_w(st, 8));
+    ferot rcal_patch_style(base.fg_color(), base.bg_color(),
+      rtw_style_pack(&base), rtw_w(ev, 0), rtw_w(ev, 1), rtw_w(ev, 2));
+  }
+  // default_bg: background of the default style only
+  ferot rtw_style_from(0 - 1, rtw_w(st, 18), 0);
+}
+kaj rcal_set_flag_style(st: songkhya, flag_off: songkhya,
+    style_off: songkhya, style: &Style) -> songkhya {
+  dhoro a: songkhya = rtw_wset(st, flag_off, 1);
+  ferot rtw_style_store(st, style_off, style);
+}
+
+// ---- dimensions ----
+
+kaj rcal_width(st: songkhya) -> songkhya {
+  dhoro space: songkhya = rtw_block_space(rtw_w(st, 20), rtw_w(st, 21));
+  ferot 21 + rtw_w(space, 0) + rtw_w(space, 1);
+}
+kaj rcal_height(st: songkhya) -> songkhya {
+  dhoro space: songkhya = rtw_block_space(rtw_w(st, 20), rtw_w(st, 21));
+  dhoro rows: songkhya = rcal_week_rows(rtw_w(st, 0), rtw_w(st, 1));
+  ferot rows + rtw_w(st, 13) + rtw_w(st, 9)
+    + rtw_w(space, 2) + rtw_w(space, 3);
+}
+
+// ---- render ----
+
+// write ASCII text at (x, y) clipped to clip_right
+// (upstream set_line's width limit); buffer clipping is
+// set_string's own. Returns the next x.
+kaj rcal_put(buf: &bodlano Buffer, x: songkhya, y: songkhya,
+    text: &lekha, style: &Style, clip_right: songkhya) -> songkhya {
+  dhoro avail: songkhya = clip_right - x;
+  jodi avail <= 0 { ferot x; }
+  dhoro n: songkhya = rtw_min(text.doirgho(), avail);
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtw_jog_ptr(&bodlano tmp, rtw_lekha_ptr(text), n);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro nxt: songkhya = buf.set_string(x, y, view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot x + n;
+}
+// "{day:2}" appended to out
+kaj rcal_day_text(day: songkhya, out: &bodlano nijlekha) -> songkhya {
+  jodi day < 10 {
+    dhoro a: songkhya = rtw_jog(out, " ");
+    dhoro ok: bul = bait_jog(out, 48 + day);
+    ferot 2;
+  }
+  dhoro ok1: bul = bait_jog(out, 48 + day / 10);
+  dhoro ok2: bul = bait_jog(out, 48 + day % 10);
+  ferot 2;
+}
+kaj rcal_render(st: songkhya, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  dhoro bodlano inner: Rect = Rect { st: area.st };
+  jodi rtw_w(st, 21) == 1 {
+    dhoro blk: Block = Block { st: rtw_w(st, 20) };
+    dhoro br: songkhya = blk.render(buf, area);
+    inner = blk.inner(area);
+  }
+  dhoro ix: songkhya = inner.x();
+  dhoro iy: songkhya = inner.y();
+  dhoro iw: songkhya = inner.width();
+  dhoro clip_right: songkhya = ix + iw;
+  // upstream vertical layout [Length(month?1:0),
+  // Length(weekday?1:0), Fill(1)] over the inner area,
+  // solved by the real Layout solver (Start default)
+  dhoro bodlano cal_layout: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro bodlano month_len: songkhya = 0;
+  jodi rtw_w(st, 13) == 1 { month_len = 1; }
+  dhoro bodlano weekday_len: songkhya = 0;
+  jodi rtw_w(st, 9) == 1 { weekday_len = 1; }
+  dhoro ca1: songkhya = cal_layout.add_length(month_len);
+  dhoro ca2: songkhya = cal_layout.add_length(weekday_len);
+  dhoro ca3: songkhya = cal_layout.add_fill(1);
+  dhoro ca4: songkhya = cal_layout.split(&inner);
+  dhoro month_rect: Rect = cal_layout.rect_at(0);
+  dhoro weekday_rect: Rect = cal_layout.rect_at(1);
+  dhoro days_rect: Rect = cal_layout.rect_at(2);
+  jodi rtw_w(st, 13) == 1 {
+   jodi month_rect.height() > 0 {
+    dhoro month_style: Style = rtw_style_at(st, 14);
+    dhoro row_rect: Rect = rat_rect_new(ix, month_rect.y(), iw,
+      month_rect.height());
+    dhoro ss: songkhya = buf.set_style(&row_rect, &month_style);
+    dhoro bodlano title: nijlekha = nijlekha_notun();
+    dhoro t0: songkhya = nijlekha_shuru(&bodlano title);
+    dhoro t1: songkhya = rcal_month_name(rtw_w(st, 1), &bodlano title);
+    dhoro t2: songkhya = rtw_jog(&bodlano title, " ");
+    dhoro t3: songkhya = rtw_jog_num(&bodlano title, rtw_w(st, 0));
+    dhoro title_w: songkhya = nijlekha_doirgho(&title);
+    dhoro bodlano pad: songkhya = 0;
+    jodi iw > title_w { pad = (iw - title_w) / 2; }
+    dhoro title_view: &lekha = nijlekha_lekha(&title);
+    dhoro tp: songkhya = rcal_put(buf, ix + pad, month_rect.y(),
+      title_view, &month_style, clip_right);
+    dhoro tf: songkhya = nijlekha_mukto(&bodlano title);
+   }
+  }
+  jodi rtw_w(st, 9) == 1 {
+   jodi weekday_rect.height() > 0 {
+    dhoro weekday_style: Style = rtw_style_at(st, 10);
+    dhoro wp: songkhya = rcal_put(buf, ix, weekday_rect.y(),
+      " Su Mo Tu We Th Fr Sa", &weekday_style, clip_right);
+   }
+  }
+  // grid: Sunday on/before the 1st, rows while the
+  // row's first day is not in the next month
+  dhoro disp_y: songkhya = rtw_w(st, 0);
+  dhoro disp_m: songkhya = rtw_w(st, 1);
+  dhoro bodlano next_m: songkhya = disp_m + 1;
+  jodi next_m > 12 { next_m = 1; }
+  dhoro offset: songkhya = rcal_weekday(disp_y, disp_m, 1);
+  dhoro bodlano cy: songkhya = disp_y;
+  dhoro bodlano cm: songkhya = disp_m;
+  dhoro bodlano cd: songkhya = 1;
+  jodi offset > 0 {
+    cm = disp_m - 1;
+    jodi cm < 1 { cm = 12; cy = disp_y - 1; }
+    cd = rcal_days_in_month(cy, cm) - offset + 1;
+  }
+  dhoro days_y: songkhya = days_rect.y();
+  dhoro bodlano rows: songkhya = 0;
+  dhoro bodlano guard: songkhya = 0;
+  dhoro bodlano done: songkhya = 0;
+  jotokkhon done == 0 {
+    jodi cm == next_m { done = 1; }
+    jodi guard >= 6 { done = 1; }
+    jodi done == 0 {
+      dhoro y: songkhya = days_y + guard;
+      dhoro bodlano draw: songkhya = 0;
+      jodi buf.height() > y { draw = 1; rows = rows + 1; }
+      dhoro bodlano cx: songkhya = ix;
+      dhoro bodlano i: songkhya = 0;
+      jotokkhon i < 7 {
+        jodi draw == 1 {
+          dhoro bodlano gutter_style: Style = rat_style_new();
+          jodi i > 0 {
+            gutter_style = rtw_style_from(0 - 1, rtw_w(st, 18), 0);
+          }
+          dhoro gp: songkhya = rcal_put(buf, cx, y, " ",
+            &gutter_style, clip_right);
+        }
+        cx = cx + 1;
+        jodi draw == 1 {
+          dhoro day_style: Style = rcal_day_style(st, cy, cm, cd);
+          dhoro bodlano show_day: songkhya = 1;
+          jodi cm != disp_m {
+            jodi rtw_w(st, 5) == 0 { show_day = 0; }
+          }
+          jodi show_day == 1 {
+            dhoro bodlano dtext: nijlekha = nijlekha_notun();
+            dhoro d0: songkhya = nijlekha_shuru(&bodlano dtext);
+            dhoro d1: songkhya = rcal_day_text(cd, &bodlano dtext);
+            dhoro dview: &lekha = nijlekha_lekha(&dtext);
+            dhoro dp: songkhya = rcal_put(buf, cx, y, dview,
+              &day_style, clip_right);
+            dhoro df: songkhya = nijlekha_mukto(&bodlano dtext);
+          } nahole {
+            dhoro bp: songkhya = rcal_put(buf, cx, y, "  ",
+              &day_style, clip_right);
+          }
+        }
+        cx = cx + 2;
+        // advance one day
+        cd = cd + 1;
+        jodi cd > rcal_days_in_month(cy, cm) {
+          cd = 1;
+          cm = cm + 1;
+          jodi cm > 12 { cm = 1; cy = cy + 1; }
+        }
+        i = i + 1;
+      }
+      guard = guard + 1;
+    }
+  }
+  ferot rows;
+}
+
+// ---- public free functions ----
+
+kaj rat_date_is_leap_year(year: songkhya) -> songkhya {
+  ferot rcal_is_leap(year);
+}
+kaj rat_date_days_in_month(year: songkhya, month: songkhya) -> songkhya {
+  ferot rcal_days_in_month(year, month);
+}
+// 0 = Sunday .. 6 = Saturday
+kaj rat_date_weekday(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rcal_weekday(year, month, day);
+}
+kaj rat_calendar_event_store_new() -> CalendarEventStore {
+  ferot CalendarEventStore { st: rtw_buf(3) };
+}
+// own libc FFI bindings (Step 5 bahir "C" pattern;
+// coordinator dedupes if another slice declares these).
+// time_t crosses as songkhya; struct tm is 56 bytes on
+// glibc (9 c_int, then long + pointer), allocated 64.
+bahir "C" {
+  kaj time(tloc: songkhya) -> songkhya;
+  kaj localtime_r(timep: songkhya, result: songkhya) -> songkhya;
+  kaj gmtime_r(timep: songkhya, result: songkhya) -> songkhya;
+}
+kaj rcal_time_now() -> songkhya {
+  onirapod { ferot time(0); }
+}
+kaj rcal_localtime_r(timep: songkhya, result: songkhya) -> songkhya {
+  onirapod { ferot localtime_r(timep, result); }
+}
+kaj rcal_gmtime_r(timep: songkhya, result: songkhya) -> songkhya {
+  onirapod { ferot gmtime_r(timep, result); }
+}
+// small non-negative c_int field of struct tm
+kaj rcal_tm_int(tm: songkhya, byte_off: songkhya) -> songkhya {
+  ferot rtw_b(tm, byte_off) + rtw_b(tm, byte_off + 1) * 256;
+}
+// upstream CalendarEventStore::today (see header)
+kaj rat_calendar_event_store_today(style: &Style) -> CalendarEventStore {
+  dhoro bodlano store: CalendarEventStore = rat_calendar_event_store_new();
+  dhoro tbuf: songkhya = rtw_buf(1);
+  dhoro a: songkhya = rtw_wset(tbuf, 0, rcal_time_now());
+  dhoro tm: songkhya = rtw_buf(8);
+  dhoro bodlano ok: songkhya = rcal_localtime_r(tbuf, tm);
+  jodi ok == 0 { ok = rcal_gmtime_r(tbuf, tm); }
+  jodi ok != 0 {
+    // tm_mday at 12, tm_mon (0-based) at 16,
+    // tm_year (years since 1900) at 20
+    dhoro z: songkhya = rcal_store_add(store.st,
+      rcal_tm_int(tm, 20) + 1900, rcal_tm_int(tm, 16) + 1,
+      rcal_tm_int(tm, 12), style);
+  }
+  ferot store;
+}
+// upstream Monthly::new(display_date, events); the
+// store handle is shared, an empty (st == 0) store is
+// an always-default DateStyler
+kaj rat_monthly_new(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  dhoro st: songkhya = rtw_buf(32);
+  dhoro y: songkhya = rcal_clamp_year(year);
+  dhoro m: songkhya = rcal_clamp_month(month);
+  dhoro a: songkhya = rtw_wset(st, 0, y);
+  dhoro b: songkhya = rtw_wset(st, 1, m);
+  dhoro c: songkhya = rtw_wset(st, 2, rcal_clamp_day(y, m, day));
+  dhoro d: songkhya = rtw_wset(st, 3, events.st);
+  jodi events.st != 0 {
+    dhoro e: songkhya = rtw_wset(st, 4, 1);
+  }
+  dhoro f: songkhya = rtw_style_blank(st, 6);
+  dhoro g: songkhya = rtw_style_blank(st, 10);
+  dhoro h: songkhya = rtw_style_blank(st, 14);
+  dhoro i: songkhya = rtw_style_blank(st, 17);
+  ferot Monthly { st: st };
+}
+kaj rat_monthly_render(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rcal_render(cal.st, buf, area);
+}
+
+// ---- aliases (1:1:1) ----
+// Banglish + Bangla for every public free function
+// above; Bangla names take the কাজ keyword and ASCII
+// parameter names, the existing pattern.
+kaj rat_monthly_notun(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  ferot rat_monthly_new(year, month, day, events);
+}
+কাজ রাট_মাসিক_নতুন(year: songkhya, month: songkhya, day: songkhya,
+    events: &CalendarEventStore) -> Monthly {
+  ferot rat_monthly_new(year, month, day, events);
+}
+kaj rat_monthly_anko(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_monthly_render(cal, buf, area);
+}
+কাজ রাট_মাসিক_আঁকো(cal: &Monthly, buf: &bodlano Buffer,
+    area: &Rect) -> songkhya {
+  ferot rat_monthly_render(cal, buf, area);
+}
+kaj rat_calendar_ghotona_bhandar_notun() -> CalendarEventStore {
+  ferot rat_calendar_event_store_new();
+}
+কাজ রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_নতুন() -> CalendarEventStore {
+  ferot rat_calendar_event_store_new();
+}
+kaj rat_calendar_ghotona_bhandar_aj(style: &Style) -> CalendarEventStore {
+  ferot rat_calendar_event_store_today(style);
+}
+কাজ রাট_ক্যালেন্ডার_ঘটনা_ভান্ডার_আজ(style: &Style) -> CalendarEventStore {
+  ferot rat_calendar_event_store_today(style);
+}
+kaj rat_tarikh_mashe_din(year: songkhya, month: songkhya) -> songkhya {
+  ferot rat_date_days_in_month(year, month);
+}
+কাজ রাট_তারিখ_মাসে_দিন(year: songkhya, month: songkhya) -> songkhya {
+  ferot rat_date_days_in_month(year, month);
+}
+kaj rat_tarikh_saptaher_din(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rat_date_weekday(year, month, day);
+}
+কাজ রাট_তারিখ_সপ্তাহের_দিন(year: songkhya, month: songkhya,
+    day: songkhya) -> songkhya {
+  ferot rat_date_weekday(year, month, day);
+}
+kaj rat_tarikh_leap_bachhor(year: songkhya) -> songkhya {
+  ferot rat_date_is_leap_year(year);
+}
+কাজ রাট_তারিখ_লিপ_বছর(year: songkhya) -> songkhya {
+  ferot rat_date_is_leap_year(year);
+}
+

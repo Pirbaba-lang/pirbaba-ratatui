@@ -86,7 +86,7 @@ functions with Banglish and Bangla aliases.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 77 buffer scenes + 9 byte scenes rendered
+  harness: 77 buffer scenes + 11 byte scenes rendered
   by this package and by real ratatui 0.30.2,
   compared byte for byte, plus 1820 layout Flex
   matrix records (rects and spacers).
@@ -105,20 +105,25 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/interactive/cases/scenes
 and runs the counted cases, the other builds the
-real-ratatui oracle, diffs the 77 buffer scenes + 9
+real-ratatui oracle, diffs the 77 buffer scenes + 11
 byte scenes (both NO_COLOR modes) + 1820 layout Flex
 matrix records, and runs the interactive demo on a
 pty (incl. resize).
 
 ## Status
 
-0.9.0, Step 9 parity hardening (Buffer extras,
-shade symbols, Color parsing, Masked, Stylize
-shorthands, Block multiple titles + custom border
-set, Paragraph horizontal scroll, Table/Tabs bulk +
-styled segments, SparklineBar, BarChart label Lines
-+ custom bar set, Scrollbar orientation_and_symbol,
-Chart::default), on released Pirbaba 0.13.1. CI
+0.10.0, Step 10 structural (module split +
+style-storage widening), on released Pirbaba
+0.13.1. The library body lives in src/ratatui/*.prr
+(core, layout, style, buffer, widgets, block,
+terminal, list, table, tabs, scrollbar, gauge,
+sparkline, barchart, canvas, chart, backend, events,
+fill_logo, calendar, aliases), spliced by
+src/lib.prr in original source order under the
+~1 MiB per-module cap (CL52); largest module is
+canvas.prr at ~128 KB. Widget-stored styles keep
+sub_modifier and underline colour in a packed
+style word. CI
 verdict and exact counts are in CHANGELOG.md. One layout matrix record (f0-fam34,
 Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
 10) is a degenerate optimum whose vertex flips
@@ -129,8 +134,7 @@ Free-function aliases: 270 English / 270 Banglish /
 270 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
 20 partial / 3 missing (docs/PARITY.md). Compiler
-problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 9
-found no new Pirbaba problem. RT3 is worked around with
+problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
 direct libc FFI, not fixed. Not 1.0, no API freeze.
 
 ## License
