@@ -15457,6 +15457,9 @@ kaj rte_reader_new_fd_st(fd: songkhya) -> songkhya {
   dhoro z5: songkhya = rtw_wset(rst, 5, rte_malloc(4096));
   dhoro z6: songkhya = rtw_wset(rst, 6, rte_malloc(16));
   dhoro wi: songkhya = rat_winch_install();
+  dhoro sz0: Size = rtb_size_from_fd(1);
+  dhoro z21: songkhya = rtw_wset(rst, 21, sz0.width());
+  dhoro z22: songkhya = rtw_wset(rst, 22, sz0.height());
   ferot rst;
 }
 kaj rte_reader_new_st() -> songkhya {
@@ -15505,6 +15508,8 @@ kaj rte_reader_queue_resize(rst: songkhya) -> songkhya {
   dhoro b: CrosstermBackend = rat_backend_new();
   dhoro size: Size = rat_backend_size(&b);
   dhoro ev: Event = rte_event_resize_st(size.width(), size.height());
+  dhoro zu1: songkhya = rtw_wset(rst, 21, size.width());
+  dhoro zu2: songkhya = rtw_wset(rst, 22, size.height());
   jodi rtw_w(rst, 4) == 0 {
     dhoro z1: songkhya = rtw_wset(rst, 3, ev.st);
     dhoro z2: songkhya = rtw_wset(rst, 4, 1);
@@ -15524,6 +15529,21 @@ kaj rte_sys_poll(rst: songkhya, timeout_ms: songkhya) -> songkhya {
   jodi rte_winch_drain(rst) == 1 {
     dhoro q0: songkhya = rte_reader_queue_resize(rst);
     dhoro z0: songkhya = rtw_wset(rst, 7, 0);
+    ferot 1;
+  }
+  // size-probe fallback: if the signal was lost
+  // (masked/ignored by the embedding process), a
+  // changed terminal size still queues Resize on
+  // the next poll slice
+  dhoro sz1: Size = rtb_size_from_fd(1);
+  jodi sz1.width() != rtw_w(rst, 21) {
+    dhoro q1: songkhya = rte_reader_queue_resize(rst);
+    dhoro z1: songkhya = rtw_wset(rst, 7, 0);
+    ferot 1;
+  }
+  jodi sz1.height() != rtw_w(rst, 22) {
+    dhoro q2: songkhya = rte_reader_queue_resize(rst);
+    dhoro z2: songkhya = rtw_wset(rst, 7, 0);
     ferot 1;
   }
   dhoro pfd: songkhya = rtw_w(rst, 6);
@@ -15655,11 +15675,13 @@ kaj rte_reader_poll_st(rst: songkhya,
   }
   dhoro bodlano done: songkhya = 0;
   jotokkhon done == 0 {
-    dhoro bodlano slice: songkhya = 0 - 1;
+    dhoro bodlano slice: songkhya = 250;
     jodi rte_lone_esc(rtw_w(rst, 0)) != 0 { slice = 25; }
     dhoro r2: songkhya = rte_sys_poll(rst, slice);
     jodi r2 == 0 {
-      ferot rte_reader_queue_flush(rst);
+      jodi rte_lone_esc(rtw_w(rst, 0)) != 0 {
+        ferot rte_reader_queue_flush(rst);
+      }
     }
     jodi r2 > 0 {
       jodi rtw_w(rst, 7) != 0 {
