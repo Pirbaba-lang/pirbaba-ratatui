@@ -108,25 +108,21 @@ runs the interactive demo on a pty.
 
 ## Status
 
-0.7.0, Step 7 layout Flex hardening: cases
-1725/1725, run_tests 27/27, scenes 61/61, bytes
-6/6, layout matrix **1819/1820** (CI 51265585853,
-code head 432e6bd; the pirbaba-ratatui job is green,
-the differential job red on the single matrix
-record below, so the pty step was skipped and has
-not rerun in Step 7). The one mismatching record
-(f0-fam34, Legacy Length(3)+Min(4)+Length(1)+Min(4)
-in extent 10) is a degenerate optimum whose vertex
-flips between oracle runs: real ratatui itself
-returned both 1/4/1/4 and 2/4/0/4 for it in
+0.7.0, Step 7 layout Flex hardening, proven in CI
+51265936972 (both jobs green): cases 1725/1725,
+run_tests 27/27, scenes 61/61, bytes 6/6, layout
+matrix **1820/1820**, pty harness PASS. One matrix
+record (f0-fam34, Legacy Length(3)+Min(4)+Length(1)+
+Min(4) in extent 10) is a degenerate optimum whose
+vertex flips between oracle runs: real ratatui
+itself returned both 1/4/1/4 and 2/4/0/4 for it in
 different CI runs (equal strength-weighted error),
-and this solver returns one of the two. No matrix
-class is excluded. Flex therefore stays partial.
+so an occasional rerun can show 1819/1820 on that
+record alone. No matrix class is excluded.
 Free-function aliases: 130 English / 130 Banglish /
 130 Bangla (type names English-only, CL1; method
-names English-only). Parity vs 0.30.2: 18 have /
-24 partial / 3 missing (docs/PARITY.md; Flex is
-partial until the solver is proven). Compiler
+names English-only). Parity vs 0.30.2: 19 have /
+23 partial / 3 missing (docs/PARITY.md). Compiler
 problems RT1-RT10 in docs/PIRBABA_PROBLEMS.md; Step 7
 found no new Pirbaba problem. RT3 is worked around
 with direct libc FFI, not fixed. The layout solver

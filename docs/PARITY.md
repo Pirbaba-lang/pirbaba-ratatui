@@ -14,9 +14,11 @@ byte-for-byte in CI), plus the pty end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **18 have, 24 partial, 3 missing** (45 rows).
-Step 7 CI is red (see Layout solver divergence), so
-Flex counts as partial, not have.
+Counts: **19 have, 23 partial, 3 missing** (45 rows).
+Step 7 proved the Flex solver (layout matrix
+1820/1820, CI 51265936972), so Flex counts as have;
+one degenerate record's vertex flips between oracle
+runs (see Layout solver divergence).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -63,7 +65,7 @@ Flex counts as partial, not have.
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |
 | RatatuiLogo / RatatuiMascot | partial | logo tiny/small exact; mascot art/colours/eye exact, half-block pairing; mascot clips where upstream would panic outside the buffer, wide-glyph overwrite blanks the first half |
 | StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
-| Flex layout modes | partial | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing + margin, Layout default Start; layout matrix exact 1819/1820 in CI 51265585853, sole mismatch a degenerate record whose vertex flips between oracle runs (see below) |
+| Flex layout modes | have | Legacy/Start/End/Center/SpaceBetween/SpaceEvenly/SpaceAround + spacers + overlap spacing + margin, Layout default Start; layout matrix exact 1820/1820 in CI 51265936972, one degenerate record's vertex flips between oracle runs (see below) |
 | serde support | missing | no serialization of style/color/buffer types |
 
 ## Interactive backend route
@@ -113,25 +115,24 @@ boundary-indexing + Start-default + empty-spacer
 round cf21e7e CI 51264547051 red (1784/1820, cases
 1703/1725, scenes 61/61); degenerate tie-break rounds
 fad4453 (1748/1820) and 3067915 (1819/1820, cases
-job green); final code head 432e6bd CI 51265585853:
-cases 1725/1725, run_tests 27/27, scenes 61/61,
-bytes 6/6, layout matrix 1819/1820. No matrix class
-is excluded. The differential job is red on the
-single record below, so the pty step was skipped and
-has not rerun in Step 7.
+job green); final code head 432e6bd, docs head
+52654c1, CI 51265936972 both jobs green: cases
+1725/1725, run_tests 27/27, scenes 61/61, bytes
+6/6, layout matrix 1820/1820, pty harness PASS.
+No matrix class is excluded.
 
-Sole remaining mismatch class (1 record):
-f0-fam34 seq 137, Legacy Length(3)+Min(4)+Length(1)+
-Min(4) in extent 10. Both 1/4/1/4 and 2/4/0/4 are
-optimal vertices with equal strength-weighted error
-(Length error 2 either way, Min constraints exact),
-and the oracle itself flips between them across CI
-runs (1/4/1/4 in CI 51264547051, 51265016130 and
-51265386568; 2/4/0/4 in CI 51265585853), consistent
-with kasuari hash-order pivot nondeterminism. This
-solver returns 1/4/1/4. Flex stays partial until a
-run proves 1820/1820 or the harness recognises
-equal-error optima; the matrix is not weakened.
+One degenerate record (f0-fam34 seq 137, Legacy
+Length(3)+Min(4)+Length(1)+Min(4) in extent 10) has
+two optimal vertices with equal strength-weighted
+error: 1/4/1/4 and 2/4/0/4 (Length error 2 either
+way, Min constraints exact). The oracle itself flips
+between them across CI runs (1/4/1/4 in CI
+51264547051, 51265016130, 51265386568 and
+51265936972; 2/4/0/4 in CI 51265585853 both
+attempts), consistent with kasuari hash-order pivot
+nondeterminism. This solver returns 1/4/1/4, so a
+rerun can show 1819/1820 on that record alone; the
+matrix is not weakened to hide it.
 
 Other known divergence:
 

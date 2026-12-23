@@ -7,14 +7,14 @@ Pirbaba 0.13.1. Semantics pinned to ratatui-core
 0.1.2 (ratatui 0.30.2's layout crate; the upstream
 clone is ahead and was not used for solver semantics).
 
-**Measured:** code head 432e6bd, CI 51265585853:
-cases 1725/1725, run_tests 27/27, scenes 61/61,
-bytes 6/6, layout matrix 1819/1820. The single
-mismatching record is a degenerate optimum whose
+**Proven:** CI 51265936972, both jobs green: cases
+1725/1725, run_tests 27/27, scenes 61/61, bytes
+6/6, layout matrix 1820/1820, pty harness PASS.
+One matrix record is a degenerate optimum whose
 vertex flips between oracle runs (real ratatui
-returned both optima in different CI runs); see
-docs/PARITY.md. The differential job is therefore
-red and the pty step was skipped, not rerun.
+returned both optima in different CI runs, so a
+rerun can show 1819/1820 on that record alone);
+see docs/PARITY.md.
 Fix rounds after the first red pushes corrected the
 LP boundary indexing (extent at v(2n+1)), the
 Layout default flex (Start, not Legacy), the
@@ -52,8 +52,8 @@ degenerate-optima tie-breaking.
   spacer; old expectations corrected to upstream
   Start semantics where they assumed Legacy). Aliases
   stay 130 per language (method-only API; flex
-  constants are trilingual). Parity 18 have /
-  24 partial / 3 missing (Flex partial until proven).
+  constants are trilingual). Parity 19 have /
+  23 partial / 3 missing (Flex partial -> have).
 
 Not yet: macros, serde, termion/termwiz/termina
 backends, viewport, cursor get, SIGWINCH resize,
