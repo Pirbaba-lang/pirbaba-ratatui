@@ -140,7 +140,12 @@ fn escape(bytes: &[u8]) -> String {
 
 /// Remove CSI (ESC [ ... final) and OSC (ESC ] ... BEL
 /// or ESC \) sequences, plus any other two-byte ESC
-/// sequence, leaving the printed text in emission order.
+/// sequence, leaving the printed text in emission
+/// order. A cursor-position sequence (final H or f)
+/// becomes one space: the cell diff skips unchanged
+/// space cells and jumps over them with a MoveTo, so
+/// without this the footer words would run together
+/// ("j/k/arrowsmove,qquit", CI 51258819383).
 fn strip_ansi(bytes: &[u8]) -> Vec<u8> {
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;
@@ -151,6 +156,9 @@ fn strip_ansi(bytes: &[u8]) -> Vec<u8> {
                     i += 2;
                     while i < bytes.len() && !(0x40..=0x7e).contains(&bytes[i]) {
                         i += 1;
+                    }
+                    if i < bytes.len() && (bytes[i] == b'H' || bytes[i] == b'f') {
+                        out.push(b' ');
                     }
                     i += 1; // the final byte
                 }
