@@ -12296,6 +12296,16 @@ kaj rat_terminal_draw_crossterm(term: &bodlano Terminal, b: &CrosstermBackend) -
   dhoro clone: Buffer = rtw_buffer_clone(&cur);
   dhoro a: songkhya = rtw_wset(term.st, 3, clone.st);
   dhoro c: songkhya = rtw_wset(term.st, 4, rtw_w(term.st, 4) + 1);
+  // Upstream swap_buffers semantics: the current
+  // buffer resets after a draw, so the next frame
+  // renders into a blank buffer. Without this, stale
+  // styles from earlier frames survive in cells the
+  // next render does not restyle, and the diff
+  // under-emits (pty harness k phase, CI
+  // 51259257095: only the highlight symbol cells
+  // were sent, the row text kept its old style).
+  dhoro bodlano cur2: Buffer = Buffer { st: rtw_w(term.st, 2) };
+  dhoro rst: songkhya = cur2.reset();
   ferot count;
 }
 // =====================================================
