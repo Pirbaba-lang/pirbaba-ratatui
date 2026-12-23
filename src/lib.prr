@@ -882,12 +882,13 @@ bastobayon Margin {
 // also scales positions by 100; the rounding result is
 // the same without the scale).
 //
-// Known divergence: in degenerate optima (several
-// vertices with equal weighted error) kasuari's dual
-// pivot order and this primal Bland order can pick
-// different vertices. The layout matrix differential
-// in CI measures how often that happens; classes that
-// mismatch are documented in docs/PARITY.md, not hidden.
+// Degenerate optima (several vertices with equal
+// weighted error) are tie-broken by a creation-order
+// epsilon on error weights (rt_lp_err_cost), matching
+// kasuari's incremental configure-order priority. The
+// layout matrix differential in CI measures the
+// result; classes that mismatch are documented in
+// docs/PARITY.md, not hidden.
 // For n > 10 the all-pairs spacer/fill equality
 // constraints become adjacent-pair chains (same
 // feasible set; objective differs only where equality
@@ -1075,6 +1076,28 @@ kaj rt_lp_negate_row(lp: songkhya, src: songkhya,
   }
   ferot 1;
 }
+// Objective cost of an error variable. Kasuari solves
+// incrementally in configure order, so in degenerate
+// optima (equal strength-weighted error) earlier
+// constraints stay satisfied: flex/spacer constraints
+// before segment constraints, earlier segments before
+// later ones (Legacy excess/shrink lands on the last
+// segment). A creation-order epsilon on the error
+// weight reproduces that vertex choice without
+// overturning genuine strength differences: the
+// per-rank step is 1.5e-7 relative, far below the
+// smallest strength ratio (10x) and below the
+// all-segment-equal term it must not defeat.
+kaj rt_lp_err_cost(lp: songkhya, var: songkhya,
+    weight: doshomik64) -> doshomik64 {
+  dhoro n: songkhya = rt_w(lp, 0);
+  dhoro rank: songkhya = var - 2 * n;
+  dhoro rank_f: doshomik64 = rupantor::<doshomik64>(1000 - rank);
+  dhoro eps: doshomik64 = rank_f * 0.00000015;
+  dhoro factor: doshomik64 = 1.0 + eps;
+  dhoro scaled: doshomik64 = weight * factor;
+  ferot 0.0 - scaled;
+}
 kaj rt_lp_row_end(lp: songkhya) -> songkhya {
   dhoro rel: songkhya = rt_w(lp, 11);
   dhoro rhs: doshomik64 = rt_f64_at(lp, 12);
@@ -1087,8 +1110,10 @@ kaj rt_lp_row_end(lp: songkhya) -> songkhya {
     dhoro ep: songkhya = next_var;
     dhoro em: songkhya = next_var + 1;
     next_var = next_var + 2;
-    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep, 0.0 - weight);
-    dhoro c2: songkhya = rt_f64_set(rt_w(lp, 8), em, 0.0 - weight);
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
+    dhoro c2: songkhya = rt_f64_set(rt_w(lp, 8), em,
+      rt_lp_err_cost(lp, em, weight));
     dhoro s1: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
     dhoro s2: songkhya = rt_lp_set_cell(lp, row, em, 1.0);
     dhoro s3: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
@@ -1101,7 +1126,8 @@ kaj rt_lp_row_end(lp: songkhya) -> songkhya {
     // soft LE: a.v - ep <= rhs
     dhoro ep: songkhya = next_var;
     next_var = next_var + 1;
-    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep, 0.0 - weight);
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
     dhoro s1: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
     dhoro s2: songkhya = rt_lp_set_cell(lp, row, rhs_col, rhs);
     dhoro z3: songkhya = rt_wset(lp, 4, next_var);
@@ -1111,7 +1137,8 @@ kaj rt_lp_row_end(lp: songkhya) -> songkhya {
     // soft GE: -a.v - ep <= -rhs
     dhoro ep: songkhya = next_var;
     next_var = next_var + 1;
-    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep, 0.0 - weight);
+    dhoro c1: songkhya = rt_f64_set(rt_w(lp, 8), ep,
+      rt_lp_err_cost(lp, ep, weight));
     dhoro z2: songkhya = rt_lp_negate_row(lp, row, row);
     dhoro s3: songkhya = rt_lp_set_cell(lp, row, ep, 0.0 - 1.0);
     dhoro s4: songkhya = rt_lp_set_cell(lp, row, rhs_col, 0.0 - rhs);
@@ -1367,11 +1394,21 @@ kaj rt_lp_fill_constraints(lp: songkhya,
       jotokkhon j <= j_hi {
         dhoro scale_j: doshomik64 = rt_lp_fill_scale(lp, buf, j);
         jodi scale_j > 0.0 {
-          // scale_j * size_i - scale_i * size_j == 0
+          // scale_j * size_i - scale_i * size_j == 0,
+          // normalised by the larger scale so the row
+          // error is measured in cells: unnormalised,
+          // a Fill(0)/Fill(0) pair (scale 1e-6 each)
+          // has an error term below simplex tolerance
+          // and the pair does not equalise, where
+          // upstream kasuari does equalise it.
+          dhoro bodlano norm: doshomik64 = scale_i;
+          jodi scale_j > norm { norm = scale_j; }
+          dhoro coef_i: doshomik64 = scale_j / norm;
+          dhoro coef_j: doshomik64 = scale_i / norm;
           dhoro z0: songkhya = rt_lp_row_begin(lp, 0, 0.0, 0.0001);
-          dhoro z1: songkhya = rt_lp_seg_terms(lp, i, scale_j);
-          dhoro neg_i: doshomik64 = 0.0 - scale_i;
-          dhoro z2: songkhya = rt_lp_seg_terms(lp, j, neg_i);
+          dhoro z1: songkhya = rt_lp_seg_terms(lp, i, coef_i);
+          dhoro neg_j: doshomik64 = 0.0 - coef_j;
+          dhoro z2: songkhya = rt_lp_seg_terms(lp, j, neg_j);
           dhoro z3: songkhya = rt_lp_row_end(lp);
         }
         j = j + 1;

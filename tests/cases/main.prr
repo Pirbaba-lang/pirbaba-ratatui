@@ -204,8 +204,11 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = min_fill.add_min(5);
   z = min_fill.add_fill(1);
   z = min_fill.split(&area5);
-  t = t + 1; p = p + eq_num("layout min width", min_fill.rect_at(0).width(), 5);
-  t = t + 1; p = p + eq_num("layout min fill width", min_fill.rect_at(1).width(), 15);
+  // Start default: Min grows proportionally with Fill
+  // (upstream matrix Min(10)+Fill(1) verifies this),
+  // so Min(5)+Fill(1) in width 20 splits equally.
+  t = t + 1; p = p + eq_num("layout min width", min_fill.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("layout min fill width", min_fill.rect_at(1).width(), 10);
   dhoro bodlano max_fill: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = max_fill.add_max(5);
   z = max_fill.add_fill(1);
@@ -254,14 +257,17 @@ kaj layout_cases(out: &bodlano nijlekha) -> songkhya {
   z = spaced3.split(&area7);
   t = t + 1; p = p + eq_num("layout spaced3 middle x", spaced3.rect_at(1).x(), 6);
   t = t + 1; p = p + eq_num("layout spaced3 last x", spaced3.rect_at(2).x(), 12);
-  // Shrink when overfull: last first, Min floor respected.
+  // Shrink when overfull under the Start default:
+  // all-segment-equal splits the shortfall evenly
+  // (upstream matrix Length(10)+Length(10) verifies
+  // this); Min floor respected below.
   dhoro bodlano shrink: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = shrink.add_length(10);
   z = shrink.add_length(10);
   dhoro bodlano area8: Rect = rat_rect_new(0, 0, 12, 4);
   z = shrink.split(&area8);
-  t = t + 1; p = p + eq_num("layout shrink first kept", shrink.rect_at(0).width(), 10);
-  t = t + 1; p = p + eq_num("layout shrink last cut", shrink.rect_at(1).width(), 2);
+  t = t + 1; p = p + eq_num("layout shrink first half", shrink.rect_at(0).width(), 6);
+  t = t + 1; p = p + eq_num("layout shrink last half", shrink.rect_at(1).width(), 6);
   dhoro bodlano shrink_min: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
   z = shrink_min.add_length(10);
   z = shrink_min.add_min(5);
