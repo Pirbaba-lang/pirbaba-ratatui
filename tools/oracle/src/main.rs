@@ -2501,7 +2501,8 @@ fn draw_bytes_termina(cur: &Buffer) -> Vec<u8> {
         let mut backend = ratatui_termina::TerminaBackend::new(mock);
         backend.draw(updates.into_iter()).unwrap();
     }
-    out.borrow().clone()
+    let bytes = out.borrow().clone();
+    bytes
 }
 
 fn bytes_termina_plain() {
@@ -2703,7 +2704,7 @@ fn bytes_termina_clear_cursor() {
             dec_mode(DecPrivateModeCode::MouseTracking, false)
         )
         .unwrap();
-        backend.flush().unwrap();
+        std::io::Write::flush(&mut backend).unwrap();
     }
     print_bytescene("bytes-termina-clear-cursor", &out.borrow()[..]);
 }

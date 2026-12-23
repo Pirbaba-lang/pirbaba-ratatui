@@ -11358,7 +11358,7 @@ kaj cases_termina() -> songkhya {
   z = nijlekha_khali(&bodlano exp);
   z = backend_exp_esc(&bodlano exp, "[31;44;58:5:2;1m");
   t = t + 1; p = p + eq_num("termina style_to grouped bytes",
-    rat_termina_style_to(&grp_style, &bodlano out), 16);
+    rat_termina_style_to(&grp_style, &bodlano out), 17);
   t = t + 1; p = p + backend_eq_buf("termina style_to grouped",
     &out, &exp);
   z = nijlekha_khali(&bodlano out);
