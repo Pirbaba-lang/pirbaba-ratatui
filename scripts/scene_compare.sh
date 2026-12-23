@@ -140,7 +140,21 @@ layout_bad_by_class=$(printf '%s\n' "$layout_counts" | tail -n +2 | sort -k2,2nr
 
 summary="scenes exact $exact/$total bytes exact $byte_exact/$byte_total nocolor scenes exact $nc_exact/$total nocolor bytes exact $nc_byte_exact/$byte_total layout exact $layout_exact/$layout_total"
 
-if cmp -s "$SCENE_OUT/pirbaba.txt" "$SCENE_OUT/oracle.txt" && cmp -s "$SCENE_OUT/pirbaba-nocolor.txt" "$SCENE_OUT/oracle-nocolor.txt"; then
+# Success is counted, not whole-file cmp: the NO_COLOR
+# run repeats the layout matrix, whose one degenerate
+# record flips in the oracle itself between processes
+# (documented); colour mode cannot change layout, so
+# the matrix is judged on the normal run and the
+# NO_COLOR run on scenes/bytes only.
+grep -v '^LAYOUT ' "$SCENE_OUT/oracle.txt" > "$SCENE_OUT/oracle-scenes.txt" || true
+grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba.txt" > "$SCENE_OUT/pirbaba-scenes.txt" || true
+grep -v '^LAYOUT ' "$SCENE_OUT/oracle-nocolor.txt" > "$SCENE_OUT/oracle-nc-scenes.txt" || true
+grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba-nocolor.txt" > "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
+if [ "$exact" = "$total" ] && [ "$byte_exact" = "$byte_total" ] \
+    && [ "$nc_exact" = "$total" ] && [ "$nc_byte_exact" = "$byte_total" ] \
+    && [ "$layout_exact" = "$layout_total" ] \
+    && cmp -s "$SCENE_OUT/oracle-scenes.txt" "$SCENE_OUT/pirbaba-scenes.txt" \
+    && cmp -s "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt"; then
     echo "$summary"
     exit 0
 fi
@@ -152,11 +166,7 @@ if [ "$layout_bad_total" -gt 0 ]; then
 fi
 # Scene/byte diff with the layout records split out, so
 # a layout divergence does not bury it (and vice versa).
-grep -v '^LAYOUT ' "$SCENE_OUT/oracle.txt" > "$SCENE_OUT/oracle-scenes.txt" || true
-grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba.txt" > "$SCENE_OUT/pirbaba-scenes.txt" || true
 shown=0
-grep -v '^LAYOUT ' "$SCENE_OUT/oracle-nocolor.txt" > "$SCENE_OUT/oracle-nc-scenes.txt" || true
-grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba-nocolor.txt" > "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
 if ! cmp -s "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt"; then
     echo "---- diff NO_COLOR scenes/bytes (oracle vs pirbaba) ----"
     diff -u "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
