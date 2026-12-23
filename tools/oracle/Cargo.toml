@@ -43,6 +43,12 @@ serde_json = "=1.0.157"
 # is the backend crate ratatui 0.30.2 pairs with; the
 # direct dep enables its scrolling-regions feature so
 # the oracle can call the backend scroll methods.
+# That feature unifies ratatui-core scrolling-regions,
+# which makes the Backend scroll methods required, so
+# ratatui-crossterm needs its own scrolling-regions
+# feature too or its Backend impl stops compiling
+# (CI 51290370567 E0046).
 # termion 4.0.6 is the version its "4" spec resolves.
 ratatui-termion = { version = "=0.1.2", features = ["scrolling-regions"] }
+ratatui-crossterm = { version = "=0.1.2", features = ["scrolling-regions"] }
 termion = "=4.0.6"
