@@ -10867,11 +10867,11 @@ kaj rch_render_line(buf: &bodlano Buffer, x: songkhya,
   jodi w <= 0 { ferot 0; }
   jodi line_st == 0 { ferot 0; }
   dhoro line: Line = Line { st: line_st };
-  dhoro line_style: Style = line.style();
-  dhoro bodlano base: Style = line_style;
+  dhoro bodlano base: Style = line.style();
   jodi extra_ptr != 0 {
+    dhoro fresh: Style = line.style();
     dhoro extra: Style = rtw_style_at(extra_ptr, 0);
-    base = line_style.patch(&extra);
+    base = fresh.patch(&extra);
   }
   jodi fill == 1 {
     dhoro area: Rect = rat_rect_new(x, y, w, 1);
