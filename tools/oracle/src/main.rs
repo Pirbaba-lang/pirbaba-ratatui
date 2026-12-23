@@ -193,9 +193,11 @@ fn scene_list_plain() {
     let area = Rect::new(0, 0, 20, 6);
     let mut buf = Buffer::empty(area);
     let block = Block::bordered().title("Fruits");
-    List::new(["Apple", "Banana", "Cherry", "Date"])
-        .block(block)
-        .render(area, &mut buf);
+    Widget::render(
+        List::new(["Apple", "Banana", "Cherry", "Date"]).block(block),
+        area,
+        &mut buf,
+    );
     print_scene("list-plain", &buf);
 }
 
@@ -228,9 +230,11 @@ fn scene_list_scrolled() {
 fn scene_list_bottom_to_top() {
     let area = Rect::new(0, 0, 20, 6);
     let mut buf = Buffer::empty(area);
-    List::new(["Apple", "Banana", "Cherry"])
-        .direction(ListDirection::BottomToTop)
-        .render(area, &mut buf);
+    Widget::render(
+        List::new(["Apple", "Banana", "Cherry"]).direction(ListDirection::BottomToTop),
+        area,
+        &mut buf,
+    );
     print_scene("list-bottom-to-top", &buf);
 }
 // Table scenes for tools/oracle/src/main.rs (real ratatui
@@ -253,7 +257,7 @@ fn scene_table_header_rows() {
     let table = Table::new(rows, [Constraint::Length(10), Constraint::Fill(1)])
         .header(header)
         .block(Block::bordered().title("People"));
-    table.render(area, &mut buf);
+    Widget::render(table, area, &mut buf);
     print_scene("table-header-rows", &buf);
 }
 
@@ -291,7 +295,7 @@ fn scene_table_footer() {
     .header(header)
     .footer(footer)
     .column_spacing(0);
-    table.render(area, &mut buf);
+    Widget::render(table, area, &mut buf);
     print_scene("table-footer", &buf);
 }
 
