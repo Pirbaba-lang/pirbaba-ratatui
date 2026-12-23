@@ -15580,6 +15580,9 @@ kaj rte_sys_poll(rst: songkhya, timeout_ms: songkhya) -> songkhya {
     // a winch byte may still be queued in the pipe
     jodi rte_winch_drain(rst) == 1 {
       dhoro q: songkhya = rte_reader_queue_resize(rst);
+      // stdin revents unknown on EINTR: clear word 7
+      // or the caller reads stdin and blocks
+      dhoro z9: songkhya = rtw_wset(rst, 7, 0);
       ferot 1;
     }
     ferot 0 - 1;

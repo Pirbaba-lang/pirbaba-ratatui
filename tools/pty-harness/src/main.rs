@@ -543,26 +543,10 @@ fn drive(session: &mut Session, lflag_before: u32) -> Result<(), String> {
     // demo in a pgrp the tty does not signal), the
     // assertion is the demo's handler + redraw path.
     unsafe { kill(session.pid, SIGWINCH) };
-    if session
-        .wait_from(mark, "footer redraw at row 20 after resize", |chunk| {
-            contains(chunk, b"\x1b[20;1H")
-                && stripped_contains(chunk, "j/k/arrows move, q quit")
-        })
-        .is_err()
-    {
-        // diagnostic: does a key still redraw (and at
-        // which size)? distinguishes a dead poll loop
-        // from a lost resize event
-        let dmark = session.mark();
-        session.send(b"j")?;
-        let _ = session.wait_from(dmark, "diagnostic j redraw", |chunk| {
-            stripped_contains(chunk, "Banana")
-        });
-        return Err(
-            "resize redraw missing; diagnostic j sent, see captured output"
-                .to_string(),
-        );
-    }
+    session.wait_from(mark, "footer redraw at row 20 after resize", |chunk| {
+        contains(chunk, b"\x1b[20;1H")
+            && stripped_contains(chunk, "j/k/arrows move, q quit")
+    })?;
     println!("PASS resize SIGWINCH redraws footer at row 20 (60x20)");
 
     // 7. q quits cleanly and restores the terminal.
