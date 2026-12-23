@@ -18,7 +18,14 @@ path = "src/main.rs"
 # cannot silently change if defaults ever move. Scene
 # and byte-scene output does not serialize, so enabling
 # serde does not change it.
-ratatui = { version = "=0.30.2", features = ["serde", "underline-color"] }
+# Step 12 macros differential: the macros feature
+# re-exports ratatui-macros (0.7.2, the version paired
+# with ratatui 0.30.2) as ratatui::macros. It is also
+# in 0.30.2's default features and is named explicitly
+# for the same reason as underline-color above: the
+# macro scenes must not silently lose their macros if
+# defaults ever move.
+ratatui = { version = "=0.30.2", features = ["serde", "underline-color", "macros"] }
 crossterm = "=0.29.0"
 # calendar Monthly display_date type (ratatui-widgets 0.3.2 calendar feature)
 time = { version = "=0.3.47", default-features = false }

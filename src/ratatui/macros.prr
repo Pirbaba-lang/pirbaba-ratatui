@@ -1,0 +1,1338 @@
+// pirbaba-ratatui internal module: macros
+// Spliced by src/lib.prr in original source order
+// (CL52 per-module cap); not a standalone import.
+// Spliced last, after aliases, so every public type
+// and helper above is visible here (RT1/RT11).
+//
+// Step 12: the ratatui-macros 0.7.2 equivalent (the
+// macro crate paired with ratatui 0.30.2). Upstream
+// provides span!, line!, text!, row!, constraint!,
+// constraints!, vertical! and horizontal!. Pirbaba
+// 0.13.1 macros (LANGUAGE.md section 8b) select an
+// arm by argument count only: no token patterns, no
+// repetition, no variadic arms, at most 4 params.
+// So each upstream macro maps to a family of plain
+// builder functions (the semantics, callable without
+// macro syntax) plus thin makro wrappers over them:
+//
+//   span!("x")            -> rat_span!("x")
+//   span!("x {}", a)      -> rat_span_fmt!("x {}", a)
+//   span!("x {}", 42)     -> rat_span_fmt_num!("x {}", 42)
+//   span!(style; "x")     -> rat_span!(style, "x")
+//     (comma, not upstream's semicolon: Pirbaba macro
+//     arms cannot spell the semicolon form)
+//   span!(style; "x {}", a)
+//                         -> rat_span!(style, "x {}", a)
+//   line![s1, s2]         -> rat_line!(s1, s2)
+//   line!["a", "b"]       -> rat_line_text!("a", "b")
+//   line![s; n]           -> rat_line_repeat!(s, n)
+//   text![l1, l2]         -> rat_text!(l1, l2)
+//   text!["a", "b"]       -> rat_text_text!("a", "b")
+//   text![l; n]           -> rat_text_repeat!(l, n)
+//   row![c1, c2]          -> rat_row!(c1, c2)
+//   row!["a", "b"]        -> rat_row_text!("a", "b")
+//   row![c; n]            -> rat_row_repeat!(c, n)
+//   constraint!(== n)     -> rat_constraint_length(n)
+//   constraint!(== n%)    -> rat_constraint_percentage(n)
+//   constraint!(>= n)     -> rat_constraint_min(n)
+//   constraint!(<= n)     -> rat_constraint_max(n)
+//   constraint!(== a / b) -> rat_constraint_ratio(a, b)
+//   constraint!(*= n)     -> rat_constraint_fill(n)
+//   constraints![...]     -> rat_vertical!(...) or
+//                            rat_horizontal!(...) with
+//                            rat_constraint_* values
+//   vertical![...]        -> rat_vertical!(c1, c2)
+//   horizontal![...]      -> rat_horizontal!(c1, c2)
+//
+// Limits versus upstream, by construction:
+// - At most 4 items per macro call (Pirbaba macro
+//   arity cap); the *_of1..of4 builders mirror that.
+//   Longer lists use push_span / push_line /
+//   push_cell / rat_layout_add_constraint in a loop.
+// - Format templates are runtime strings, not
+//   compile-time format strings: only {} (and, for
+//   numbers, {:W} / {:0W}) placeholders exist, extra
+//   placeholders stay literal instead of being a
+//   compile error, and there is no Debug/Display
+//   dispatch. See rat_span_format below.
+// - Style-from conversions upstream gets from
+//   span!(Color::Red; ...) style arguments are the
+//   rat_style_from_color / rat_style_from_modifier
+//   helpers; pass their result as the style argument.
+// - Every builder copies its inputs in (push_span /
+//   push_line / push_cell copy), like upstream
+//   moving or cloning the values into the container.
+//
+// Every public free function here has a Banglish
+// alias and a Bangla alias (1:1:1 law), and every
+// macro exists in English, Banglish (*_banao) and
+// Bangla spellings. Macro
+// bodies are single helper calls with parenthesised
+// arguments, so each argument is evaluated once.
+
+// ================= format engine =================
+// Internal helpers use the rtm_ prefix. Templates
+// are scanned bytewise; the placeholder bytes are
+// ASCII, so UTF-8 template/argument bytes pass
+// through untouched.
+kaj rtm_put_byte(out: &bodlano nijlekha,
+    b: songkhya) -> songkhya {
+  dhoro ok: bul = bait_jog(out, b);
+  ferot 1;
+}
+// Append template with {} placeholders replaced by
+// arg1 (and arg2 when nargs is 2). {{ and }} collapse
+// to one brace. A {} with no argument left, and any
+// lone brace, stay literal.
+kaj rtm_format_into(out: &bodlano nijlekha,
+    template: &lekha, arg1: &lekha, arg2: &lekha,
+    nargs: songkhya) -> songkhya {
+  dhoro p: songkhya = rt_lekha_ptr(template);
+  dhoro len: songkhya = template.doirgho();
+  dhoro bodlano used: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro b: songkhya = rt_b(p, i);
+    dhoro bodlano nxt: songkhya = 0 - 1;
+    jodi i + 1 < len { nxt = rt_b(p, i + 1); }
+    jodi b == 123 {
+      jodi nxt == 123 {
+        dhoro z1: songkhya = rtm_put_byte(out, 123);
+        i = i + 2;
+      } nahole jodi nxt == 125 {
+        jodi used < nargs {
+          jodi used == 0 {
+            dhoro z2: songkhya = rt_jog(out, arg1);
+          } nahole {
+            dhoro z3: songkhya = rt_jog(out, arg2);
+          }
+          used = used + 1;
+        } nahole {
+          dhoro z4: songkhya = rtm_put_byte(out, 123);
+          dhoro z5: songkhya = rtm_put_byte(out, 125);
+        }
+        i = i + 2;
+      } nahole {
+        dhoro z6: songkhya = rtm_put_byte(out, b);
+        i = i + 1;
+      }
+    } nahole jodi b == 125 {
+      jodi nxt == 125 {
+        dhoro z7: songkhya = rtm_put_byte(out, 125);
+        i = i + 2;
+      } nahole {
+        dhoro z8: songkhya = rtm_put_byte(out, b);
+        i = i + 1;
+      }
+    } nahole {
+      dhoro z9: songkhya = rtm_put_byte(out, b);
+      i = i + 1;
+    }
+  }
+  ferot used;
+}
+// Decimal digits of n (n >= 0) appended to out.
+kaj rtm_put_digits(out: &bodlano nijlekha,
+    n: songkhya) -> songkhya {
+  dhoro buf: songkhya = boraddo(24);
+  dhoro bodlano v: songkhya = n;
+  dhoro bodlano digits: songkhya = 0;
+  jodi v == 0 {
+    onirapod { dhoro w: songkhya = lekho8(buf, 0, 48); }
+    digits = 1;
+  }
+  jotokkhon v > 0 {
+    onirapod {
+      dhoro w: songkhya = lekho8(buf, digits, 48 + (v % 10));
+    }
+    digits = digits + 1;
+    v = v / 10;
+  }
+  dhoro bodlano i: songkhya = digits - 1;
+  jotokkhon i >= 0 {
+    dhoro c: songkhya = rtm_put_byte(out, rt_b(buf, i));
+    i = i - 1;
+  }
+  ferot digits;
+}
+kaj rtm_digit_count(n: songkhya) -> songkhya {
+  dhoro bodlano v: songkhya = n;
+  dhoro bodlano digits: songkhya = 1;
+  jotokkhon v >= 10 {
+    digits = digits + 1;
+    v = v / 10;
+  }
+  ferot digits;
+}
+// n right-aligned in width, like Rust {:W} (space
+// pad, sign after the pad) and {:0W} (zero pad, sign
+// first: -5 with width 4 zero-padded is -005). A
+// width at or below the rendered length pads nothing.
+// n must not be the i64 minimum (same limit as the
+// serde number writer).
+kaj rtm_put_num_padded(out: &bodlano nijlekha,
+    n: songkhya, width: songkhya,
+    zero: songkhya) -> songkhya {
+  dhoro bodlano mag: songkhya = n;
+  dhoro bodlano neg: songkhya = 0;
+  jodi n < 0 {
+    neg = 1;
+    mag = 0 - n;
+  }
+  dhoro rendered: songkhya = rtm_digit_count(mag) + neg;
+  dhoro bodlano pad: songkhya = width - rendered;
+  jodi pad < 0 { pad = 0; }
+  jodi zero == 1 {
+    jodi neg == 1 {
+      dhoro s1: songkhya = rtm_put_byte(out, 45);
+    }
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < pad {
+      dhoro c1: songkhya = rtm_put_byte(out, 48);
+      i = i + 1;
+    }
+  } nahole {
+    dhoro bodlano i: songkhya = 0;
+    jotokkhon i < pad {
+      dhoro c2: songkhya = rtm_put_byte(out, 32);
+      i = i + 1;
+    }
+    jodi neg == 1 {
+      dhoro s2: songkhya = rtm_put_byte(out, 45);
+    }
+  }
+  dhoro d: songkhya = rtm_put_digits(out, mag);
+  ferot rendered + pad;
+}
+// Append template with the first {} or {:W} / {:0W}
+// placeholder replaced by n. {{ and }} collapse.
+// Later placeholders and unrecognised specs (such as
+// {:x} or {:}) stay literal; {:0} is a zero-pad flag
+// with width 0, as in Rust.
+kaj rtm_format_num_into(out: &bodlano nijlekha,
+    template: &lekha, n: songkhya) -> songkhya {
+  dhoro p: songkhya = rt_lekha_ptr(template);
+  dhoro len: songkhya = template.doirgho();
+  dhoro bodlano used: songkhya = 0;
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < len {
+    dhoro b: songkhya = rt_b(p, i);
+    dhoro bodlano nxt: songkhya = 0 - 1;
+    jodi i + 1 < len { nxt = rt_b(p, i + 1); }
+    jodi b == 123 {
+      jodi nxt == 123 {
+        dhoro z1: songkhya = rtm_put_byte(out, 123);
+        i = i + 2;
+      } nahole jodi nxt == 125 {
+        jodi used == 0 {
+          dhoro z2: songkhya =
+            rtm_put_num_padded(out, n, 0, 0);
+          used = 1;
+        } nahole {
+          dhoro z3: songkhya = rtm_put_byte(out, 123);
+          dhoro z4: songkhya = rtm_put_byte(out, 125);
+        }
+        i = i + 2;
+      } nahole jodi nxt == 58 {
+        // {:...} spec: scan to the closing brace
+        dhoro bodlano j: songkhya = i + 2;
+        dhoro bodlano width: songkhya = 0;
+        dhoro bodlano ndigits: songkhya = 0;
+        dhoro bodlano zero: songkhya = 0;
+        dhoro bodlano scanning: songkhya = 1;
+        jotokkhon scanning == 1 {
+          jodi j >= len { scanning = 0; }
+          jodi scanning == 1 {
+            dhoro c: songkhya = rt_b(p, j);
+            jodi c < 48 { scanning = 0; }
+            jodi c > 57 { scanning = 0; }
+            jodi scanning == 1 {
+              jodi ndigits == 0 {
+                jodi c == 48 { zero = 1; }
+              }
+              jodi width < 100000 {
+                width = width * 10 + (c - 48);
+              }
+              ndigits = ndigits + 1;
+              j = j + 1;
+            }
+          }
+        }
+        dhoro bodlano valid: songkhya = 0;
+        jodi ndigits > 0 {
+          jodi j < len {
+            jodi rt_b(p, j) == 125 { valid = 1; }
+          }
+        }
+        jodi valid == 1 {
+          jodi used == 0 {
+            dhoro z5: songkhya =
+              rtm_put_num_padded(out, n, width, zero);
+            used = 1;
+          } nahole {
+            dhoro z6: songkhya =
+              rt_jog_ptr(out, p + i, j - i + 1);
+          }
+          i = j + 1;
+        } nahole {
+          dhoro z7: songkhya = rtm_put_byte(out, b);
+          i = i + 1;
+        }
+      } nahole {
+        dhoro z8: songkhya = rtm_put_byte(out, b);
+        i = i + 1;
+      }
+    } nahole jodi b == 125 {
+      jodi nxt == 125 {
+        dhoro z9: songkhya = rtm_put_byte(out, 125);
+        i = i + 2;
+      } nahole {
+        dhoro za: songkhya = rtm_put_byte(out, b);
+        i = i + 1;
+      }
+    } nahole {
+      dhoro zb: songkhya = rtm_put_byte(out, b);
+      i = i + 1;
+    }
+  }
+  ferot used;
+}
+
+// ================= public builders =================
+// span!("... {}", arg): the first {} in template
+// becomes arg, {{ and }} collapse to one brace,
+// and any later {} stays literal.
+kaj rat_span_format(template: &lekha, arg: &lekha) -> Span {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya =
+    rtm_format_into(&bodlano tmp, template, arg, arg, 1);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro span: Span = rat_span_new(view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot span;
+}
+// span!("... {} {}", a, b): the first two {} in
+// template become arg1 and arg2; escapes and
+// leftover placeholders behave as rat_span_format.
+kaj rat_span_format2(template: &lekha, arg1: &lekha,
+    arg2: &lekha) -> Span {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtm_format_into(&bodlano tmp,
+    template, arg1, arg2, 2);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro span: Span = rat_span_new(view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot span;
+}
+// span!("... {}", n) for a number: the first {}
+// or {:W} / {:0W} placeholder becomes n, right-
+// aligned in width W with space or zero padding
+// (Rust rules: -5 with {:04} renders -005, with
+// {:4} renders "  -5"). Escapes collapse; later
+// placeholders and unknown specs stay literal.
+// n must not be the i64 minimum. Widths above
+// 999999 are capped near that bound.
+kaj rat_span_format_num(template: &lekha, n: songkhya) -> Span {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya =
+    rtm_format_num_into(&bodlano tmp, template, n);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro span: Span = rat_span_new(view);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot span;
+}
+// span!(style; "... {}", arg): rat_span_format
+// with the style applied to the whole span.
+kaj rat_span_styled_format(style: &Style, template: &lekha,
+    arg: &lekha) -> Span {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya =
+    rtm_format_into(&bodlano tmp, template, arg, arg, 1);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro span: Span = rat_span_styled(view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot span;
+}
+// span!(style; "... {} {}", a, b): the styled
+// two-argument form.
+kaj rat_span_styled_format2(style: &Style, template: &lekha,
+    arg1: &lekha, arg2: &lekha) -> Span {
+  dhoro bodlano tmp: nijlekha = nijlekha_notun();
+  dhoro s0: songkhya = nijlekha_shuru(&bodlano tmp);
+  dhoro z: songkhya = rtm_format_into(&bodlano tmp,
+    template, arg1, arg2, 2);
+  dhoro view: &lekha = nijlekha_lekha(&tmp);
+  dhoro span: Span = rat_span_styled(view, style);
+  dhoro f: songkhya = nijlekha_mukto(&bodlano tmp);
+  ferot span;
+}
+// Upstream From<Color> for Style, the conversion
+// span!(Color::Red; ...) relies on: a style whose
+// only set field is fg = color, an encoded
+// color value as Style.fg takes it
+// (rat_color_named / rat_color_rgb /
+// rat_color_indexed).
+kaj rat_style_from_color(color: songkhya) -> Style {
+  dhoro bodlano style: Style = rat_style_new();
+  dhoro z: songkhya = style.fg(color);
+  ferot style;
+}
+// Upstream From<Modifier> for Style: a style
+// whose add mask is bits (RAT_MOD_* codes);
+// negative bits clamp to 0, as add_modifier does.
+kaj rat_style_from_modifier(bits: songkhya) -> Style {
+  dhoro bodlano style: Style = rat_style_new();
+  dhoro z: songkhya = style.add_modifier(bits);
+  ferot style;
+}
+// constraint!(== n): Constraint::Length(n).
+// Stored raw, like rat_constraint_new; no clamp.
+kaj rat_constraint_length(n: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_LENGTH, n, 0);
+}
+// constraint!(== n%): Constraint::Percentage(n).
+// Stored raw: upstream Percentage(u16) does not
+// clamp in the macro, and neither does this;
+// rat_table_add_width_constraint clamps to
+// 0..100 when the constraint lands in a table,
+// matching Table.add_width_percentage.
+kaj rat_constraint_percentage(n: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_PERCENTAGE, n, 0);
+}
+// constraint!(== num / den): Constraint::Ratio.
+// Stored raw; a zero denominator is stored as
+// given (the layout solver treats it as-is).
+kaj rat_constraint_ratio(num: songkhya, den: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_RATIO, num, den);
+}
+// constraint!(>= n): Constraint::Min(n), raw.
+kaj rat_constraint_min(n: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_MIN, n, 0);
+}
+// constraint!(<= n): Constraint::Max(n), raw.
+kaj rat_constraint_max(n: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_MAX, n, 0);
+}
+// constraint!(*= n): Constraint::Fill(n), raw.
+kaj rat_constraint_fill(n: songkhya) -> Constraint {
+  ferot rat_constraint_new(RAT_CON_FILL, n, 0);
+}
+// Append one constraint to a layout; returns the
+// new constraint count. Kind and values are
+// stored raw, exactly as the Layout.add_*
+// methods store them, so an unknown kind is
+// kept (the solver ignores unknown kinds).
+kaj rat_layout_add_constraint(layout: &Layout,
+    con: &Constraint) -> songkhya {
+  ferot rt_layout_add(layout.st, rat_constraint_kind(con),
+    rat_constraint_a(con), rat_constraint_b(con));
+}
+// Append one column-width constraint to a table;
+// returns the new width count. Values clamp as
+// Table.add_width_* clamps them: negatives to 0,
+// Percentage to at most 100.
+kaj rat_table_add_width_constraint(table: &Table,
+    con: &Constraint) -> songkhya {
+  ferot rtt_table_add_width(table.st,
+    rat_constraint_kind(con), rat_constraint_a(con),
+    rat_constraint_b(con));
+}
+// line![s1, ...]: a Line holding copies of the
+// given spans, in order.
+kaj rat_line_of1(a: &Span) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro z1: songkhya = out.push_span(a);
+  ferot out;
+}
+kaj rat_line_of2(a: &Span, b: &Span) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro z1: songkhya = out.push_span(a);
+  dhoro z2: songkhya = out.push_span(b);
+  ferot out;
+}
+kaj rat_line_of3(a: &Span, b: &Span, c: &Span) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro z1: songkhya = out.push_span(a);
+  dhoro z2: songkhya = out.push_span(b);
+  dhoro z3: songkhya = out.push_span(c);
+  ferot out;
+}
+kaj rat_line_of4(a: &Span, b: &Span, c: &Span, d: &Span) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro z1: songkhya = out.push_span(a);
+  dhoro z2: songkhya = out.push_span(b);
+  dhoro z3: songkhya = out.push_span(c);
+  dhoro z4: songkhya = out.push_span(d);
+  ferot out;
+}
+// line!["a", ...]: a Line of unstyled spans,
+// one per string (no newline splitting).
+kaj rat_line_of_text1(a: &lekha) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro s1: Span = rat_span_new(a);
+  dhoro z1: songkhya = out.push_span(&s1);
+  ferot out;
+}
+kaj rat_line_of_text2(a: &lekha, b: &lekha) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro s1: Span = rat_span_new(a);
+  dhoro z1: songkhya = out.push_span(&s1);
+  dhoro s2: Span = rat_span_new(b);
+  dhoro z2: songkhya = out.push_span(&s2);
+  ferot out;
+}
+kaj rat_line_of_text3(a: &lekha, b: &lekha, c: &lekha) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro s1: Span = rat_span_new(a);
+  dhoro z1: songkhya = out.push_span(&s1);
+  dhoro s2: Span = rat_span_new(b);
+  dhoro z2: songkhya = out.push_span(&s2);
+  dhoro s3: Span = rat_span_new(c);
+  dhoro z3: songkhya = out.push_span(&s3);
+  ferot out;
+}
+kaj rat_line_of_text4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro s1: Span = rat_span_new(a);
+  dhoro z1: songkhya = out.push_span(&s1);
+  dhoro s2: Span = rat_span_new(b);
+  dhoro z2: songkhya = out.push_span(&s2);
+  dhoro s3: Span = rat_span_new(c);
+  dhoro z3: songkhya = out.push_span(&s3);
+  dhoro s4: Span = rat_span_new(d);
+  dhoro z4: songkhya = out.push_span(&s4);
+  ferot out;
+}
+// text![l1, ...]: a Text holding copies of the
+// given lines, in order.
+kaj rat_text_of1(a: &Line) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro z1: songkhya = out.push_line(a);
+  ferot out;
+}
+kaj rat_text_of2(a: &Line, b: &Line) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro z1: songkhya = out.push_line(a);
+  dhoro z2: songkhya = out.push_line(b);
+  ferot out;
+}
+kaj rat_text_of3(a: &Line, b: &Line, c: &Line) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro z1: songkhya = out.push_line(a);
+  dhoro z2: songkhya = out.push_line(b);
+  dhoro z3: songkhya = out.push_line(c);
+  ferot out;
+}
+kaj rat_text_of4(a: &Line, b: &Line, c: &Line, d: &Line) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro z1: songkhya = out.push_line(a);
+  dhoro z2: songkhya = out.push_line(b);
+  dhoro z3: songkhya = out.push_line(c);
+  dhoro z4: songkhya = out.push_line(d);
+  ferot out;
+}
+// text!["a", ...]: a Text with one line per
+// string. Each string is one line as given;
+// unlike rat_text_from, embedded newlines are
+// not split.
+kaj rat_text_of_text1(a: &lekha) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro l1: Line = rat_line_from(a);
+  dhoro z1: songkhya = out.push_line(&l1);
+  ferot out;
+}
+kaj rat_text_of_text2(a: &lekha, b: &lekha) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro l1: Line = rat_line_from(a);
+  dhoro z1: songkhya = out.push_line(&l1);
+  dhoro l2: Line = rat_line_from(b);
+  dhoro z2: songkhya = out.push_line(&l2);
+  ferot out;
+}
+kaj rat_text_of_text3(a: &lekha, b: &lekha, c: &lekha) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro l1: Line = rat_line_from(a);
+  dhoro z1: songkhya = out.push_line(&l1);
+  dhoro l2: Line = rat_line_from(b);
+  dhoro z2: songkhya = out.push_line(&l2);
+  dhoro l3: Line = rat_line_from(c);
+  dhoro z3: songkhya = out.push_line(&l3);
+  ferot out;
+}
+kaj rat_text_of_text4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro l1: Line = rat_line_from(a);
+  dhoro z1: songkhya = out.push_line(&l1);
+  dhoro l2: Line = rat_line_from(b);
+  dhoro z2: songkhya = out.push_line(&l2);
+  dhoro l3: Line = rat_line_from(c);
+  dhoro z3: songkhya = out.push_line(&l3);
+  dhoro l4: Line = rat_line_from(d);
+  dhoro z4: songkhya = out.push_line(&l4);
+  ferot out;
+}
+// row![c1, ...]: a Row holding copies of the
+// given cells, in order.
+kaj rat_row_of1(a: &TableCell) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro z1: songkhya = out.push_cell(a);
+  ferot out;
+}
+kaj rat_row_of2(a: &TableCell, b: &TableCell) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro z1: songkhya = out.push_cell(a);
+  dhoro z2: songkhya = out.push_cell(b);
+  ferot out;
+}
+kaj rat_row_of3(a: &TableCell, b: &TableCell, c: &TableCell) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro z1: songkhya = out.push_cell(a);
+  dhoro z2: songkhya = out.push_cell(b);
+  dhoro z3: songkhya = out.push_cell(c);
+  ferot out;
+}
+kaj rat_row_of4(a: &TableCell, b: &TableCell, c: &TableCell,
+    d: &TableCell) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro z1: songkhya = out.push_cell(a);
+  dhoro z2: songkhya = out.push_cell(b);
+  dhoro z3: songkhya = out.push_cell(c);
+  dhoro z4: songkhya = out.push_cell(d);
+  ferot out;
+}
+// row!["a", ...]: a Row of plain cells, one
+// per string.
+kaj rat_row_of_text1(a: &lekha) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro c1: TableCell = rat_table_cell_new(a);
+  dhoro z1: songkhya = out.push_cell(&c1);
+  ferot out;
+}
+kaj rat_row_of_text2(a: &lekha, b: &lekha) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro c1: TableCell = rat_table_cell_new(a);
+  dhoro z1: songkhya = out.push_cell(&c1);
+  dhoro c2: TableCell = rat_table_cell_new(b);
+  dhoro z2: songkhya = out.push_cell(&c2);
+  ferot out;
+}
+kaj rat_row_of_text3(a: &lekha, b: &lekha, c: &lekha) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro c1: TableCell = rat_table_cell_new(a);
+  dhoro z1: songkhya = out.push_cell(&c1);
+  dhoro c2: TableCell = rat_table_cell_new(b);
+  dhoro z2: songkhya = out.push_cell(&c2);
+  dhoro c3: TableCell = rat_table_cell_new(c);
+  dhoro z3: songkhya = out.push_cell(&c3);
+  ferot out;
+}
+kaj rat_row_of_text4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro c1: TableCell = rat_table_cell_new(a);
+  dhoro z1: songkhya = out.push_cell(&c1);
+  dhoro c2: TableCell = rat_table_cell_new(b);
+  dhoro z2: songkhya = out.push_cell(&c2);
+  dhoro c3: TableCell = rat_table_cell_new(c);
+  dhoro z3: songkhya = out.push_cell(&c3);
+  dhoro c4: TableCell = rat_table_cell_new(d);
+  dhoro z4: songkhya = out.push_cell(&c4);
+  ferot out;
+}
+// vertical![c1, ...]: a vertical Layout with
+// the given constraints, in order.
+kaj rat_vertical_of1(a: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  ferot out;
+}
+kaj rat_vertical_of2(a: &Constraint, b: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  ferot out;
+}
+kaj rat_vertical_of3(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  dhoro z3: songkhya =
+    rat_layout_add_constraint(&out, c);
+  ferot out;
+}
+kaj rat_vertical_of4(a: &Constraint, b: &Constraint, c: &Constraint,
+    d: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  dhoro z3: songkhya =
+    rat_layout_add_constraint(&out, c);
+  dhoro z4: songkhya =
+    rat_layout_add_constraint(&out, d);
+  ferot out;
+}
+// horizontal![c1, ...]: a horizontal Layout
+// with the given constraints, in order.
+kaj rat_horizontal_of1(a: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  ferot out;
+}
+kaj rat_horizontal_of2(a: &Constraint, b: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  ferot out;
+}
+kaj rat_horizontal_of3(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  dhoro z3: songkhya =
+    rat_layout_add_constraint(&out, c);
+  ferot out;
+}
+kaj rat_horizontal_of4(a: &Constraint, b: &Constraint, c: &Constraint,
+    d: &Constraint) -> Layout {
+  dhoro bodlano out: Layout = rat_layout_new(RAT_DIR_HORIZONTAL);
+  dhoro z1: songkhya =
+    rat_layout_add_constraint(&out, a);
+  dhoro z2: songkhya =
+    rat_layout_add_constraint(&out, b);
+  dhoro z3: songkhya =
+    rat_layout_add_constraint(&out, c);
+  dhoro z4: songkhya =
+    rat_layout_add_constraint(&out, d);
+  ferot out;
+}
+// line![span; n]: n copies of span in one Line.
+// n <= 0 gives an empty Line, like vec![x; 0].
+kaj rat_line_repeat(span: &Span, n: songkhya) -> Line {
+  dhoro bodlano out: Line = rat_line_new();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z: songkhya = out.push_span(span);
+    i = i + 1;
+  }
+  ferot out;
+}
+// text![line; n]: n copies of line in one Text;
+// n <= 0 gives an empty Text.
+kaj rat_text_repeat(line: &Line, n: songkhya) -> Text {
+  dhoro bodlano out: Text = rat_text_new();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z: songkhya = out.push_line(line);
+    i = i + 1;
+  }
+  ferot out;
+}
+// row![cell; n]: n copies of cell in one Row;
+// n <= 0 gives an empty Row.
+kaj rat_row_repeat(cell: &TableCell, n: songkhya) -> Row {
+  dhoro bodlano out: Row = rat_row_new();
+  dhoro bodlano i: songkhya = 0;
+  jotokkhon i < n {
+    dhoro z: songkhya = out.push_cell(cell);
+    i = i + 1;
+  }
+  ferot out;
+}
+
+// ---- Banglish + Bangla aliases (1:1:1) ----
+kaj rat_span_sajao(template: &lekha, arg: &lekha) -> Span {
+  ferot rat_span_format(template, arg);
+}
+কাজ রাট_স্প্যান_ফরম্যাট(template: &lekha, arg: &lekha) -> Span {
+  ferot rat_span_format(template, arg);
+}
+kaj rat_span_sajao2(template: &lekha, arg1: &lekha,
+    arg2: &lekha) -> Span {
+  ferot rat_span_format2(template, arg1, arg2);
+}
+কাজ রাট_স্প্যান_ফরম্যাট_দুই(template: &lekha, arg1: &lekha,
+    arg2: &lekha) -> Span {
+  ferot rat_span_format2(template, arg1, arg2);
+}
+kaj rat_span_sajao_sankhya(template: &lekha, n: songkhya) -> Span {
+  ferot rat_span_format_num(template, n);
+}
+কাজ রাট_স্প্যান_ফরম্যাট_সংখ্যা(template: &lekha, n: songkhya) -> Span {
+  ferot rat_span_format_num(template, n);
+}
+kaj rat_span_style_soho_sajao(style: &Style, template: &lekha,
+    arg: &lekha) -> Span {
+  ferot rat_span_styled_format(style, template, arg);
+}
+কাজ রাট_স্প্যান_স্টাইল_সহ_ফরম্যাট(style: &Style, template: &lekha,
+    arg: &lekha) -> Span {
+  ferot rat_span_styled_format(style, template, arg);
+}
+kaj rat_span_style_soho_sajao2(style: &Style, template: &lekha,
+    arg1: &lekha, arg2: &lekha) -> Span {
+  ferot rat_span_styled_format2(style, template, arg1, arg2);
+}
+কাজ রাট_স্প্যান_স্টাইল_সহ_ফরম্যাট_দুই(style: &Style, template: &lekha,
+    arg1: &lekha, arg2: &lekha) -> Span {
+  ferot rat_span_styled_format2(style, template, arg1, arg2);
+}
+kaj rat_style_rong_theke(color: songkhya) -> Style {
+  ferot rat_style_from_color(color);
+}
+কাজ রাট_স্টাইল_রং_থেকে(color: songkhya) -> Style {
+  ferot rat_style_from_color(color);
+}
+kaj rat_style_modifier_theke(bits: songkhya) -> Style {
+  ferot rat_style_from_modifier(bits);
+}
+কাজ রাট_স্টাইল_মডিফায়ার_থেকে(bits: songkhya) -> Style {
+  ferot rat_style_from_modifier(bits);
+}
+kaj rat_shorto_doirgho(n: songkhya) -> Constraint {
+  ferot rat_constraint_length(n);
+}
+কাজ রাট_শর্ত_দৈর্ঘ্য(n: songkhya) -> Constraint {
+  ferot rat_constraint_length(n);
+}
+kaj rat_shorto_shotangsho(n: songkhya) -> Constraint {
+  ferot rat_constraint_percentage(n);
+}
+কাজ রাট_শর্ত_শতাংশ(n: songkhya) -> Constraint {
+  ferot rat_constraint_percentage(n);
+}
+kaj rat_shorto_onupat(num: songkhya, den: songkhya) -> Constraint {
+  ferot rat_constraint_ratio(num, den);
+}
+কাজ রাট_শর্ত_অনুপাত(num: songkhya, den: songkhya) -> Constraint {
+  ferot rat_constraint_ratio(num, den);
+}
+kaj rat_shorto_sorbonimno(n: songkhya) -> Constraint {
+  ferot rat_constraint_min(n);
+}
+কাজ রাট_শর্ত_সর্বনিম্ন(n: songkhya) -> Constraint {
+  ferot rat_constraint_min(n);
+}
+kaj rat_shorto_sorbochcho(n: songkhya) -> Constraint {
+  ferot rat_constraint_max(n);
+}
+কাজ রাট_শর্ত_সর্বোচ্চ(n: songkhya) -> Constraint {
+  ferot rat_constraint_max(n);
+}
+kaj rat_shorto_bhora(n: songkhya) -> Constraint {
+  ferot rat_constraint_fill(n);
+}
+কাজ রাট_শর্ত_ভরা(n: songkhya) -> Constraint {
+  ferot rat_constraint_fill(n);
+}
+kaj rat_sajano_shorto_jog(layout: &Layout,
+    con: &Constraint) -> songkhya {
+  ferot rat_layout_add_constraint(layout, con);
+}
+কাজ রাট_সাজানো_শর্ত_যোগ(layout: &Layout, con: &Constraint) -> songkhya {
+  ferot rat_layout_add_constraint(layout, con);
+}
+kaj rat_table_prostho_shorto_jog(table: &Table,
+    con: &Constraint) -> songkhya {
+  ferot rat_table_add_width_constraint(table, con);
+}
+কাজ রাট_টেবিল_প্রস্থ_শর্ত_যোগ(table: &Table,
+    con: &Constraint) -> songkhya {
+  ferot rat_table_add_width_constraint(table, con);
+}
+kaj rat_line_span_diye1(a: &Span) -> Line {
+  ferot rat_line_of1(a);
+}
+কাজ রাট_লাইন_স্প্যান_দিয়ে_এক(a: &Span) -> Line {
+  ferot rat_line_of1(a);
+}
+kaj rat_line_span_diye2(a: &Span, b: &Span) -> Line {
+  ferot rat_line_of2(a, b);
+}
+কাজ রাট_লাইন_স্প্যান_দিয়ে_দুই(a: &Span, b: &Span) -> Line {
+  ferot rat_line_of2(a, b);
+}
+kaj rat_line_span_diye3(a: &Span, b: &Span, c: &Span) -> Line {
+  ferot rat_line_of3(a, b, c);
+}
+কাজ রাট_লাইন_স্প্যান_দিয়ে_তিন(a: &Span, b: &Span, c: &Span) -> Line {
+  ferot rat_line_of3(a, b, c);
+}
+kaj rat_line_span_diye4(a: &Span, b: &Span, c: &Span,
+    d: &Span) -> Line {
+  ferot rat_line_of4(a, b, c, d);
+}
+কাজ রাট_লাইন_স্প্যান_দিয়ে_চার(a: &Span, b: &Span, c: &Span,
+    d: &Span) -> Line {
+  ferot rat_line_of4(a, b, c, d);
+}
+kaj rat_line_lekha_diye1(a: &lekha) -> Line {
+  ferot rat_line_of_text1(a);
+}
+কাজ রাট_লাইন_লেখা_দিয়ে_এক(a: &lekha) -> Line {
+  ferot rat_line_of_text1(a);
+}
+kaj rat_line_lekha_diye2(a: &lekha, b: &lekha) -> Line {
+  ferot rat_line_of_text2(a, b);
+}
+কাজ রাট_লাইন_লেখা_দিয়ে_দুই(a: &lekha, b: &lekha) -> Line {
+  ferot rat_line_of_text2(a, b);
+}
+kaj rat_line_lekha_diye3(a: &lekha, b: &lekha, c: &lekha) -> Line {
+  ferot rat_line_of_text3(a, b, c);
+}
+কাজ রাট_লাইন_লেখা_দিয়ে_তিন(a: &lekha, b: &lekha, c: &lekha) -> Line {
+  ferot rat_line_of_text3(a, b, c);
+}
+kaj rat_line_lekha_diye4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Line {
+  ferot rat_line_of_text4(a, b, c, d);
+}
+কাজ রাট_লাইন_লেখা_দিয়ে_চার(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Line {
+  ferot rat_line_of_text4(a, b, c, d);
+}
+kaj rat_text_line_diye1(a: &Line) -> Text {
+  ferot rat_text_of1(a);
+}
+কাজ রাট_লেখা_লাইন_দিয়ে_এক(a: &Line) -> Text {
+  ferot rat_text_of1(a);
+}
+kaj rat_text_line_diye2(a: &Line, b: &Line) -> Text {
+  ferot rat_text_of2(a, b);
+}
+কাজ রাট_লেখা_লাইন_দিয়ে_দুই(a: &Line, b: &Line) -> Text {
+  ferot rat_text_of2(a, b);
+}
+kaj rat_text_line_diye3(a: &Line, b: &Line, c: &Line) -> Text {
+  ferot rat_text_of3(a, b, c);
+}
+কাজ রাট_লেখা_লাইন_দিয়ে_তিন(a: &Line, b: &Line, c: &Line) -> Text {
+  ferot rat_text_of3(a, b, c);
+}
+kaj rat_text_line_diye4(a: &Line, b: &Line, c: &Line,
+    d: &Line) -> Text {
+  ferot rat_text_of4(a, b, c, d);
+}
+কাজ রাট_লেখা_লাইন_দিয়ে_চার(a: &Line, b: &Line, c: &Line,
+    d: &Line) -> Text {
+  ferot rat_text_of4(a, b, c, d);
+}
+kaj rat_text_lekha_diye1(a: &lekha) -> Text {
+  ferot rat_text_of_text1(a);
+}
+কাজ রাট_লেখা_লেখা_দিয়ে_এক(a: &lekha) -> Text {
+  ferot rat_text_of_text1(a);
+}
+kaj rat_text_lekha_diye2(a: &lekha, b: &lekha) -> Text {
+  ferot rat_text_of_text2(a, b);
+}
+কাজ রাট_লেখা_লেখা_দিয়ে_দুই(a: &lekha, b: &lekha) -> Text {
+  ferot rat_text_of_text2(a, b);
+}
+kaj rat_text_lekha_diye3(a: &lekha, b: &lekha, c: &lekha) -> Text {
+  ferot rat_text_of_text3(a, b, c);
+}
+কাজ রাট_লেখা_লেখা_দিয়ে_তিন(a: &lekha, b: &lekha, c: &lekha) -> Text {
+  ferot rat_text_of_text3(a, b, c);
+}
+kaj rat_text_lekha_diye4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Text {
+  ferot rat_text_of_text4(a, b, c, d);
+}
+কাজ রাট_লেখা_লেখা_দিয়ে_চার(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Text {
+  ferot rat_text_of_text4(a, b, c, d);
+}
+kaj rat_row_sel_diye1(a: &TableCell) -> Row {
+  ferot rat_row_of1(a);
+}
+কাজ রাট_সারি_সেল_দিয়ে_এক(a: &TableCell) -> Row {
+  ferot rat_row_of1(a);
+}
+kaj rat_row_sel_diye2(a: &TableCell, b: &TableCell) -> Row {
+  ferot rat_row_of2(a, b);
+}
+কাজ রাট_সারি_সেল_দিয়ে_দুই(a: &TableCell, b: &TableCell) -> Row {
+  ferot rat_row_of2(a, b);
+}
+kaj rat_row_sel_diye3(a: &TableCell, b: &TableCell,
+    c: &TableCell) -> Row {
+  ferot rat_row_of3(a, b, c);
+}
+কাজ রাট_সারি_সেল_দিয়ে_তিন(a: &TableCell, b: &TableCell,
+    c: &TableCell) -> Row {
+  ferot rat_row_of3(a, b, c);
+}
+kaj rat_row_sel_diye4(a: &TableCell, b: &TableCell, c: &TableCell,
+    d: &TableCell) -> Row {
+  ferot rat_row_of4(a, b, c, d);
+}
+কাজ রাট_সারি_সেল_দিয়ে_চার(a: &TableCell, b: &TableCell, c: &TableCell,
+    d: &TableCell) -> Row {
+  ferot rat_row_of4(a, b, c, d);
+}
+kaj rat_row_lekha_diye1(a: &lekha) -> Row {
+  ferot rat_row_of_text1(a);
+}
+কাজ রাট_সারি_লেখা_দিয়ে_এক(a: &lekha) -> Row {
+  ferot rat_row_of_text1(a);
+}
+kaj rat_row_lekha_diye2(a: &lekha, b: &lekha) -> Row {
+  ferot rat_row_of_text2(a, b);
+}
+কাজ রাট_সারি_লেখা_দিয়ে_দুই(a: &lekha, b: &lekha) -> Row {
+  ferot rat_row_of_text2(a, b);
+}
+kaj rat_row_lekha_diye3(a: &lekha, b: &lekha, c: &lekha) -> Row {
+  ferot rat_row_of_text3(a, b, c);
+}
+কাজ রাট_সারি_লেখা_দিয়ে_তিন(a: &lekha, b: &lekha, c: &lekha) -> Row {
+  ferot rat_row_of_text3(a, b, c);
+}
+kaj rat_row_lekha_diye4(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Row {
+  ferot rat_row_of_text4(a, b, c, d);
+}
+কাজ রাট_সারি_লেখা_দিয়ে_চার(a: &lekha, b: &lekha, c: &lekha,
+    d: &lekha) -> Row {
+  ferot rat_row_of_text4(a, b, c, d);
+}
+kaj rat_ullombo_shorto_diye1(a: &Constraint) -> Layout {
+  ferot rat_vertical_of1(a);
+}
+কাজ রাট_উল্লম্ব_শর্ত_দিয়ে_এক(a: &Constraint) -> Layout {
+  ferot rat_vertical_of1(a);
+}
+kaj rat_ullombo_shorto_diye2(a: &Constraint, b: &Constraint) -> Layout {
+  ferot rat_vertical_of2(a, b);
+}
+কাজ রাট_উল্লম্ব_শর্ত_দিয়ে_দুই(a: &Constraint,
+    b: &Constraint) -> Layout {
+  ferot rat_vertical_of2(a, b);
+}
+kaj rat_ullombo_shorto_diye3(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  ferot rat_vertical_of3(a, b, c);
+}
+কাজ রাট_উল্লম্ব_শর্ত_দিয়ে_তিন(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  ferot rat_vertical_of3(a, b, c);
+}
+kaj rat_ullombo_shorto_diye4(a: &Constraint, b: &Constraint,
+    c: &Constraint, d: &Constraint) -> Layout {
+  ferot rat_vertical_of4(a, b, c, d);
+}
+কাজ রাট_উল্লম্ব_শর্ত_দিয়ে_চার(a: &Constraint, b: &Constraint,
+    c: &Constraint, d: &Constraint) -> Layout {
+  ferot rat_vertical_of4(a, b, c, d);
+}
+kaj rat_anubhumik_shorto_diye1(a: &Constraint) -> Layout {
+  ferot rat_horizontal_of1(a);
+}
+কাজ রাট_আনুভূমিক_শর্ত_দিয়ে_এক(a: &Constraint) -> Layout {
+  ferot rat_horizontal_of1(a);
+}
+kaj rat_anubhumik_shorto_diye2(a: &Constraint,
+    b: &Constraint) -> Layout {
+  ferot rat_horizontal_of2(a, b);
+}
+কাজ রাট_আনুভূমিক_শর্ত_দিয়ে_দুই(a: &Constraint,
+    b: &Constraint) -> Layout {
+  ferot rat_horizontal_of2(a, b);
+}
+kaj rat_anubhumik_shorto_diye3(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  ferot rat_horizontal_of3(a, b, c);
+}
+কাজ রাট_আনুভূমিক_শর্ত_দিয়ে_তিন(a: &Constraint, b: &Constraint,
+    c: &Constraint) -> Layout {
+  ferot rat_horizontal_of3(a, b, c);
+}
+kaj rat_anubhumik_shorto_diye4(a: &Constraint, b: &Constraint,
+    c: &Constraint, d: &Constraint) -> Layout {
+  ferot rat_horizontal_of4(a, b, c, d);
+}
+কাজ রাট_আনুভূমিক_শর্ত_দিয়ে_চার(a: &Constraint, b: &Constraint,
+    c: &Constraint, d: &Constraint) -> Layout {
+  ferot rat_horizontal_of4(a, b, c, d);
+}
+kaj rat_line_barbar(span: &Span, n: songkhya) -> Line {
+  ferot rat_line_repeat(span, n);
+}
+কাজ রাট_লাইন_পুনরাবৃত্তি(span: &Span, n: songkhya) -> Line {
+  ferot rat_line_repeat(span, n);
+}
+kaj rat_text_barbar(line: &Line, n: songkhya) -> Text {
+  ferot rat_text_repeat(line, n);
+}
+কাজ রাট_লেখা_পুনরাবৃত্তি(line: &Line, n: songkhya) -> Text {
+  ferot rat_text_repeat(line, n);
+}
+kaj rat_row_barbar(cell: &TableCell, n: songkhya) -> Row {
+  ferot rat_row_repeat(cell, n);
+}
+কাজ রাট_সারি_পুনরাবৃত্তি(cell: &TableCell, n: songkhya) -> Row {
+  ferot rat_row_repeat(cell, n);
+}
+
+// ================= macros =================
+// Defined after every helper they expand to
+// (define-before-use). Invocation: name!(args),
+// arm chosen by argument count.
+// span! : content; style + content; style +
+// format template + 1 or 2 arguments. The style
+// argument is a Style value (see
+// rat_style_from_color for the Color form).
+makro rat_span {
+  ($c) => { rat_span_new(($c)) };
+  ($s, $c) => { rat_span_styled(($c), &($s)) };
+  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+}
+makro rat_span_banao {
+  ($c) => { rat_span_new(($c)) };
+  ($s, $c) => { rat_span_styled(($c), &($s)) };
+  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+}
+ম্যাক্রো রাট_স্প্যান {
+  ($c) => { rat_span_new(($c)) };
+  ($s, $c) => { rat_span_styled(($c), &($s)) };
+  ($s, $t, $a) => { rat_span_styled_format(&($s), ($t), ($a)) };
+  ($s, $t, $a, $b) => { rat_span_styled_format2(&($s), ($t), ($a), ($b)) }
+}
+// span!("... {}", ...) without a style.
+makro rat_span_fmt {
+  ($t, $a) => { rat_span_format(($t), ($a)) };
+  ($t, $a, $b) => { rat_span_format2(($t), ($a), ($b)) }
+}
+makro rat_span_fmt_banao {
+  ($t, $a) => { rat_span_format(($t), ($a)) };
+  ($t, $a, $b) => { rat_span_format2(($t), ($a), ($b)) }
+}
+ম্যাক্রো রাট_স্প্যান_সাজাও {
+  ($t, $a) => { rat_span_format(($t), ($a)) };
+  ($t, $a, $b) => { rat_span_format2(($t), ($a), ($b)) }
+}
+// span!("... {:04}", n) for a number.
+makro rat_span_fmt_num {
+  ($t, $n) => { rat_span_format_num(($t), ($n)) }
+}
+makro rat_span_fmt_num_banao {
+  ($t, $n) => { rat_span_format_num(($t), ($n)) }
+}
+ম্যাক্রো রাট_স্প্যান_সাজাও_সংখ্যা {
+  ($t, $n) => { rat_span_format_num(($t), ($n)) }
+}
+// line![] / line![s1, ...]: Span values.
+makro rat_line {
+  () => { rat_line_new() };
+  ($a) => { rat_line_of1(&($a)) };
+  ($a, $b) => { rat_line_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+}
+makro rat_line_banao {
+  () => { rat_line_new() };
+  ($a) => { rat_line_of1(&($a)) };
+  ($a, $b) => { rat_line_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+}
+ম্যাক্রো রাট_লাইন {
+  () => { rat_line_new() };
+  ($a) => { rat_line_of1(&($a)) };
+  ($a, $b) => { rat_line_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_line_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_line_of4(&($a), &($b), &($c), &($d)) }
+}
+// line!["a", ...]: string contents.
+makro rat_line_text {
+  ($a) => { rat_line_of_text1(($a)) };
+  ($a, $b) => { rat_line_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_line_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_line_of_text4(($a), ($b), ($c), ($d)) }
+}
+makro rat_line_text_banao {
+  ($a) => { rat_line_of_text1(($a)) };
+  ($a, $b) => { rat_line_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_line_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_line_of_text4(($a), ($b), ($c), ($d)) }
+}
+ম্যাক্রো রাট_লাইন_লেখা {
+  ($a) => { rat_line_of_text1(($a)) };
+  ($a, $b) => { rat_line_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_line_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_line_of_text4(($a), ($b), ($c), ($d)) }
+}
+// line![span; n].
+makro rat_line_repeat {
+  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+}
+makro rat_line_repeat_banao {
+  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+}
+ম্যাক্রো রাট_লাইন_বারবার {
+  ($s, $n) => { rat_line_repeat(&($s), ($n)) }
+}
+// text![] / text![l1, ...]: Line values.
+makro rat_text {
+  () => { rat_text_new() };
+  ($a) => { rat_text_of1(&($a)) };
+  ($a, $b) => { rat_text_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+}
+makro rat_text_banao {
+  () => { rat_text_new() };
+  ($a) => { rat_text_of1(&($a)) };
+  ($a, $b) => { rat_text_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+}
+ম্যাক্রো রাট_লেখা {
+  () => { rat_text_new() };
+  ($a) => { rat_text_of1(&($a)) };
+  ($a, $b) => { rat_text_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_text_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_text_of4(&($a), &($b), &($c), &($d)) }
+}
+// text!["a", ...]: string contents.
+makro rat_text_text {
+  ($a) => { rat_text_of_text1(($a)) };
+  ($a, $b) => { rat_text_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_text_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_text_of_text4(($a), ($b), ($c), ($d)) }
+}
+makro rat_text_text_banao {
+  ($a) => { rat_text_of_text1(($a)) };
+  ($a, $b) => { rat_text_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_text_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_text_of_text4(($a), ($b), ($c), ($d)) }
+}
+ম্যাক্রো রাট_লেখা_লেখা {
+  ($a) => { rat_text_of_text1(($a)) };
+  ($a, $b) => { rat_text_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_text_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_text_of_text4(($a), ($b), ($c), ($d)) }
+}
+// text![line; n].
+makro rat_text_repeat {
+  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+}
+makro rat_text_repeat_banao {
+  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+}
+ম্যাক্রো রাট_লেখা_বারবার {
+  ($l, $n) => { rat_text_repeat(&($l), ($n)) }
+}
+// row![] / row![c1, ...]: TableCell values.
+makro rat_row {
+  () => { rat_row_new() };
+  ($a) => { rat_row_of1(&($a)) };
+  ($a, $b) => { rat_row_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+}
+makro rat_row_banao {
+  () => { rat_row_new() };
+  ($a) => { rat_row_of1(&($a)) };
+  ($a, $b) => { rat_row_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+}
+ম্যাক্রো রাট_সারি {
+  () => { rat_row_new() };
+  ($a) => { rat_row_of1(&($a)) };
+  ($a, $b) => { rat_row_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_row_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_row_of4(&($a), &($b), &($c), &($d)) }
+}
+// row!["a", ...]: string contents.
+makro rat_row_text {
+  ($a) => { rat_row_of_text1(($a)) };
+  ($a, $b) => { rat_row_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_row_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_row_of_text4(($a), ($b), ($c), ($d)) }
+}
+makro rat_row_text_banao {
+  ($a) => { rat_row_of_text1(($a)) };
+  ($a, $b) => { rat_row_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_row_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_row_of_text4(($a), ($b), ($c), ($d)) }
+}
+ম্যাক্রো রাট_সারি_লেখা {
+  ($a) => { rat_row_of_text1(($a)) };
+  ($a, $b) => { rat_row_of_text2(($a), ($b)) };
+  ($a, $b, $c) => { rat_row_of_text3(($a), ($b), ($c)) };
+  ($a, $b, $c, $d) => { rat_row_of_text4(($a), ($b), ($c), ($d)) }
+}
+// row![cell; n].
+makro rat_row_repeat {
+  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+}
+makro rat_row_repeat_banao {
+  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+}
+ম্যাক্রো রাট_সারি_বারবার {
+  ($c, $n) => { rat_row_repeat(&($c), ($n)) }
+}
+// vertical![c1, ...]: Constraint values from
+// rat_constraint_length and friends.
+makro rat_vertical {
+  ($a) => { rat_vertical_of1(&($a)) };
+  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+}
+makro rat_vertical_banao {
+  ($a) => { rat_vertical_of1(&($a)) };
+  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+}
+ম্যাক্রো রাট_খাড়া {
+  ($a) => { rat_vertical_of1(&($a)) };
+  ($a, $b) => { rat_vertical_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_vertical_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_vertical_of4(&($a), &($b), &($c), &($d)) }
+}
+// horizontal![c1, ...]: Constraint values.
+makro rat_horizontal {
+  ($a) => { rat_horizontal_of1(&($a)) };
+  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+}
+makro rat_horizontal_banao {
+  ($a) => { rat_horizontal_of1(&($a)) };
+  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+}
+ম্যাক্রো রাট_আড়াআড়ি {
+  ($a) => { rat_horizontal_of1(&($a)) };
+  ($a, $b) => { rat_horizontal_of2(&($a), &($b)) };
+  ($a, $b, $c) => { rat_horizontal_of3(&($a), &($b), &($c)) };
+  ($a, $b, $c, $d) => { rat_horizontal_of4(&($a), &($b), &($c), &($d)) }
+}

@@ -1,5 +1,35 @@
 # Changelog
 
+## 0.12.0
+
+Step 12: macros equivalent — real Pirbaba macros
+for ratatui-macros 0.7.2 (the macros crate ratatui
+0.30.2 ships), on released Pirbaba 0.13.1.
+
+- New src/ratatui/macros.prr: 42 macros (14 x
+  English/Banglish/Bangla) — rat_span! (raw, styled,
+  styled format), rat_span_fmt!/rat_span_fmt_num!
+  ({} / {:W} / {:0W}), rat_line!/rat_text!/rat_row!
+  (0-4 elements, *_text! string forms, *_repeat!
+  repetition forms), rat_vertical!/rat_horizontal!
+  layout builders. Arms expand to builder free fns;
+  50 new English free fns (format helpers, style-from
+  color/modifier, constraint constructors, adders,
+  of1..4 builders, repeat builders), each with
+  Banglish + Bangla aliases (399/399/399 total).
+- Pirbaba macro limits (arm by argument count only,
+  <=4 args, no repetition/token patterns) cap lists
+  at 4 elements and replace ==n/==n% constraint
+  tokens and Into conversions with constructor and
+  *_text! forms: RT13, macros parity row
+  missing -> partial (22 have / 22 partial /
+  1 missing).
+- Differential: 12 macro scenes vs real
+  ratatui-macros (oracle macros feature), buffer
+  scenes 77 -> 89; cases +243 macros section.
+  CI verdict recorded in the docs commit after the
+  code run.
+
 ## 0.11.0
 
 Step 11: serde support — exact upstream ratatui

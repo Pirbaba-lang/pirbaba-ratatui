@@ -333,5 +333,23 @@ kaj mul() -> songkhya {
   } nahole {
     dhoro sd7: songkhya = chhapao_line(" roundtrip=FAIL");
   }
+
+  // Step 12: macros equivalent. A styled line built
+  // with rat_span! / rat_span_fmt! / rat_line! and
+  // rat_style_from_color, printed span by span.
+  dhoro bodlano macro_style: Style =
+    rat_style_from_color(rat_color_named(RAT_COLOR_CYAN));
+  dhoro bodlano macro_a: Span = rat_span!(macro_style, "macros: ");
+  dhoro bodlano macro_b: Span = rat_span_fmt!("{} spans", "2");
+  dhoro bodlano macro_line: Line = rat_line!(macro_a, macro_b);
+  dhoro bodlano macro_out: nijlekha = nijlekha_notun();
+  dhoro mo1: songkhya = nijlekha_shuru(&bodlano macro_out);
+  dhoro bodlano mo_i: songkhya = 0;
+  jotokkhon mo_i < macro_line.span_count() {
+    dhoro mo_ok: bul = macro_line.span_at(mo_i).content(&bodlano macro_out);
+    mo_i = mo_i + 1;
+  }
+  dhoro mo2: songkhya = nijlekha_chhapao(&macro_out);
+  dhoro mo3: songkhya = chhapao_line("");
   ferot 0;
 }

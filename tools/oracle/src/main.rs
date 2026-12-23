@@ -19,6 +19,7 @@ use ratatui::layout::{
     Alignment, Constraint, Direction, Flex, Layout, Margin, Offset, Position, Rect, Size,
     Spacing, VerticalAlignment,
 };
+use ratatui::macros::{constraints, horizontal, line, row, span, text, vertical};
 use ratatui::style::{Color, Modifier, Style};
 use ratatui::text::{Line, Masked, Span, Text};
 use ratatui::symbols;
@@ -1215,6 +1216,160 @@ fn scene_sparkline_bars() {
     print_scene("sparkline-bars", &buf);
 }
 
+// ---- Step 12: macros differential (oracle side) ----
+// The 12 macro scenes render values built with the real
+// ratatui-macros 0.7.2 macros (ratatui::macros, via the
+// macros feature) through the same Paragraph / Table /
+// layout-split Block rendering as the scenes above.
+// tools/scenes builds the identical values with the
+// Pirbaba rat_* macro equivalents. Snapshot rows carry
+// symbols only, so styled spans pin their text and
+// layout here; their styles are pinned by the cases.
+// Layout extents are chosen so every constraint target
+// is an exact integer (no .5 rounding, no degenerate
+// vertex for the solver to flip on).
+
+fn scene_macro_span_raw() {
+    let area = Rect::new(0, 0, 24, 3);
+    let mut buf = Buffer::empty(area);
+    let name = "world";
+    let s1 = span!("hello {}", name);
+    let s2 = span!("{} {}", "raw", "span");
+    let ln = line![s1, " / ", s2];
+    Paragraph::new(ln).render(area, &mut buf);
+    print_scene("macro-span-raw", &buf);
+}
+
+fn scene_macro_span_styled() {
+    let area = Rect::new(0, 0, 24, 4);
+    let mut buf = Buffer::empty(area);
+    let style = Style::new()
+        .fg(Color::Red)
+        .add_modifier(Modifier::BOLD);
+    let l1 = line![span!(style; "styled {}", "one")];
+    let l2 = line![span!(Color::Green; "color two")];
+    let l3 = line![span!(Modifier::ITALIC; "modifier three")];
+    let txt = text![l1, l2, l3];
+    Paragraph::new(txt).render(area, &mut buf);
+    print_scene("macro-span-styled", &buf);
+}
+
+fn scene_macro_span_format_num() {
+    let area = Rect::new(0, 0, 24, 3);
+    let mut buf = Buffer::empty(area);
+    let ln = line![
+        span!("n={:04}", 7),
+        span!(" w={:4}", 42),
+        span!(" plain={}", 123)
+    ];
+    Paragraph::new(ln).render(area, &mut buf);
+    print_scene("macro-span-format-num", &buf);
+}
+
+fn scene_macro_line_mixed() {
+    let area = Rect::new(0, 0, 20, 3);
+    let mut buf = Buffer::empty(area);
+    let l1 = line!["Name: ", span!(Color::Cyan; "Remy"), "!"];
+    let l2 = line!["plain", " ", "text", " line"];
+    let txt = text![l1, l2];
+    Paragraph::new(txt).render(area, &mut buf);
+    print_scene("macro-line-mixed", &buf);
+}
+
+fn scene_macro_line_repeat() {
+    let area = Rect::new(0, 0, 16, 3);
+    let mut buf = Buffer::empty(area);
+    let l1 = line!["bye "; 3];
+    let l2 = line![];
+    let txt = text![l1, l2];
+    Paragraph::new(txt).render(area, &mut buf);
+    print_scene("macro-line-repeat", &buf);
+}
+
+fn scene_macro_text_lines() {
+    let area = Rect::new(0, 0, 22, 4);
+    let mut buf = Buffer::empty(area);
+    let txt = text![
+        "first",
+        line!["second ", span!(Color::Yellow; "span")],
+        span!(Modifier::BOLD; "third")
+    ];
+    Paragraph::new(txt).render(area, &mut buf);
+    print_scene("macro-text-lines", &buf);
+}
+
+fn scene_macro_text_repeat() {
+    let area = Rect::new(0, 0, 18, 4);
+    let mut buf = Buffer::empty(area);
+    let txt = text![line!["repeat me"]; 3];
+    Paragraph::new(txt).render(area, &mut buf);
+    print_scene("macro-text-repeat", &buf);
+}
+
+fn scene_macro_row_table() {
+    let area = Rect::new(0, 0, 28, 6);
+    let mut buf = Buffer::empty(area);
+    let header = row!["Name", "Kind", "Note"];
+    let rows = vec![
+        row!["alpha", span!(Color::Green; "one"), "first"],
+        row!["beta", "two", "second"],
+    ];
+    let table = Table::new(rows, constraints![==8, ==10, *=1])
+        .header(header)
+        .block(Block::bordered().title("Macro"));
+    Widget::render(table, area, &mut buf);
+    print_scene("macro-row-table", &buf);
+}
+
+fn scene_macro_row_repeat() {
+    let area = Rect::new(0, 0, 24, 6);
+    let mut buf = Buffer::empty(area);
+    let rows = vec![row!["cell"; 3], row!["x", "y", "z"], row![]];
+    let table = Table::new(rows, constraints![==6, ==6, *=1])
+        .block(Block::bordered().title("Repeat"));
+    Widget::render(table, area, &mut buf);
+    print_scene("macro-row-repeat", &buf);
+}
+
+fn scene_macro_vertical_layout() {
+    let area = Rect::new(0, 0, 20, 11);
+    let mut buf = Buffer::empty(area);
+    let rows = vertical![==3, *=1, >=2].split(area);
+    Block::bordered().title("Top").render(rows[0], &mut buf);
+    Block::bordered().title("Main").render(rows[1], &mut buf);
+    Block::bordered()
+        .title("Bottom")
+        .render(rows[2], &mut buf);
+    print_scene("macro-vertical-layout", &buf);
+}
+
+fn scene_macro_horizontal_layout() {
+    let area = Rect::new(0, 0, 30, 5);
+    let mut buf = Buffer::empty(area);
+    let cols = horizontal![==30%, ==1/3, <=5].split(area);
+    Block::bordered().title("Pct").render(cols[0], &mut buf);
+    Block::bordered()
+        .title("Ratio")
+        .render(cols[1], &mut buf);
+    Block::bordered().title("Max").render(cols[2], &mut buf);
+    print_scene("macro-horizontal-layout", &buf);
+}
+
+fn scene_macro_constraints_mixed() {
+    // Width 60: Length 5 + Percentage 30% (18) + Min 3 +
+    // Max 1 + Ratio 1/2 (30) + Fill 1 (3) sums exactly,
+    // so no constraint has to shrink or share a fraction.
+    let area = Rect::new(0, 0, 60, 5);
+    let mut buf = Buffer::empty(area);
+    let cols =
+        Layout::horizontal(constraints![==5, ==30%, >=3, <=1, ==1/2, *=1])
+            .split(area);
+    let titles = ["A", "B", "C", "D", "E", "F"];
+    for (i, title) in titles.iter().enumerate() {
+        Block::bordered().title(*title).render(cols[i], &mut buf);
+    }
+    print_scene("macro-constraints-mixed", &buf);
+}
 
 // ---- Step 11: serde differential (oracle side) ----
 // `serde` mode prints one record per value:
@@ -1689,6 +1844,18 @@ fn main() {
     scene_barchart_custom_barset();
     scene_table_widths_bulk();
     scene_sparkline_bars();
+    scene_macro_span_raw();
+    scene_macro_span_styled();
+    scene_macro_span_format_num();
+    scene_macro_line_mixed();
+    scene_macro_line_repeat();
+    scene_macro_text_lines();
+    scene_macro_text_repeat();
+    scene_macro_row_table();
+    scene_macro_row_repeat();
+    scene_macro_vertical_layout();
+    scene_macro_horizontal_layout();
+    scene_macro_constraints_mixed();
     bytes_plain();
     bytes_fg();
     bytes_mods();

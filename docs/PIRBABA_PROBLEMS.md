@@ -433,6 +433,59 @@ writers must hand-roll
   importable as its own module so lean libraries do
   not pay the full std method surface.
 
+### RT13: macro arms select by argument count only;
+no repetition, token patterns or variadic
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: medium (macros exist and work, hygiene
+  included; the shape limits force API divergence
+  from upstream macro crates).
+- Status: workaround (constructor-backed macros
+  shipped in Step 12).
+- Evidence: LANGUAGE.md section 8b — invocation
+  selects an arm by argument count, at most 4
+  params/args, fragment specifiers accepted and
+  ignored, no repetition syntax. Copying
+  ratatui-macros 0.7.2 hit every limit: upstream
+  `constraints![==5, ==30%, >=3, <=1, ==1/2, *=1]`
+  needs token-pattern arms (==, %, >=, <=, *=) and
+  6 elements; `line![x; 3]` / `text![x; n]` /
+  `row![x; n]` need the `value; count` form;
+  `line!["a", span, "b".bold()]` needs per-element
+  Into conversion; `span!("{:04}", n)` needs format
+  machinery. Step 12 therefore ships real macros
+  (42 = 14 x English/Banglish/Bangla) whose arms
+  expand to builder free fns, capped at 4 elements,
+  with *_text! forms for string elements,
+  *_repeat! forms for repetition, constraint
+  constructor fns for the token forms, and
+  rat_layout_add_constraint /
+  rat_table_add_width_constraint for lists past 4.
+- Expected: macro_rules-style repetition
+  ($( ... ),* / $( ... );*), token/literal pattern
+  arms, and more than 4 arguments, so a macro crate
+  can be copied with its surface intact.
+- Minimal repro (shapes that cannot be written):
+
+  ```pirbaba
+  macro constraints {
+    (== $n) => { rat_constraint_length($n) };
+    (>= $n) => { rat_constraint_min($n) }
+  }
+  // both arms have 2 params: selection by count
+  // cannot tell == from >=, and 5+ elements or a
+  // repetition form cannot be expressed at all.
+  ```
+
+- Workaround in tree: src/ratatui/macros.prr
+  (builder-backed macros + format helpers);
+  divergence documented in docs/PARITY.md.
+- Ask: repetition syntax and token-pattern arms
+  (or at least literal-token discrimination between
+  same-arity arms) and a higher argument cap,
+  trilingual, so macro-heavy upstream surfaces copy
+  1:1.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)

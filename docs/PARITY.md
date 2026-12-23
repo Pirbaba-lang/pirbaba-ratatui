@@ -1,13 +1,13 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 11 (core + List/Table/Tabs/
+Honest matrix for Step 12 (core + List/Table/Tabs/
 Scrollbar/Gauge/LineGauge/Sparkline/BarChart/Canvas/
 Chart/Fill/RatatuiLogo/RatatuiMascot/calendar Monthly
 + crossterm backend/events + Flex layout + serde
-JSON), measured
+JSON + macros equivalent), measured
 against upstream ratatui 0.30.2. "Have" means
 implemented and covered by the counted cases
-(tests/cases) and/or the 77 differential buffer scenes
+(tests/cases) and/or the 89 differential buffer scenes
 + 11 byte scenes (both NO_COLOR modes) + the layout
 matrix differential
 (tools/scenes vs tools/oracle, real ratatui 0.30.2,
@@ -18,8 +18,12 @@ end-to-end proof
 narrower than upstream. "Missing" means not
 implemented; later steps may add it.
 
-Counts: **22 have, 21 partial, 2 missing** (45 rows).
-Step 11 added serde support (exact upstream JSON
+Counts: **22 have, 22 partial, 1 missing** (45 rows).
+Step 12 added the macros equivalent (real Pirbaba
+macros for ratatui-macros 0.7.2 span/line/text/row/
+vertical/horizontal, 4-element cap RT13), flipping
+the macros row missing -> partial; 12 macro scenes
+added to the differential (77 -> 89). Step 11 added serde support (exact upstream JSON
 shapes for core types + widget states, Cell
 diff_option/skip storage with diff honouring),
 flipping the serde row missing -> partial; the
@@ -81,7 +85,7 @@ solver divergence).
 | BarChart | partial | Bar/BarGroup, vertical+horizontal, widths/gaps, group labels, label Lines, custom bar set, bulk bars/groups, text_value, style layers; values clamp 0..1e12 |
 | Gauge / LineGauge | partial | percent/ratio (doshomik64), labels with upstream rounding + inversion, unicode eighths, line sets, deprecated line_set/gauge_style kept; percent/ratio clamp instead of upstream panic |
 | calendar (Monthly) | partial | Sunday-start month grid, month/weekday headers, surrounding days, CalendarEventStore + today (libc localtime), block, width/height; dates are (year, month, day) triples clamped to 1..=9999 (no Date type), first_day_of_week/week numbers are post-0.30.2 upstream and absent |
-| macros | missing | later step |
+| macros | partial | real Pirbaba macros (42 = 14 x English/Banglish/Bangla) for span/line/text/row/vertical/horizontal + format/constraint constructors, differential scenes vs ratatui-macros 0.7.2; capped at 4 elements, no token-pattern (==n/==n%) or `value; count` syntax, Into conversions become *_text! forms (RT13) |
 | crossterm backend + events | have | cell-diff draw byte-matched in 11 byte scenes in both NO_COLOR modes; NO_COLOR degradation exact (ESC[;m/ESC[m), SIGWINCH self-pipe Resize (pty-proven), CPR cursor get, kitty functional/media/modifier + alternate keys + state, mouse parse_cb + rxvt + back/forward extension (crossterm 0.29 drops 128+), underline SGR 58, mouse capture incl. 1015 order, /dev/tty raw mode + reader, errno surface; divergences below |
 | termion / termwiz / termina backends | missing | later step |
 | Fill widget | have | symbol + style per cell, clipping, empty symbol clears (0.30.2 behaviour; the empty-symbol panic is post-0.30.2) |

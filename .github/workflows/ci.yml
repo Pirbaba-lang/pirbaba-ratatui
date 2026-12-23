@@ -104,7 +104,7 @@ jobs:
       # ratatui 0.30.2 (serde + underline-color
       # features), plus both parse round-trips
       # (oracle serde-check, scenes serde-parse).
-      - name: Differential scene compare (77 scenes + 11 byte scenes both NO_COLOR modes + 1820 layout Flex matrix records + 103 serde records exact + both serde roundtrips)
+      - name: Differential scene compare (89 scenes + 11 byte scenes both NO_COLOR modes + 1820 layout Flex matrix records + 103 serde records exact + both serde roundtrips)
         env:
           PIRBABA_SCENES: tools/scenes/ratatui-scenes
           ORACLE: tools/oracle/target/release/ratatui-oracle

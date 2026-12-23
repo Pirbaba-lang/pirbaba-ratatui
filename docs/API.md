@@ -1374,3 +1374,57 @@ ignored, trailing garbage rejected.
   `rat_serde_<noun>_json_poro` and Bangla
   `রাট_সের্ডে_<noun>_জেসন_লেখা/পড়ো` forms
   (+ Bangla), 1:1:1 with the English fns.
+
+## Macros (Step 12)
+
+Equivalents of ratatui-macros 0.7.2 (the macros crate
+ratatui 0.30.2 ships), as real Pirbaba macros in
+src/ratatui/macros.prr. Pirbaba macro arms select by
+argument count only (<= 4 args, no repetition or
+token patterns — RT13), so each upstream form maps
+to the closest arm; semantics are differential-proven
+against the real macros in CI scenes.
+
+- `rat_span!(content)` raw span;
+  `rat_span!(style, content)` styled (upstream
+  `span!(style; content)`, style is a Style value —
+  build one with `rat_style_from_color(color)` /
+  `rat_style_from_modifier(bits)`, the upstream
+  Color/Modifier Into forms);
+  `rat_span!(style, template, arg[, arg2])` styled
+  {} format. `rat_span_fmt!(template, arg[, arg2])`
+  and `rat_span_fmt_num!(template, n)` ({} / {:W} /
+  {:0W}, Rust padding) are the unstyled format forms.
+  Format helpers `rat_span_format/format2/format_num/
+  styled_format/styled_format2`: {{ }} escapes
+  collapse, extra/unknown placeholders stay literal.
+- `rat_line!()` / `rat_line!(span1..span4)`,
+  `rat_line_text!("a", ...)` 1-4 strings,
+  `rat_line_repeat!(span, n)` (upstream
+  `line![x; n]`; n<=0 empty). Same shapes for
+  `rat_text!`/`rat_text_text!`/`rat_text_repeat!`
+  (Line elements) and `rat_row!`/`rat_row_text!`/
+  `rat_row_repeat!` (TableCell elements). Upstream
+  Into conversions become the *_text! forms.
+- `rat_vertical!(con1..con4)` /
+  `rat_horizontal!(con1..con4)` Layout builders
+  (upstream vertical!/horizontal!/constraints!);
+  constraint constructors `rat_constraint_length/
+  percentage/ratio/min/max/fill` replace the
+  ==n / ==n% / >=n / <=n / ==a/b / *=n token forms.
+  Longer lists: `rat_layout_add_constraint(layout,
+  con)` and `rat_table_add_width_constraint(table,
+  con)` append past the 4-arg macro cap.
+- Builders behind the macros are public:
+  `rat_line_of1..4`, `rat_line_of_text1..4`,
+  `rat_text_of1..4`, `rat_text_of_text1..4`,
+  `rat_row_of1..4`, `rat_row_of_text1..4`,
+  `rat_vertical_of1..4`, `rat_horizontal_of1..4`,
+  `rat_line_repeat`, `rat_text_repeat`,
+  `rat_row_repeat`. 50 new English free fns, each
+  with Banglish + Bangla aliases (1:1:1).
+- Macro names are trilingual: English `rat_span!`
+  etc., Banglish `rat_span_banao!` etc., Bangla
+  রাট_স্প্যান! / রাট_লাইন! / রাট_লেখা! /
+  রাট_সারি! / রাট_খাড়া! / রাট_আড়াআড়ি! etc.
+  (42 macros = 14 x 3).

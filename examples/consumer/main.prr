@@ -8,7 +8,7 @@ byabohar ratatui;
 // counts, gauge/sparkline/barchart/canvas/chart,
 // fill/logo/mascot/calendar sizes, Flex layout).
 // Prints one line:
-// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1 gauge=40 spark=3 chart=1 canvas=1 plot=1 event=106 drawn=2 fill=6 logo=15 mascot=32 cal=21 flex=15 viewport=10 masked=7 serde=36 macros=6
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -168,6 +168,16 @@ kaj mul() -> songkhya {
     &bodlano serde_json);
   dhoro q0b: songkhya = chhapao(" serde=");
   dhoro q9b: songkhya = print_num(nijlekha_doirgho(&serde_json));
+  // Step 12 surface: macros equivalent. A line built
+  // with rat_span! / rat_span_fmt! / rat_line!; its
+  // width is 3 + 3 = 6. Appended after the serde field
+  // so the run_tests consumer-line substring (which
+  // ends at serde=36) still matches.
+  dhoro bodlano macro_a: Span = rat_span!("mac");
+  dhoro bodlano macro_b: Span = rat_span_fmt!("{}!", "ro");
+  dhoro bodlano macro_line: Line = rat_line!(macro_a, macro_b);
+  dhoro q8b: songkhya = chhapao(" macros=");
+  dhoro q7b: songkhya = print_num(macro_line.width());
   dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }

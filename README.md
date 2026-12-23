@@ -20,8 +20,11 @@ cursor get, underline colour, key/mouse/paste/focus
 parser incl. kitty functional/media/modifier keys,
 over direct libc FFI). Serde-format JSON serialization (exact upstream
 shapes, differential-proven in CI) covers the core
-types and widget states. Everything else (macros,
-termion/termwiz/termina backends) is missing and
+types and widget states. Macros equivalent to
+ratatui-macros 0.7.2 (span/line/text/row/vertical/
+horizontal, trilingual names, 4-element cap — RT13).
+Everything else (termion/termwiz/termina backends)
+is missing and
 listed honestly in [docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
@@ -132,11 +135,11 @@ Legacy Length(3)+Min(4)+Length(1)+Min(4) in extent
 between oracle runs, so an occasional rerun can show
 1819/1820 on that record alone. No matrix class is
 excluded.
-Free-function aliases: 349 English / 349 Banglish /
-349 Bangla (type names English-only, CL1; method
+Free-function aliases: 399 English / 399 Banglish /
+399 Bangla (type names English-only, CL1; method
 names English-only). Parity vs 0.30.2: 22 have /
-21 partial / 2 missing (docs/PARITY.md). Compiler
-problems RT1-RT12 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
+22 partial / 1 missing (docs/PARITY.md). Compiler
+problems RT1-RT13 in docs/PIRBABA_PROBLEMS.md. RT3 is worked around with
 direct libc FFI, not fixed. Not 1.0, no API freeze.
 
 ## License

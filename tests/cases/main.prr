@@ -6702,6 +6702,8 @@ kaj mul() -> songkhya {
   pass = pass + r / 1000; total = total + r % 1000;
   r = cases_serde(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
+  r = cases_macros(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);
   dhoro q3: songkhya = chhapao("/");
@@ -9623,5 +9625,535 @@ kaj cases_serde(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_num("serde malformed lone surrogate", rat_serde_parse_color("\"\\ud800\""), 0 - 2);
   t = t + 1; p = p + eq_num("serde malformed style array", bul_num(rat_serde_parse_style("[1,2]", &bodlano sd61)), 0);
   t = t + 1; p = p + eq_num("serde malformed modifier non-string", rat_serde_parse_modifier("123"), 0 - 1);
+  ferot p * 1000 + t;
+}
+
+// Macros cases (Step 12 slice C). Every macro form in
+// src/ratatui/macros.prr plus the directly callable
+// helpers: span raw/styled/format, line/text/row
+// constructors and repeats, vertical/horizontal layout
+// macros, constraint and style constructors, and the
+// Banglish (*_banao) and Bangla macro spellings.
+// Content, style (fg/modifier) and counts are asserted,
+// not just construction. Returns pass * 1000 + total.
+kaj cases_macros(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano mc_ok: bul = mittha;
+
+  // ---- rat_span! raw ----
+  dhoro bodlano mc_s1: Span = rat_span!("hello");
+  z = nijlekha_khali(out); mc_ok = mc_s1.content(out);
+  t = t + 1; p = p + eq_text("macro span content", out, "hello");
+  t = t + 1; p = p + eq_num("macro span width", mc_s1.width(), 5);
+  t = t + 1; p = p + eq_num("macro span fg unset", mc_s1.style().fg_color(), 0 - 1);
+  t = t + 1; p = p + eq_num("macro span modifier unset", mc_s1.style().modifier(), 0);
+  dhoro bodlano mc_s2: Span = rat_span!("");
+  t = t + 1; p = p + eq_num("macro span empty width", mc_s2.width(), 0);
+  z = nijlekha_khali(out); mc_ok = mc_s2.content(out);
+  t = t + 1; p = p + eq_text("macro span empty content", out, "");
+  // Bangla codepoints are width 1 each in rat_char_width
+  // (no Bengali zero-width/wide range), so five
+  // codepoints read as width 5; CJK reads wide.
+  dhoro bodlano mc_s3: Span = rat_span!("বাংলা");
+  z = nijlekha_khali(out); mc_ok = mc_s3.content(out);
+  t = t + 1; p = p + eq_text("macro span bangla content", out, "বাংলা");
+  t = t + 1; p = p + eq_num("macro span bangla width", mc_s3.width(), 5);
+  dhoro bodlano mc_s4: Span = rat_span!("世界");
+  t = t + 1; p = p + eq_num("macro span cjk width", mc_s4.width(), 4);
+
+  // ---- rat_span! styled (Style value) ----
+  dhoro bodlano mc_red: Style = rat_style_new();
+  z = mc_red.fg(rat_color_named(RAT_COLOR_RED));
+  z = mc_red.add_modifier(RAT_MOD_BOLD);
+  dhoro bodlano mc_s5: Span = rat_span!(mc_red, "hi");
+  z = nijlekha_khali(out); mc_ok = mc_s5.content(out);
+  t = t + 1; p = p + eq_text("macro span styled content", out, "hi");
+  t = t + 1; p = p + eq_num("macro span styled fg", mc_s5.style().fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("macro span styled modifier", mc_s5.style().modifier(), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("macro span styled bg unset", mc_s5.style().bg_color(), 0 - 1);
+
+  // ---- rat_span! styled format, one and two args ----
+  dhoro bodlano mc_s6: Span = rat_span!(mc_red, "hi {}!", "bob");
+  z = nijlekha_khali(out); mc_ok = mc_s6.content(out);
+  t = t + 1; p = p + eq_text("macro span styled format content", out, "hi bob!");
+  t = t + 1; p = p + eq_num("macro span styled format fg", mc_s6.style().fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("macro span styled format modifier", mc_s6.style().modifier(), RAT_MOD_BOLD);
+  dhoro bodlano mc_s7: Span = rat_span!(mc_red, "{}+{}", "a", "b");
+  z = nijlekha_khali(out); mc_ok = mc_s7.content(out);
+  t = t + 1; p = p + eq_text("macro span styled format2 content", out, "a+b");
+  t = t + 1; p = p + eq_num("macro span styled format2 fg", mc_s7.style().fg_color(), RAT_COLOR_RED);
+
+  // ---- rat_span_fmt! one and two args ----
+  dhoro bodlano mc_s8: Span = rat_span_fmt!("x={}", "42");
+  z = nijlekha_khali(out); mc_ok = mc_s8.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt content", out, "x=42");
+  t = t + 1; p = p + eq_num("macro span fmt width", mc_s8.width(), 4);
+  t = t + 1; p = p + eq_num("macro span fmt fg unset", mc_s8.style().fg_color(), 0 - 1);
+  dhoro bodlano mc_s9: Span = rat_span_fmt!("{}-{}", "a", "b");
+  z = nijlekha_khali(out); mc_ok = mc_s9.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt2 content", out, "a-b");
+  dhoro bodlano mc_s10: Span = rat_span_fmt!("[{}]", "");
+  z = nijlekha_khali(out); mc_ok = mc_s10.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt empty arg", out, "[]");
+  dhoro bodlano mc_s11: Span = rat_span_fmt!("{}", "বাংলা");
+  z = nijlekha_khali(out); mc_ok = mc_s11.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt bangla arg", out, "বাংলা");
+  t = t + 1; p = p + eq_num("macro span fmt bangla width", mc_s11.width(), 5);
+  // Escapes: {{ and }} read as literal braces.
+  dhoro bodlano mc_s12: Span = rat_span_fmt!("{{}} {}", "x");
+  z = nijlekha_khali(out); mc_ok = mc_s12.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt escapes", out, "{} x");
+  dhoro bodlano mc_s13: Span = rat_span_fmt!("{{}}", "x");
+  z = nijlekha_khali(out); mc_ok = mc_s13.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt escape only", out, "{}");
+  // Unmatched / unknown placeholders stay literal.
+  dhoro bodlano mc_s14: Span = rat_span_fmt!("{} {}", "a");
+  z = nijlekha_khali(out); mc_ok = mc_s14.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt unmatched second", out, "a {}");
+  dhoro bodlano mc_s15: Span = rat_span_fmt!("{name} {}", "a");
+  z = nijlekha_khali(out); mc_ok = mc_s15.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt unknown placeholder", out, "{name} a");
+  dhoro bodlano mc_s16: Span = rat_span_fmt!("a } {}", "x");
+  z = nijlekha_khali(out); mc_ok = mc_s16.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt lone close brace", out, "a } x");
+
+  // ---- rat_span_fmt_num! ----
+  dhoro bodlano mc_n1: Span = rat_span_fmt_num!("{}", 42);
+  z = nijlekha_khali(out); mc_ok = mc_n1.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num plain", out, "42");
+  dhoro bodlano mc_n2: Span = rat_span_fmt_num!("{}", 0);
+  z = nijlekha_khali(out); mc_ok = mc_n2.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num zero", out, "0");
+  dhoro bodlano mc_n3: Span = rat_span_fmt_num!("{}", 0 - 7);
+  z = nijlekha_khali(out); mc_ok = mc_n3.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num negative", out, "-7");
+  dhoro bodlano mc_n4: Span = rat_span_fmt_num!("{:5}", 42);
+  z = nijlekha_khali(out); mc_ok = mc_n4.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num space pad", out, "   42");
+  t = t + 1; p = p + eq_num("macro span fmt num space pad width", mc_n4.width(), 5);
+  dhoro bodlano mc_n5: Span = rat_span_fmt_num!("{:05}", 42);
+  z = nijlekha_khali(out); mc_ok = mc_n5.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num zero pad", out, "00042");
+  dhoro bodlano mc_n6: Span = rat_span_fmt_num!("{:05}", 0 - 42);
+  z = nijlekha_khali(out); mc_ok = mc_n6.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num zero pad negative", out, "-0042");
+  dhoro bodlano mc_n7: Span = rat_span_fmt_num!("{:5}", 0 - 42);
+  z = nijlekha_khali(out); mc_ok = mc_n7.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num space pad negative", out, "  -42");
+  dhoro bodlano mc_n8: Span = rat_span_fmt_num!("{:2}", 123);
+  z = nijlekha_khali(out); mc_ok = mc_n8.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num no truncate", out, "123");
+  dhoro bodlano mc_n9: Span = rat_span_fmt_num!("n={:03}!", 7);
+  z = nijlekha_khali(out); mc_ok = mc_n9.content(out);
+  t = t + 1; p = p + eq_text("macro span fmt num in text", out, "n=007!");
+
+  // ---- rat_line! ----
+  dhoro bodlano mc_l0: Line = rat_line!();
+  t = t + 1; p = p + eq_num("macro line empty count", mc_l0.span_count(), 0);
+  t = t + 1; p = p + eq_num("macro line empty width", mc_l0.width(), 0);
+  dhoro bodlano mc_la: Span = rat_span!("aa");
+  dhoro bodlano mc_lb: Span = rat_span!("bbb");
+  dhoro bodlano mc_lc: Span = rat_span!("c");
+  dhoro bodlano mc_ld: Span = rat_span!("dddd");
+  dhoro bodlano mc_l1: Line = rat_line!(mc_la);
+  t = t + 1; p = p + eq_num("macro line one count", mc_l1.span_count(), 1);
+  t = t + 1; p = p + eq_num("macro line one width", mc_l1.width(), 2);
+  z = nijlekha_khali(out); mc_ok = mc_l1.span_at(0).content(out);
+  t = t + 1; p = p + eq_text("macro line one span content", out, "aa");
+  dhoro bodlano mc_l2: Line = rat_line!(mc_la, mc_lb);
+  t = t + 1; p = p + eq_num("macro line two count", mc_l2.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro line two width", mc_l2.width(), 5);
+  z = nijlekha_khali(out); mc_ok = mc_l2.span_at(1).content(out);
+  t = t + 1; p = p + eq_text("macro line two second content", out, "bbb");
+  dhoro bodlano mc_l3: Line = rat_line!(mc_la, mc_lb, mc_lc);
+  t = t + 1; p = p + eq_num("macro line three count", mc_l3.span_count(), 3);
+  t = t + 1; p = p + eq_num("macro line three width", mc_l3.width(), 6);
+  dhoro bodlano mc_l4: Line = rat_line!(mc_la, mc_lb, mc_lc, mc_ld);
+  t = t + 1; p = p + eq_num("macro line four count", mc_l4.span_count(), 4);
+  t = t + 1; p = p + eq_num("macro line four width", mc_l4.width(), 10);
+  z = nijlekha_khali(out); mc_ok = mc_l4.span_at(3).content(out);
+  t = t + 1; p = p + eq_text("macro line four last content", out, "dddd");
+  // Styled spans keep their style inside a macro line.
+  dhoro bodlano mc_l5: Line = rat_line!(mc_s5, mc_la);
+  t = t + 1; p = p + eq_num("macro line styled span fg", mc_l5.span_at(0).style().fg_color(), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("macro line styled span modifier", mc_l5.span_at(0).style().modifier(), RAT_MOD_BOLD);
+
+  // ---- rat_line_text! ----
+  dhoro bodlano mc_lt1: Line = rat_line_text!("a");
+  t = t + 1; p = p + eq_num("macro line text one count", mc_lt1.span_count(), 1);
+  t = t + 1; p = p + eq_num("macro line text one width", mc_lt1.width(), 1);
+  z = nijlekha_khali(out); mc_ok = mc_lt1.span_at(0).content(out);
+  t = t + 1; p = p + eq_text("macro line text one content", out, "a");
+  dhoro bodlano mc_lt2: Line = rat_line_text!("aa", "bbb");
+  t = t + 1; p = p + eq_num("macro line text two count", mc_lt2.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro line text two width", mc_lt2.width(), 5);
+  dhoro bodlano mc_lt3: Line = rat_line_text!("a", "bb", "ccc");
+  t = t + 1; p = p + eq_num("macro line text three count", mc_lt3.span_count(), 3);
+  t = t + 1; p = p + eq_num("macro line text three width", mc_lt3.width(), 6);
+  dhoro bodlano mc_lt4: Line = rat_line_text!("a", "bb", "ccc", "dddd");
+  t = t + 1; p = p + eq_num("macro line text four count", mc_lt4.span_count(), 4);
+  t = t + 1; p = p + eq_num("macro line text four width", mc_lt4.width(), 10);
+  z = nijlekha_khali(out); mc_ok = mc_lt4.span_at(3).content(out);
+  t = t + 1; p = p + eq_text("macro line text four last content", out, "dddd");
+
+  // ---- rat_line_repeat! ----
+  dhoro bodlano mc_lr0: Line = rat_line_repeat!(mc_la, 0);
+  t = t + 1; p = p + eq_num("macro line repeat zero count", mc_lr0.span_count(), 0);
+  t = t + 1; p = p + eq_num("macro line repeat zero width", mc_lr0.width(), 0);
+  dhoro bodlano mc_lr1: Line = rat_line_repeat!(mc_la, 1);
+  t = t + 1; p = p + eq_num("macro line repeat one count", mc_lr1.span_count(), 1);
+  t = t + 1; p = p + eq_num("macro line repeat one width", mc_lr1.width(), 2);
+  dhoro bodlano mc_lr3: Line = rat_line_repeat!(mc_s5, 3);
+  t = t + 1; p = p + eq_num("macro line repeat three count", mc_lr3.span_count(), 3);
+  t = t + 1; p = p + eq_num("macro line repeat three width", mc_lr3.width(), 6);
+  z = nijlekha_khali(out); mc_ok = mc_lr3.span_at(2).content(out);
+  t = t + 1; p = p + eq_text("macro line repeat content", out, "hi");
+  t = t + 1; p = p + eq_num("macro line repeat style fg", mc_lr3.span_at(1).style().fg_color(), RAT_COLOR_RED);
+
+  // ---- rat_text! ----
+  dhoro bodlano mc_t0: Text = rat_text!();
+  t = t + 1; p = p + eq_num("macro text empty count", mc_t0.line_count(), 0);
+  t = t + 1; p = p + eq_num("macro text empty height", mc_t0.height(), 0);
+  t = t + 1; p = p + eq_num("macro text empty width", mc_t0.width(), 0);
+  dhoro bodlano mc_t1: Text = rat_text!(mc_l1);
+  t = t + 1; p = p + eq_num("macro text one count", mc_t1.line_count(), 1);
+  t = t + 1; p = p + eq_num("macro text one width", mc_t1.width(), 2);
+  dhoro bodlano mc_t2: Text = rat_text!(mc_l1, mc_l2);
+  t = t + 1; p = p + eq_num("macro text two count", mc_t2.line_count(), 2);
+  t = t + 1; p = p + eq_num("macro text two height", mc_t2.height(), 2);
+  t = t + 1; p = p + eq_num("macro text two width", mc_t2.width(), 5);
+  t = t + 1; p = p + eq_num("macro text two second width", mc_t2.line_at(1).width(), 5);
+  dhoro bodlano mc_t3: Text = rat_text!(mc_l1, mc_l2, mc_l3);
+  t = t + 1; p = p + eq_num("macro text three count", mc_t3.line_count(), 3);
+  t = t + 1; p = p + eq_num("macro text three width", mc_t3.width(), 6);
+  dhoro bodlano mc_t4: Text = rat_text!(mc_l1, mc_l2, mc_l3, mc_l4);
+  t = t + 1; p = p + eq_num("macro text four count", mc_t4.line_count(), 4);
+  t = t + 1; p = p + eq_num("macro text four width", mc_t4.width(), 10);
+  z = nijlekha_khali(out); mc_ok = mc_t4.line_at(3).span_at(0).content(out);
+  t = t + 1; p = p + eq_text("macro text four last content", out, "aa");
+
+  // ---- rat_text_text! ----
+  dhoro bodlano mc_tt1: Text = rat_text_text!("one");
+  t = t + 1; p = p + eq_num("macro text text one count", mc_tt1.line_count(), 1);
+  t = t + 1; p = p + eq_num("macro text text one width", mc_tt1.width(), 3);
+  dhoro bodlano mc_tt2: Text = rat_text_text!("one", "two!");
+  t = t + 1; p = p + eq_num("macro text text two count", mc_tt2.line_count(), 2);
+  t = t + 1; p = p + eq_num("macro text text two width", mc_tt2.width(), 4);
+  z = nijlekha_khali(out); mc_ok = mc_tt2.line_at(1).span_at(0).content(out);
+  t = t + 1; p = p + eq_text("macro text text second content", out, "two!");
+  dhoro bodlano mc_tt3: Text = rat_text_text!("a", "bb", "ccc");
+  t = t + 1; p = p + eq_num("macro text text three count", mc_tt3.line_count(), 3);
+  t = t + 1; p = p + eq_num("macro text text three width", mc_tt3.width(), 3);
+  dhoro bodlano mc_tt4: Text = rat_text_text!("a", "bb", "ccc", "dddd");
+  t = t + 1; p = p + eq_num("macro text text four count", mc_tt4.line_count(), 4);
+  t = t + 1; p = p + eq_num("macro text text four width", mc_tt4.width(), 4);
+
+  // ---- rat_text_repeat! ----
+  dhoro bodlano mc_tr0: Text = rat_text_repeat!(mc_l2, 0);
+  t = t + 1; p = p + eq_num("macro text repeat zero count", mc_tr0.line_count(), 0);
+  dhoro bodlano mc_tr1: Text = rat_text_repeat!(mc_l2, 1);
+  t = t + 1; p = p + eq_num("macro text repeat one count", mc_tr1.line_count(), 1);
+  t = t + 1; p = p + eq_num("macro text repeat one width", mc_tr1.width(), 5);
+  dhoro bodlano mc_tr3: Text = rat_text_repeat!(mc_l2, 3);
+  t = t + 1; p = p + eq_num("macro text repeat three count", mc_tr3.line_count(), 3);
+  t = t + 1; p = p + eq_num("macro text repeat three height", mc_tr3.height(), 3);
+  t = t + 1; p = p + eq_num("macro text repeat three width", mc_tr3.width(), 5);
+
+  // ---- rat_row! ----
+  dhoro bodlano mc_ca: TableCell = rat_table_cell_new("aa");
+  dhoro bodlano mc_cb: TableCell = rat_table_cell_new("bbb");
+  dhoro bodlano mc_cc: TableCell = rat_table_cell_new("c");
+  dhoro bodlano mc_cd: TableCell = rat_table_cell_new("dddd");
+  dhoro bodlano mc_r0: Row = rat_row!();
+  t = t + 1; p = p + eq_num("macro row empty count", mc_r0.cell_count(), 0);
+  t = t + 1; p = p + eq_num("macro row empty height", mc_r0.height(), 1);
+  dhoro bodlano mc_r1: Row = rat_row!(mc_ca);
+  t = t + 1; p = p + eq_num("macro row one count", mc_r1.cell_count(), 1);
+  dhoro bodlano mc_r2: Row = rat_row!(mc_ca, mc_cb);
+  t = t + 1; p = p + eq_num("macro row two count", mc_r2.cell_count(), 2);
+  dhoro bodlano mc_r3: Row = rat_row!(mc_ca, mc_cb, mc_cc);
+  t = t + 1; p = p + eq_num("macro row three count", mc_r3.cell_count(), 3);
+  dhoro bodlano mc_r4: Row = rat_row!(mc_ca, mc_cb, mc_cc, mc_cd);
+  t = t + 1; p = p + eq_num("macro row four count", mc_r4.cell_count(), 4);
+  // Row has no cell getter; content is asserted through
+  // a table render snapshot (Length widths, default
+  // column spacing 1).
+  dhoro bodlano mc_buf1: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano mc_area1: Rect = rat_rect_new(0, 0, 10, 1);
+  dhoro bodlano mc_tab1: Table = rat_table_new();
+  z = mc_tab1.push_row(&mc_r2);
+  z = mc_tab1.add_width_length(4);
+  z = mc_tab1.add_width_length(4);
+  z = mc_tab1.render(&bodlano mc_buf1, &mc_area1);
+  z = snap(&mc_buf1, out);
+  t = t + 1; p = p + eq_text("macro row render content", out, "aa   bbb  ");
+
+  // ---- rat_row_text! ----
+  dhoro bodlano mc_rt1: Row = rat_row_text!("a");
+  t = t + 1; p = p + eq_num("macro row text one count", mc_rt1.cell_count(), 1);
+  dhoro bodlano mc_rt2: Row = rat_row_text!("aa", "bb");
+  t = t + 1; p = p + eq_num("macro row text two count", mc_rt2.cell_count(), 2);
+  dhoro bodlano mc_buf2: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano mc_tab2: Table = rat_table_new();
+  z = mc_tab2.push_row(&mc_rt2);
+  z = mc_tab2.add_width_length(4);
+  z = mc_tab2.add_width_length(4);
+  z = mc_tab2.render(&bodlano mc_buf2, &mc_area1);
+  z = snap(&mc_buf2, out);
+  t = t + 1; p = p + eq_text("macro row text render content", out, "aa   bb   ");
+  dhoro bodlano mc_rt3: Row = rat_row_text!("a", "bb", "ccc");
+  t = t + 1; p = p + eq_num("macro row text three count", mc_rt3.cell_count(), 3);
+  dhoro bodlano mc_rt4: Row = rat_row_text!("a", "bb", "ccc", "dddd");
+  t = t + 1; p = p + eq_num("macro row text four count", mc_rt4.cell_count(), 4);
+
+  // ---- rat_row_repeat! ----
+  dhoro bodlano mc_rr0: Row = rat_row_repeat!(mc_ca, 0);
+  t = t + 1; p = p + eq_num("macro row repeat zero count", mc_rr0.cell_count(), 0);
+  dhoro bodlano mc_rr1: Row = rat_row_repeat!(mc_ca, 1);
+  t = t + 1; p = p + eq_num("macro row repeat one count", mc_rr1.cell_count(), 1);
+  dhoro bodlano mc_rr3: Row = rat_row_repeat!(mc_ca, 3);
+  t = t + 1; p = p + eq_num("macro row repeat three count", mc_rr3.cell_count(), 3);
+  t = t + 1; p = p + eq_num("macro row repeat height", mc_rr3.height(), 1);
+
+  // ---- constraint constructors ----
+  dhoro bodlano mc_klen: Constraint = rat_constraint_length(7);
+  t = t + 1; p = p + eq_num("macro constraint length kind", rat_constraint_kind(&mc_klen), RAT_CON_LENGTH);
+  t = t + 1; p = p + eq_num("macro constraint length a", rat_constraint_a(&mc_klen), 7);
+  t = t + 1; p = p + eq_num("macro constraint length b", rat_constraint_b(&mc_klen), 0);
+  dhoro bodlano mc_kpct: Constraint = rat_constraint_percentage(30);
+  t = t + 1; p = p + eq_num("macro constraint percentage kind", rat_constraint_kind(&mc_kpct), RAT_CON_PERCENTAGE);
+  t = t + 1; p = p + eq_num("macro constraint percentage a", rat_constraint_a(&mc_kpct), 30);
+  dhoro bodlano mc_kratio: Constraint = rat_constraint_ratio(1, 3);
+  t = t + 1; p = p + eq_num("macro constraint ratio kind", rat_constraint_kind(&mc_kratio), RAT_CON_RATIO);
+  t = t + 1; p = p + eq_num("macro constraint ratio a", rat_constraint_a(&mc_kratio), 1);
+  t = t + 1; p = p + eq_num("macro constraint ratio b", rat_constraint_b(&mc_kratio), 3);
+  dhoro bodlano mc_kmin: Constraint = rat_constraint_min(5);
+  t = t + 1; p = p + eq_num("macro constraint min kind", rat_constraint_kind(&mc_kmin), RAT_CON_MIN);
+  t = t + 1; p = p + eq_num("macro constraint min a", rat_constraint_a(&mc_kmin), 5);
+  dhoro bodlano mc_kmax: Constraint = rat_constraint_max(9);
+  t = t + 1; p = p + eq_num("macro constraint max kind", rat_constraint_kind(&mc_kmax), RAT_CON_MAX);
+  t = t + 1; p = p + eq_num("macro constraint max a", rat_constraint_a(&mc_kmax), 9);
+  dhoro bodlano mc_kfill: Constraint = rat_constraint_fill(2);
+  t = t + 1; p = p + eq_num("macro constraint fill kind", rat_constraint_kind(&mc_kfill), RAT_CON_FILL);
+  t = t + 1; p = p + eq_num("macro constraint fill a", rat_constraint_a(&mc_kfill), 2);
+
+  // ---- rat_vertical! / rat_horizontal! ----
+  dhoro bodlano mc_vlen: Constraint = rat_constraint_length(3);
+  dhoro bodlano mc_vfill: Constraint = rat_constraint_fill(1);
+  dhoro bodlano mc_v2: Layout = rat_vertical!(mc_vlen, mc_vfill);
+  t = t + 1; p = p + eq_num("macro vertical direction", mc_v2.direction(), RAT_DIR_VERTICAL);
+  t = t + 1; p = p + eq_num("macro vertical constraint count", mc_v2.constraint_count(), 2);
+  dhoro bodlano mc_varea: Rect = rat_rect_new(0, 0, 20, 8);
+  t = t + 1; p = p + eq_num("macro vertical split count", mc_v2.split(&mc_varea), 2);
+  t = t + 1; p = p + eq_num("macro vertical length height", mc_v2.rect_at(0).height(), 3);
+  t = t + 1; p = p + eq_num("macro vertical fill y", mc_v2.rect_at(1).y(), 3);
+  t = t + 1; p = p + eq_num("macro vertical fill height", mc_v2.rect_at(1).height(), 5);
+  t = t + 1; p = p + eq_num("macro vertical cross width", mc_v2.rect_at(1).width(), 20);
+  dhoro bodlano mc_v1: Layout = rat_vertical!(mc_vlen);
+  t = t + 1; p = p + eq_num("macro vertical one count", mc_v1.constraint_count(), 1);
+  z = mc_v1.split(&mc_varea);
+  t = t + 1; p = p + eq_num("macro vertical one height", mc_v1.rect_at(0).height(), 3);
+  dhoro bodlano mc_vlen2: Constraint = rat_constraint_length(2);
+  dhoro bodlano mc_v3: Layout = rat_vertical!(mc_vlen2, mc_vlen, mc_vfill);
+  dhoro bodlano mc_varea3: Rect = rat_rect_new(0, 0, 10, 10);
+  z = mc_v3.split(&mc_varea3);
+  t = t + 1; p = p + eq_num("macro vertical three count", mc_v3.constraint_count(), 3);
+  t = t + 1; p = p + eq_num("macro vertical three first height", mc_v3.rect_at(0).height(), 2);
+  t = t + 1; p = p + eq_num("macro vertical three second y", mc_v3.rect_at(1).y(), 2);
+  t = t + 1; p = p + eq_num("macro vertical three fill height", mc_v3.rect_at(2).height(), 5);
+  dhoro bodlano mc_vpct: Constraint = rat_constraint_percentage(25);
+  dhoro bodlano mc_v4: Layout = rat_vertical!(mc_vpct, mc_vpct, mc_vpct, mc_vpct);
+  dhoro bodlano mc_varea4: Rect = rat_rect_new(0, 0, 10, 20);
+  z = mc_v4.split(&mc_varea4);
+  t = t + 1; p = p + eq_num("macro vertical four count", mc_v4.constraint_count(), 4);
+  t = t + 1; p = p + eq_num("macro vertical four height", mc_v4.rect_at(0).height(), 5);
+  t = t + 1; p = p + eq_num("macro vertical four last y", mc_v4.rect_at(3).y(), 15);
+  dhoro bodlano mc_hpct: Constraint = rat_constraint_percentage(50);
+  dhoro bodlano mc_h2: Layout = rat_horizontal!(mc_hpct, mc_hpct);
+  t = t + 1; p = p + eq_num("macro horizontal direction", mc_h2.direction(), RAT_DIR_HORIZONTAL);
+  t = t + 1; p = p + eq_num("macro horizontal constraint count", mc_h2.constraint_count(), 2);
+  dhoro bodlano mc_harea: Rect = rat_rect_new(0, 0, 20, 5);
+  t = t + 1; p = p + eq_num("macro horizontal split count", mc_h2.split(&mc_harea), 2);
+  t = t + 1; p = p + eq_num("macro horizontal left width", mc_h2.rect_at(0).width(), 10);
+  t = t + 1; p = p + eq_num("macro horizontal right x", mc_h2.rect_at(1).x(), 10);
+  t = t + 1; p = p + eq_num("macro horizontal right width", mc_h2.rect_at(1).width(), 10);
+  t = t + 1; p = p + eq_num("macro horizontal cross height", mc_h2.rect_at(1).height(), 5);
+  dhoro bodlano mc_hlen5: Constraint = rat_constraint_length(5);
+  dhoro bodlano mc_h1: Layout = rat_horizontal!(mc_hlen5);
+  z = mc_h1.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro horizontal one count", mc_h1.constraint_count(), 1);
+  t = t + 1; p = p + eq_num("macro horizontal one width", mc_h1.rect_at(0).width(), 5);
+  dhoro bodlano mc_h3: Layout = rat_horizontal!(mc_hlen5, mc_hlen5, mc_vfill);
+  z = mc_h3.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro horizontal three count", mc_h3.constraint_count(), 3);
+  t = t + 1; p = p + eq_num("macro horizontal three fill width", mc_h3.rect_at(2).width(), 10);
+  t = t + 1; p = p + eq_num("macro horizontal three fill x", mc_h3.rect_at(2).x(), 10);
+  dhoro bodlano mc_hlen2: Constraint = rat_constraint_length(2);
+  dhoro bodlano mc_hlen4: Constraint = rat_constraint_length(4);
+  dhoro bodlano mc_h4: Layout = rat_horizontal!(mc_hlen2, mc_vlen, mc_hlen4, mc_vfill);
+  z = mc_h4.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro horizontal four count", mc_h4.constraint_count(), 4);
+  t = t + 1; p = p + eq_num("macro horizontal four third width", mc_h4.rect_at(2).width(), 4);
+  t = t + 1; p = p + eq_num("macro horizontal four fill width", mc_h4.rect_at(3).width(), 11);
+
+  // ---- rat_style_from_color / rat_style_from_modifier ----
+  dhoro bodlano mc_stc: Style = rat_style_from_color(rat_color_named(RAT_COLOR_GREEN));
+  t = t + 1; p = p + eq_num("macro style from color fg", mc_stc.fg_color(), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("macro style from color modifier", mc_stc.modifier(), 0);
+  t = t + 1; p = p + eq_num("macro style from color bg unset", mc_stc.bg_color(), 0 - 1);
+  dhoro bodlano mc_rgb: songkhya = rat_color_rgb(10, 20, 30);
+  dhoro bodlano mc_strgb: Style = rat_style_from_color(mc_rgb);
+  t = t + 1; p = p + eq_num("macro style from rgb fg", mc_strgb.fg_color(), mc_rgb);
+  dhoro bodlano mc_stm: Style = rat_style_from_modifier(RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("macro style from modifier bits", mc_stm.modifier(), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("macro style from modifier fg unset", mc_stm.fg_color(), 0 - 1);
+  dhoro bodlano mc_stm2: Style = rat_style_from_modifier(RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  t = t + 1; p = p + eq_num("macro style from modifier two bits", mc_stm2.modifier(), RAT_MOD_BOLD + RAT_MOD_ITALIC);
+  dhoro bodlano mc_s17: Span = rat_span!(mc_stm, "bold");
+  t = t + 1; p = p + eq_num("macro span from modifier style", mc_s17.style().modifier(), RAT_MOD_BOLD);
+  dhoro bodlano mc_s18: Span = rat_span!(mc_stc, "green");
+  t = t + 1; p = p + eq_num("macro span from color style", mc_s18.style().fg_color(), RAT_COLOR_GREEN);
+
+  // ---- Banglish macro spellings (*_banao) ----
+  dhoro bodlano mc_b1: Span = rat_span_banao!("hi");
+  z = nijlekha_khali(out); mc_ok = mc_b1.content(out);
+  t = t + 1; p = p + eq_text("macro banglish span content", out, "hi");
+  t = t + 1; p = p + eq_num("macro banglish span width", mc_b1.width(), 2);
+  dhoro bodlano mc_b2: Span = rat_span_banao!(mc_red, "hi");
+  t = t + 1; p = p + eq_num("macro banglish span styled fg", mc_b2.style().fg_color(), RAT_COLOR_RED);
+  dhoro bodlano mc_b3: Span = rat_span_fmt_banao!("{}!", "hi");
+  z = nijlekha_khali(out); mc_ok = mc_b3.content(out);
+  t = t + 1; p = p + eq_text("macro banglish span fmt content", out, "hi!");
+  dhoro bodlano mc_b4: Span = rat_span_fmt_num_banao!("{:03}", 7);
+  z = nijlekha_khali(out); mc_ok = mc_b4.content(out);
+  t = t + 1; p = p + eq_text("macro banglish span fmt num content", out, "007");
+  dhoro bodlano mc_b5: Line = rat_line_banao!(mc_la, mc_lb);
+  t = t + 1; p = p + eq_num("macro banglish line count", mc_b5.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro banglish line width", mc_b5.width(), 5);
+  dhoro bodlano mc_b6: Line = rat_line_text_banao!("a", "bb");
+  t = t + 1; p = p + eq_num("macro banglish line text count", mc_b6.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro banglish line text width", mc_b6.width(), 3);
+  dhoro bodlano mc_b7: Text = rat_text_banao!(mc_l1, mc_l2);
+  t = t + 1; p = p + eq_num("macro banglish text count", mc_b7.line_count(), 2);
+  t = t + 1; p = p + eq_num("macro banglish text width", mc_b7.width(), 5);
+  dhoro bodlano mc_b8: Row = rat_row_banao!(mc_ca, mc_cb);
+  t = t + 1; p = p + eq_num("macro banglish row count", mc_b8.cell_count(), 2);
+  dhoro bodlano mc_b9: Row = rat_row_text_banao!("aa", "bb");
+  t = t + 1; p = p + eq_num("macro banglish row text count", mc_b9.cell_count(), 2);
+  dhoro bodlano mc_b10: Layout = rat_vertical_banao!(mc_vlen, mc_vfill);
+  t = t + 1; p = p + eq_num("macro banglish vertical direction", mc_b10.direction(), RAT_DIR_VERTICAL);
+  z = mc_b10.split(&mc_varea);
+  t = t + 1; p = p + eq_num("macro banglish vertical fill height", mc_b10.rect_at(1).height(), 5);
+  dhoro bodlano mc_b11: Layout = rat_horizontal_banao!(mc_hpct, mc_hpct);
+  t = t + 1; p = p + eq_num("macro banglish horizontal direction", mc_b11.direction(), RAT_DIR_HORIZONTAL);
+  z = mc_b11.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro banglish horizontal right width", mc_b11.rect_at(1).width(), 10);
+
+  // ---- Bangla macro spellings ----
+  dhoro bodlano mc_g1: Span = রাট_স্প্যান!("hi");
+  z = nijlekha_khali(out); mc_ok = mc_g1.content(out);
+  t = t + 1; p = p + eq_text("macro bangla span content", out, "hi");
+  t = t + 1; p = p + eq_num("macro bangla span width", mc_g1.width(), 2);
+  dhoro bodlano mc_g2: Line = রাট_লাইন!(mc_la, mc_lb);
+  t = t + 1; p = p + eq_num("macro bangla line count", mc_g2.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro bangla line width", mc_g2.width(), 5);
+  dhoro bodlano mc_g3: Text = রাট_লেখা!(mc_l1, mc_l2);
+  t = t + 1; p = p + eq_num("macro bangla text count", mc_g3.line_count(), 2);
+  t = t + 1; p = p + eq_num("macro bangla text width", mc_g3.width(), 5);
+  dhoro bodlano mc_g4: Row = রাট_সারি!(mc_ca, mc_cb);
+  t = t + 1; p = p + eq_num("macro bangla row count", mc_g4.cell_count(), 2);
+  dhoro bodlano mc_g5: Layout = রাট_খাড়া!(mc_vlen, mc_vfill);
+  t = t + 1; p = p + eq_num("macro bangla vertical direction", mc_g5.direction(), RAT_DIR_VERTICAL);
+  z = mc_g5.split(&mc_varea);
+  t = t + 1; p = p + eq_num("macro bangla vertical fill height", mc_g5.rect_at(1).height(), 5);
+  dhoro bodlano mc_g6: Layout = রাট_আড়াআড়ি!(mc_hpct, mc_hpct);
+  t = t + 1; p = p + eq_num("macro bangla horizontal direction", mc_g6.direction(), RAT_DIR_HORIZONTAL);
+  z = mc_g6.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro bangla horizontal right width", mc_g6.rect_at(1).width(), 10);
+
+  // ---- directly callable helpers ----
+  dhoro bodlano mc_hf1: Span = rat_span_format("hi {}", "bob");
+  z = nijlekha_khali(out); mc_ok = mc_hf1.content(out);
+  t = t + 1; p = p + eq_text("macro helper span format", out, "hi bob");
+  dhoro bodlano mc_hf2: Span = rat_span_format2("{}+{}", "a", "b");
+  z = nijlekha_khali(out); mc_ok = mc_hf2.content(out);
+  t = t + 1; p = p + eq_text("macro helper span format2", out, "a+b");
+  dhoro bodlano mc_hf3: Span = rat_span_format_num("{:04}", 7);
+  z = nijlekha_khali(out); mc_ok = mc_hf3.content(out);
+  t = t + 1; p = p + eq_text("macro helper span format num", out, "0007");
+  dhoro bodlano mc_hf4: Span = rat_span_styled_format(&mc_red, "hi {}", "bob");
+  z = nijlekha_khali(out); mc_ok = mc_hf4.content(out);
+  t = t + 1; p = p + eq_text("macro helper styled format content", out, "hi bob");
+  t = t + 1; p = p + eq_num("macro helper styled format fg", mc_hf4.style().fg_color(), RAT_COLOR_RED);
+  dhoro bodlano mc_hf5: Span = rat_span_styled_format2(&mc_red, "{}+{}", "a", "b");
+  z = nijlekha_khali(out); mc_ok = mc_hf5.content(out);
+  t = t + 1; p = p + eq_text("macro helper styled format2 content", out, "a+b");
+  t = t + 1; p = p + eq_num("macro helper styled format2 modifier", mc_hf5.style().modifier(), RAT_MOD_BOLD);
+  dhoro bodlano mc_hl1: Line = rat_line_of1(&mc_la);
+  t = t + 1; p = p + eq_num("macro helper line of1 count", mc_hl1.span_count(), 1);
+  dhoro bodlano mc_hl2: Line = rat_line_of2(&mc_la, &mc_lb);
+  t = t + 1; p = p + eq_num("macro helper line of2 count", mc_hl2.span_count(), 2);
+  t = t + 1; p = p + eq_num("macro helper line of2 width", mc_hl2.width(), 5);
+  dhoro bodlano mc_hl3: Line = rat_line_of3(&mc_la, &mc_lb, &mc_lc);
+  t = t + 1; p = p + eq_num("macro helper line of3 count", mc_hl3.span_count(), 3);
+  dhoro bodlano mc_hl4: Line = rat_line_of4(&mc_la, &mc_lb, &mc_lc, &mc_ld);
+  t = t + 1; p = p + eq_num("macro helper line of4 count", mc_hl4.span_count(), 4);
+  t = t + 1; p = p + eq_num("macro helper line of4 width", mc_hl4.width(), 10);
+  dhoro bodlano mc_ht1: Text = rat_text_of1(&mc_l1);
+  t = t + 1; p = p + eq_num("macro helper text of1 count", mc_ht1.line_count(), 1);
+  dhoro bodlano mc_ht2: Text = rat_text_of2(&mc_l1, &mc_l2);
+  t = t + 1; p = p + eq_num("macro helper text of2 count", mc_ht2.line_count(), 2);
+  dhoro bodlano mc_ht3: Text = rat_text_of3(&mc_l1, &mc_l2, &mc_l3);
+  t = t + 1; p = p + eq_num("macro helper text of3 count", mc_ht3.line_count(), 3);
+  dhoro bodlano mc_ht4: Text = rat_text_of4(&mc_l1, &mc_l2, &mc_l3, &mc_l4);
+  t = t + 1; p = p + eq_num("macro helper text of4 count", mc_ht4.line_count(), 4);
+  dhoro bodlano mc_hr1: Row = rat_row_of1(&mc_ca);
+  t = t + 1; p = p + eq_num("macro helper row of1 count", mc_hr1.cell_count(), 1);
+  dhoro bodlano mc_hr2: Row = rat_row_of2(&mc_ca, &mc_cb);
+  t = t + 1; p = p + eq_num("macro helper row of2 count", mc_hr2.cell_count(), 2);
+  dhoro bodlano mc_hr3: Row = rat_row_of3(&mc_ca, &mc_cb, &mc_cc);
+  t = t + 1; p = p + eq_num("macro helper row of3 count", mc_hr3.cell_count(), 3);
+  dhoro bodlano mc_hr4: Row = rat_row_of4(&mc_ca, &mc_cb, &mc_cc, &mc_cd);
+  t = t + 1; p = p + eq_num("macro helper row of4 count", mc_hr4.cell_count(), 4);
+  dhoro bodlano mc_hv1: Layout = rat_vertical_of1(&mc_vlen);
+  t = t + 1; p = p + eq_num("macro helper vertical of1 count", mc_hv1.constraint_count(), 1);
+  dhoro bodlano mc_hv2: Layout = rat_vertical_of2(&mc_vlen, &mc_vfill);
+  t = t + 1; p = p + eq_num("macro helper vertical of2 direction", mc_hv2.direction(), RAT_DIR_VERTICAL);
+  z = mc_hv2.split(&mc_varea);
+  t = t + 1; p = p + eq_num("macro helper vertical of2 fill height", mc_hv2.rect_at(1).height(), 5);
+  dhoro bodlano mc_hv3: Layout = rat_vertical_of3(&mc_vlen2, &mc_vlen, &mc_vfill);
+  t = t + 1; p = p + eq_num("macro helper vertical of3 count", mc_hv3.constraint_count(), 3);
+  dhoro bodlano mc_hv4: Layout = rat_vertical_of4(&mc_vpct, &mc_vpct, &mc_vpct, &mc_vpct);
+  t = t + 1; p = p + eq_num("macro helper vertical of4 count", mc_hv4.constraint_count(), 4);
+  dhoro bodlano mc_hh1: Layout = rat_horizontal_of1(&mc_hlen5);
+  t = t + 1; p = p + eq_num("macro helper horizontal of1 count", mc_hh1.constraint_count(), 1);
+  dhoro bodlano mc_hh2: Layout = rat_horizontal_of2(&mc_hpct, &mc_hpct);
+  t = t + 1; p = p + eq_num("macro helper horizontal of2 direction", mc_hh2.direction(), RAT_DIR_HORIZONTAL);
+  z = mc_hh2.split(&mc_harea);
+  t = t + 1; p = p + eq_num("macro helper horizontal of2 right width", mc_hh2.rect_at(1).width(), 10);
+  dhoro bodlano mc_hh3: Layout = rat_horizontal_of3(&mc_hlen5, &mc_hlen5, &mc_vfill);
+  t = t + 1; p = p + eq_num("macro helper horizontal of3 count", mc_hh3.constraint_count(), 3);
+  dhoro bodlano mc_hh4: Layout = rat_horizontal_of4(&mc_hlen2, &mc_vlen, &mc_hlen4, &mc_vfill);
+  t = t + 1; p = p + eq_num("macro helper horizontal of4 count", mc_hh4.constraint_count(), 4);
+  dhoro bodlano mc_hrep1: Line = rat_line_repeat(&mc_la, 3);
+  t = t + 1; p = p + eq_num("macro helper line repeat count", mc_hrep1.span_count(), 3);
+  t = t + 1; p = p + eq_num("macro helper line repeat width", mc_hrep1.width(), 6);
+  dhoro bodlano mc_hrep2: Text = rat_text_repeat(&mc_l2, 2);
+  t = t + 1; p = p + eq_num("macro helper text repeat count", mc_hrep2.line_count(), 2);
+  dhoro bodlano mc_hrep3: Row = rat_row_repeat(&mc_ca, 2);
+  t = t + 1; p = p + eq_num("macro helper row repeat count", mc_hrep3.cell_count(), 2);
+  dhoro bodlano mc_hlay: Layout = rat_layout_new(RAT_DIR_VERTICAL);
+  t = t + 1; p = p + eq_num("macro helper layout add constraint first", rat_layout_add_constraint(&mc_hlay, &mc_vlen), 1);
+  t = t + 1; p = p + eq_num("macro helper layout add constraint second", rat_layout_add_constraint(&mc_hlay, &mc_vfill), 2);
+  t = t + 1; p = p + eq_num("macro helper layout add constraint count", mc_hlay.constraint_count(), 2);
+  z = mc_hlay.split(&mc_varea);
+  t = t + 1; p = p + eq_num("macro helper layout add constraint fill height", mc_hlay.rect_at(1).height(), 5);
+  dhoro bodlano mc_htable: Table = rat_table_new();
+  t = t + 1; p = p + eq_num("macro helper table add width first", rat_table_add_width_constraint(&mc_htable, &mc_klen), 1);
+  t = t + 1; p = p + eq_num("macro helper table add width count", mc_htable.widths_count(), 1);
+  t = t + 1; p = p + eq_num("macro helper table add width kind", mc_htable.width_kind_at(0), RAT_CON_LENGTH);
+  t = t + 1; p = p + eq_num("macro helper table add width a", mc_htable.width_a_at(0), 7);
   ferot p * 1000 + t;
 }
