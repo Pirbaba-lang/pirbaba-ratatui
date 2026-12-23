@@ -1,12 +1,12 @@
 # API reference
 
-pirbaba-ratatui 0.13.0, mirroring ratatui 0.30.2 core
+pirbaba-ratatui 0.14.0, mirroring ratatui 0.30.2 core
 (including Flex layout) and the
 List/Table/Tabs/Scrollbar/Gauge/LineGauge/
 Sparkline/BarChart/Canvas/Chart/Fill/RatatuiLogo/
 RatatuiMascot/calendar Monthly widgets plus the
 crossterm backend and events, serde JSON, macros and
-the termion backend.
+the termion and termina backends.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -1526,3 +1526,151 @@ Aliases: every termion free fn has a Banglish alias
 and a Bangla alias (রাট_টার্মিয়ন_নতুন,
 রাট_টার্মিয়ন_আঁকো_তে, রাট_টার্মিনাল_আঁকো_টার্মিয়ন),
 1:1:1; 55 new English free fns, 454/454/454 total.
+
+## Termina backend (Step 14)
+
+`TerminaBackend` (fd; methods mirror the free fns)
+is the ratatui-termina 0.1.0 / termina 0.3.3 backend
+shape: `rat_termina_new()` (stdout) /
+`rat_termina_new_fd(fd)`, `rat_termina_fd(b)`,
+`rat_termina_flush(b)` (no-op success; fd writes are
+unbuffered). NO_COLOR is ignored by the upstream
+backend (only termina's Stylized type honours it),
+so draw bytes are identical in both modes and there
+is no set_no_color override. Draw:
+`rat_termina_draw_to(b, prev, cur, out)` appends the
+diff bytes to a nijlekha and returns the emitted
+cell count; `rat_termina_draw(b, prev, cur)` writes
+to the fd (count, or -1). Per cell: Goto unless the
+previous emitted cell is x-1 on the same row
+(width-blind), then one grouped SGR sequence for
+whatever changed, in fg, bg, underline colour,
+modifier order, then the symbol; trailer ESC[m
+always, even for an empty diff. Palette colours
+0-15 collapse to 30-37/90-97 (fg) and 40-47/100-107
+(bg), including via Indexed(0..15); Indexed 16-255
+is 38;5;n / 48;5;n, RGB is 38;2;r;g;b /
+48;2;r;g;b, Reset is 39/49. Underline colour never
+collapses: 58:5:n for any palette index,
+58:2::r:g:b for RGB, 59 for Reset. The grouped
+sequence is chunk-split when the estimated
+parameter count exceeds 10 (named colours estimate
+3, truecolor fg/bg 5, underline truecolor 6), the
+split closing with `m` and reopening ESC[. Modifier
+diffs are remove-then-add in termina's fixed order
+(22,2,1 / 24,4 / 25,5,6 / 3,23 / 7,27 / 8,28 /
+9,29), so bold->dim is 22;2, slow->rapid blink is
+25;6 and HIDDEN emits 8/28.
+
+Commands, each as a `*_to(out)` byte appender
+(returning bytes appended) and an fd form on the
+backend (bytes written, or -1):
+`rat_termina_clear_to` / `rat_termina_clear(b)`
+(ESC[2J), `rat_termina_clear_region_to(kind, out)` /
+`rat_termina_clear_region(b, kind)` (RAT_CLEAR_*:
+All ESC[2J, AfterCursor ESC[0J, BeforeCursor ESC[J,
+CurrentLine ESC[2K, UntilNewLine ESC[0K — a
+parameter of exactly 1 is elided),
+`rat_termina_append_lines_to(n, out)` /
+`rat_termina_append_lines(b, n)` (bare newlines),
+`rat_termina_hide_cursor_to` /
+`rat_termina_hide_cursor(b)` (ESC[?25l),
+`rat_termina_show_cursor_to` /
+`rat_termina_show_cursor(b)` (ESC[?25h),
+`rat_termina_set_cursor_position_to(x, y, out)` /
+`rat_termina_set_cursor_position(b, x, y)`
+(ESC[{y+1};{x+1}H, no default elision),
+`rat_termina_scroll_region_up_to(start, end,
+amount, out)` /
+`rat_termina_scroll_region_down_to(...)` and fd
+forms `rat_termina_scroll_region_up(b, ...)` /
+`rat_termina_scroll_region_down(b, ...)`
+(ESC[{start+1};{end}r + ESC[S/T with amount 1
+elided and 0 explicit + ESC[r; end 0 is an upstream
+error, here nothing is appended and 0 returned).
+
+Size and cursor: `rat_termina_terminal_size()` and
+`rat_termina_size(b)` / `rat_termina_window_size(b)`
+probe the backend fd, with a COLUMNS/LINES fallback
+when the ioctl fails, 0x0 when both fail;
+`rat_termina_window_pixels(b)` is the pixel size;
+`rat_termina_is_tty(fd)` is 1/0.
+`rat_termina_get_cursor_position(b)` writes ESC[6n
+to the backend fd and reads the reply, Position
+0-based or (-1, -1);
+`rat_termina_parse_cursor_position(text)` is the
+pure CPR parser (ESC[{row};{col}R, both one-based;
+malformed or zero reads as (-1, -1)).
+
+Wrappers: `rat_termina_enter_alternate_screen_to(out)`
+/ `rat_termina_leave_alternate_screen_to(out)`
+(ESC[?1049h/l), `rat_termina_enable_mouse_capture_to(out)`
+(1000/1002/1006, no 1003, no 1015) /
+`rat_termina_disable_mouse_capture_to(out)` (exact
+reverse), `rat_termina_enable_bracketed_paste_to(out)`
+/ `rat_termina_disable_bracketed_paste_to(out)`
+(ESC[?2004h/l), `rat_termina_enable_focus_tracking_to(out)`
+/ `rat_termina_disable_focus_tracking_to(out)`
+(ESC[?1004h/l), `rat_termina_raw_mode_enable_fd(fd)` /
+`rat_termina_raw_mode_disable()` /
+`rat_termina_raw_mode_suspend()` /
+`rat_termina_raw_mode_activate(fd)` (cfmakeraw on
+the fd, shared saved-termios globals, RT7).
+Conversions: `rat_termina_color_from_ansi(index)` /
+`rat_termina_color_to_ansi(color)` (0-15 named,
+7 Gray, 8 DarkGray, 15 White; 16-255 Indexed; -1
+for Reset/RGB), `rat_termina_style_fg(color)` /
+`rat_termina_style_bg(color)`,
+`rat_termina_style_to(style, out)` (the grouped SGR
+sequence for a Style, sub_modifier as the diff
+source and add_modifier as the target; an empty
+style appends nothing and returns 0), and
+`rat_termina_modifier_from_intensity(n)` (Normal/
+Bold/Dim = 0/1/2), `rat_termina_modifier_from_underline(n)`
+(None/Single/Double/Curly/Dotted/Dashed = 0..5, any
+non-None reads as UNDERLINED),
+`rat_termina_modifier_from_blink(n)` (None/Slow/
+Rapid = 0/1/2).
+
+Terminal glue: `rat_terminal_new_termina()`,
+`rat_terminal_new_termina_viewport(kind, x, y, w, h,
+cursor_row)`, `rat_terminal_autoresize_termina(term,
+b)`, `rat_terminal_draw_termina(term, b)` /
+`rat_terminal_draw_termina_to(term, b, out)`,
+`rat_terminal_clear_termina_to(term, out)` /
+`rat_terminal_clear_termina(term, b)`; same viewport
+rules as the crossterm glue.
+
+Input: `TerminaEventParser` with
+`rat_termina_event_parser_new/feed/next/pending/
+flush_esc` parses termina event shapes into Event:
+plain chars (uppercase carries SHIFT), Enter/Tab,
+LF as Ctrl+J, BS as Ctrl+H, 0x00 as Ctrl+Space,
+Ctrl letters, Alt prefix, ESC ESC as one Escape,
+SS3 and CSI arrows/Home/End/BackTab, modifier mask
+and key kind (press/repeat/release; caps/num lock
+bits land in state in the tilde/kitty forms and are
+dropped in the modifier form, as upstream),
+Insert/Delete/PageUp/PageDown and
+F keys in tilde form (the upstream table as
+written: 28~ is F13, 31~ is F14), kitty CSI-u
+(functional/media/modifier keys, shifted alternate
+consumes SHIFT), mouse in SGR (release and drag
+keep the button, modifier bits reported), X10 and
+rxvt encodings, bracketed paste text via
+`rat_event_text`, focus gained/lost and CPR as
+RAT_EVENT_CURSOR_POSITION; unsupported sequences
+(modifyOtherKeys, unknown tilde keys) are
+RAT_EVENT_UNSUPPORTED (8) and parsing resyncs on
+the following bytes. No resize event from the
+parser (upstream resize comes from SIGWINCH); the
+interactive demo in termina mode still reads keys
+through the crossterm-shaped reader, which supplies
+the SIGWINCH resize.
+
+Aliases: every termina free fn has a Banglish alias
+(termina stays Latin, e.g. `rat_termina_notun`,
+`rat_termina_anko_te`, `rat_terminal_anko_termina`)
+and a Bangla alias (রাট_টার্মিনা_নতুন,
+রাট_টার্মিনা_আঁকো_তে, রাট_টার্মিনাল_আঁকো_টার্মিনা),
+1:1:1; 61 new English free fns, 515/515/515 total.

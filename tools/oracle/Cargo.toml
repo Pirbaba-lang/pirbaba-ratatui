@@ -52,3 +52,21 @@ serde_json = "=1.0.157"
 ratatui-termion = { version = "=0.1.2", features = ["scrolling-regions"] }
 ratatui-crossterm = { version = "=0.1.2", features = ["scrolling-regions"] }
 termion = "=4.0.6"
+# Step 14 termina byte scenes: ratatui-termina 0.1.0
+# is the backend crate ratatui 0.30.2 pairs with and
+# termina 0.3.3 is the version it wraps; both exact
+# pins, direct deps only (no "termina" feature added
+# to the ratatui dep above: the oracle uses
+# ratatui_termina::TerminaBackend and termina types
+# directly, so the re-export is not needed).
+# scrolling-regions is named here for the same reason
+# as termion/crossterm above: the oracle calls the
+# backend scroll methods, and the feature is already
+# unified into ratatui-core by those two deps, so
+# this adds no new Backend requirements (the
+# feature-unification E0046 lesson, CI 51290370567).
+# underline-color stays on via ratatui-termina's
+# default features, so cell underline colours reach
+# the grouped SGR sequences.
+ratatui-termina = { version = "=0.1.0", features = ["scrolling-regions"] }
+termina = "=0.3.3"

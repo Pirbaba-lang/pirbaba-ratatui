@@ -58,8 +58,9 @@ check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 
 check "scenes header"   0 "SCENE plain-title 20x5" - tools/scenes/ratatui-scenes
 check "scenes last"     0 "SCENE sparkline-bars" - tools/scenes/ratatui-scenes
 check "scenes bytes first" 0 "BYTESCENE bytes-plain" - tools/scenes/ratatui-scenes
-check "scenes bytes last"  0 "BYTESCENE bytes-termion-viewport-fixed" - tools/scenes/ratatui-scenes
+check "scenes bytes last"  0 "BYTESCENE bytes-termina-viewport-fixed" - tools/scenes/ratatui-scenes
 check "demo termion"    0 "termion draw bytes: 30" - examples/demo/demo
+check "demo termina"    0 "termina draw bytes: 16" - examples/demo/demo
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

@@ -1,5 +1,71 @@
 # Changelog
 
+## 0.14.0
+
+Step 14: termina backend — ratatui-termina 0.1.0 /
+termina 0.3.3, on released Pirbaba 0.13.1.
+
+- New src/ratatui/termina.prr (spliced after
+  termion): TerminaBackend draw (per-call fg/bg/
+  underline-colour/modifier caches, width-blind goto
+  skip, one grouped SGR sequence per changed cell in
+  fg, bg, underline colour, modifier order; palette
+  0-15 collapse to 30-37/90-97 and 40-47/100-107,
+  Indexed 16-255 as 38;5;n / 48;5;n, RGB as
+  38;2;r;g;b, underline colour as 58:5:n or
+  58:2::r:g:b, chunk split when the estimated
+  parameter count exceeds 10, ModifierDiff
+  remove-then-add with bold->dim as 22;2 and HIDDEN
+  as 8/28, trailer ESC[m), clear/clear_region
+  (After ESC[0J, Before ESC[J, UntilNewLine ESC[0K),
+  append_lines, cursor hide/show/set, CPR get,
+  size/window size/pixels on the backend fd with a
+  COLUMNS/LINES fallback, scroll regions (amount 1
+  elided, reset ESC[r), alternate-screen, mouse
+  (1000/1002/1006), bracketed-paste (2004) and
+  focus-tracking (1004) wrapper sequences, raw mode
+  on a chosen fd (shared saved-termios globals),
+  FromTermina colour/style conversions
+  (style_to grouped form, modifier_from_intensity/
+  underline/blink), Terminal glue
+  (new/viewport/autoresize/draw/clear) and the
+  termina input parser (plain/Ctrl/Alt keys, ESC ESC
+  as one Escape, SS3 and CSI arrows with modifier
+  mask and key kind, tilde F keys, kitty CSI-u,
+  SGR/X10/rxvt mouse, bracketed paste, focus, CPR,
+  unsupported sequences resync). 61 new English free
+  fns, each with Banglish + Bangla aliases
+  (515/515/515 total).
+- NO_COLOR is ignored by the upstream termina
+  backend (only termina's Stylized type honours it),
+  so draw bytes are identical with NO_COLOR unset
+  and set; there is no set_no_color override.
+- Differential: 9 termina byte scenes vs real
+  ratatui-termina, byte scenes 20 -> 29, both
+  NO_COLOR modes; pty harness also drives the
+  interactive demo in termina mode (mouse 1006
+  present, no 1003, no 1015, paste 2004 and focus
+  1004 present, keys, SIGWINCH resize, exact-reverse
+  restore, termios). Cases +423 termina section
+  (2986 + 423 = 3409 by construction);
+  run_tests 29 -> 30 (demo termina line). Counts
+  pending CI verification.
+- Parity: termwiz/termina missing row split into
+  termina partial + termwiz missing (22 have /
+  24 partial / 1 missing, 47 rows). Divergences in
+  docs/PARITY.md (fd/nijlekha writer not generic
+  Write, no event reader thread or OSC/DCS/DA
+  response events, malformed CPR returns (-1, -1),
+  one raw terminal per process).
+- No new compiler problem found in this slice;
+  RT1-RT14 workarounds held. Not 1.0, no API
+  freeze, no registry publish (RT7 blocks prebuilt).
+- Proven: pending CI — coordinator fills this
+  bullet with the CI run, commit and exact counts
+  (run_tests, cases, scenes, byte scenes in both
+  NO_COLOR modes, serde, layout, pty in all three
+  modes) after the verdict.
+
 ## 0.13.0
 
 Step 13: termion backend — ratatui-termion 0.1.2 /

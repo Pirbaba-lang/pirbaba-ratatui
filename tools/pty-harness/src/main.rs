@@ -462,7 +462,8 @@ fn run(program: &str, extra_args: &[String]) -> Result<(), String> {
     // signal; child exit is detected with waitpid.
 
     let termion_mode = extra_args.iter().any(|a| a == "termion");
-    let result = drive(&mut session, lflag_before, termion_mode);
+    let termina_mode = extra_args.iter().any(|a| a == "termina");
+    let result = drive(&mut session, lflag_before, termion_mode, termina_mode);
     if let Err(message) = &result {
         eprintln!("FAIL {message}");
         eprintln!("---- captured output (escaped) ----");
@@ -472,12 +473,21 @@ fn run(program: &str, extra_args: &[String]) -> Result<(), String> {
     result
 }
 
-fn drive(session: &mut Session, lflag_before: u32, termion_mode: bool) -> Result<(), String> {
+fn drive(
+    session: &mut Session,
+    lflag_before: u32,
+    termion_mode: bool,
+    termina_mode: bool,
+) -> Result<(), String> {
     // 1. Initial frame.
+    // Termina mouse capture is 1000/1002/1006 with no
+    // 1015 (that is the crossterm/termion set), so the
+    // shared initial-frame predicate drops 1015 there
+    // and the termina block below pins its own set.
     session.wait_from(0, "initial frame", |chunk| {
         contains(chunk, b"\x1b[?1049h")
             && contains(chunk, b"\x1b[?25l")
-            && contains(chunk, b"\x1b[?1015h")
+            && (termina_mode || contains(chunk, b"\x1b[?1015h"))
             && stripped_contains(chunk, "> Apple")
             && stripped_contains(chunk, "j/k/arrows move, q quit")
     })?;
@@ -492,7 +502,35 @@ fn drive(session: &mut Session, lflag_before: u32, termion_mode: bool) -> Result
         }
         println!("PASS termion mouse capture (1006 present, no 1003)");
     }
-    println!("PASS initial frame (alternate screen, hidden cursor, mouse 1015, > Apple, footer)");
+    if termina_mode {
+        // Termina: mouse 1000/1002/1006 (never
+        // crossterm's 1003, never 1015), bracketed
+        // paste 2004, focus tracking 1004.
+        for seq in [
+            &b"\x1b[?1000h"[..],
+            &b"\x1b[?1002h"[..],
+            &b"\x1b[?1006h"[..],
+            &b"\x1b[?2004h"[..],
+            &b"\x1b[?1004h"[..],
+        ] {
+            if !contains(&session.out, seq) {
+                return Err(format!(
+                    "termina enable sequence missing: {}",
+                    escape(seq)
+                ));
+            }
+        }
+        if contains(&session.out, b"\x1b[?1003h") {
+            return Err("crossterm mouse 1003 present in termina mode".to_string());
+        }
+        if contains(&session.out, b"\x1b[?1015h") {
+            return Err("mouse 1015 present in termina mode".to_string());
+        }
+        println!(
+            "PASS termina capture (1006/2004/1004 present, no 1003, no 1015)"
+        );
+    }
+    println!("PASS initial frame (alternate screen, hidden cursor, mouse, > Apple, footer)");
 
     let lflag_raw = session.slave_lflag()?;
     if lflag_raw & (ICANON | ECHO) != 0 {
@@ -585,6 +623,34 @@ fn drive(session: &mut Session, lflag_before: u32, termion_mode: bool) -> Result
             return Err("crossterm mouse 1003 disable present in termion mode".to_string());
         }
         println!("PASS termion mouse restore (1006l..1000l, no 1003l)");
+    }
+    if termina_mode {
+        // Exact reverse of enter: focus, paste, mouse
+        // (1006l..1000l) off before cursor/alternate
+        // restore, which the shared checks above pin.
+        for seq in [
+            &b"\x1b[?1004l"[..],
+            &b"\x1b[?2004l"[..],
+            &b"\x1b[?1006l"[..],
+            &b"\x1b[?1002l"[..],
+            &b"\x1b[?1000l"[..],
+        ] {
+            if !contains(tail, seq) {
+                return Err(format!(
+                    "termina disable sequence missing after q: {}",
+                    escape(seq)
+                ));
+            }
+        }
+        if contains(tail, b"\x1b[?1003l") {
+            return Err("crossterm mouse 1003 disable present in termina mode".to_string());
+        }
+        if contains(tail, b"\x1b[?1015l") {
+            return Err("mouse 1015 disable present in termina mode".to_string());
+        }
+        println!(
+            "PASS termina restore (1004l, 2004l, 1006l..1000l, no 1003l, no 1015l)"
+        );
     }
     println!("PASS restore sequences (show cursor, leave alternate screen)");
 

@@ -961,3 +961,373 @@ kaj rat_termion_ghotona_parser_esc_chharo(p: &bodlano TermionEventParser) -> Eve
 কাজ রাট_টার্মিয়ন_ঘটনা_পার্সার_এস্ক_ছাড়ো(p: &bodlano TermionEventParser) -> Event {
   ferot rat_termion_event_parser_flush_esc(p);
 }
+
+// ---- Step 14 termina aliases (Banglish + Bangla,
+// 1:1:1): termina stays a Latin loanword in Banglish
+// (termion precedent), phonetic in Bangla.
+kaj rat_termina_notun() -> TerminaBackend {
+  ferot rat_termina_new();
+}
+কাজ রাট_টার্মিনা_নতুন() -> TerminaBackend {
+  ferot rat_termina_new();
+}
+kaj rat_termina_notun_fd(fd: songkhya) -> TerminaBackend {
+  ferot rat_termina_new_fd(fd);
+}
+কাজ রাট_টার্মিনা_নতুন_এফডি(fd: songkhya) -> TerminaBackend {
+  ferot rat_termina_new_fd(fd);
+}
+kaj rat_termina_fd_man(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_fd(b);
+}
+কাজ রাট_টার্মিনা_এফডি_মান(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_fd(b);
+}
+kaj rat_termina_flush_koro(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_flush(b);
+}
+কাজ রাট_টার্মিনা_ফ্লাশ_করো(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_flush(b);
+}
+kaj rat_termina_anko_te(b: &TerminaBackend, prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_draw_to(b, prev, cur, out);
+}
+কাজ রাট_টার্মিনা_আঁকো_তে(b: &TerminaBackend, prev: &Buffer, cur: &Buffer, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_draw_to(b, prev, cur, out);
+}
+kaj rat_termina_anko(b: &TerminaBackend, prev: &Buffer, cur: &Buffer) -> songkhya {
+  ferot rat_termina_draw(b, prev, cur);
+}
+কাজ রাট_টার্মিনা_আঁকো(b: &TerminaBackend, prev: &Buffer, cur: &Buffer) -> songkhya {
+  ferot rat_termina_draw(b, prev, cur);
+}
+kaj rat_termina_porishkar_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_clear_to(out);
+}
+কাজ রাট_টার্মিনা_পরিষ্কার_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_clear_to(out);
+}
+kaj rat_termina_porishkar(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_clear(b);
+}
+কাজ রাট_টার্মিনা_পরিষ্কার(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_clear(b);
+}
+kaj rat_termina_elaka_porishkar_te(kind: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_clear_region_to(kind, out);
+}
+কাজ রাট_টার্মিনা_এলাকা_পরিষ্কার_তে(kind: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_clear_region_to(kind, out);
+}
+kaj rat_termina_elaka_porishkar(b: &TerminaBackend, kind: songkhya) -> songkhya {
+  ferot rat_termina_clear_region(b, kind);
+}
+কাজ রাট_টার্মিনা_এলাকা_পরিষ্কার(b: &TerminaBackend, kind: songkhya) -> songkhya {
+  ferot rat_termina_clear_region(b, kind);
+}
+kaj rat_termina_line_jog_te(n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_append_lines_to(n, out);
+}
+কাজ রাট_টার্মিনা_লাইন_যোগ_তে(n: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_append_lines_to(n, out);
+}
+kaj rat_termina_line_jog(b: &TerminaBackend, n: songkhya) -> songkhya {
+  ferot rat_termina_append_lines(b, n);
+}
+কাজ রাট_টার্মিনা_লাইন_যোগ(b: &TerminaBackend, n: songkhya) -> songkhya {
+  ferot rat_termina_append_lines(b, n);
+}
+kaj rat_termina_cursor_lukao_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_hide_cursor_to(out);
+}
+কাজ রাট_টার্মিনা_কার্সর_লুকাও_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_hide_cursor_to(out);
+}
+kaj rat_termina_cursor_lukao(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_hide_cursor(b);
+}
+কাজ রাট_টার্মিনা_কার্সর_লুকাও(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_hide_cursor(b);
+}
+kaj rat_termina_cursor_dekhao_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_show_cursor_to(out);
+}
+কাজ রাট_টার্মিনা_কার্সর_দেখাও_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_show_cursor_to(out);
+}
+kaj rat_termina_cursor_dekhao(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_show_cursor(b);
+}
+কাজ রাট_টার্মিনা_কার্সর_দেখাও(b: &TerminaBackend) -> songkhya {
+  ferot rat_termina_show_cursor(b);
+}
+kaj rat_termina_cursor_obosthan_bosao_te(x: songkhya, y: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_set_cursor_position_to(x, y, out);
+}
+কাজ রাট_টার্মিনা_কার্সর_অবস্থান_বসাও_তে(x: songkhya, y: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_set_cursor_position_to(x, y, out);
+}
+kaj rat_termina_cursor_obosthan_bosao(b: &TerminaBackend, x: songkhya, y: songkhya) -> songkhya {
+  ferot rat_termina_set_cursor_position(b, x, y);
+}
+কাজ রাট_টার্মিনা_কার্সর_অবস্থান_বসাও(b: &TerminaBackend, x: songkhya, y: songkhya) -> songkhya {
+  ferot rat_termina_set_cursor_position(b, x, y);
+}
+kaj rat_termina_cursor_obosthan_poro(text: &lekha) -> Position {
+  ferot rat_termina_parse_cursor_position(text);
+}
+কাজ রাট_টার্মিনা_কার্সর_অবস্থান_পড়ো(text: &lekha) -> Position {
+  ferot rat_termina_parse_cursor_position(text);
+}
+kaj rat_termina_cursor_obosthan_pao(b: &TerminaBackend) -> Position {
+  ferot rat_termina_get_cursor_position(b);
+}
+কাজ রাট_টার্মিনা_কার্সর_অবস্থান_পাও(b: &TerminaBackend) -> Position {
+  ferot rat_termina_get_cursor_position(b);
+}
+kaj rat_termina_terminal_akar() -> Size {
+  ferot rat_termina_terminal_size();
+}
+কাজ রাট_টার্মিনা_টার্মিনাল_আকার() -> Size {
+  ferot rat_termina_terminal_size();
+}
+kaj rat_termina_akar(b: &TerminaBackend) -> Size {
+  ferot rat_termina_size(b);
+}
+কাজ রাট_টার্মিনা_আকার(b: &TerminaBackend) -> Size {
+  ferot rat_termina_size(b);
+}
+kaj rat_termina_janala_akar(b: &TerminaBackend) -> Size {
+  ferot rat_termina_window_size(b);
+}
+কাজ রাট_টার্মিনা_জানালা_আকার(b: &TerminaBackend) -> Size {
+  ferot rat_termina_window_size(b);
+}
+kaj rat_termina_janala_pixel(b: &TerminaBackend) -> Size {
+  ferot rat_termina_window_pixels(b);
+}
+কাজ রাট_টার্মিনা_জানালা_পিক্সেল(b: &TerminaBackend) -> Size {
+  ferot rat_termina_window_pixels(b);
+}
+kaj rat_termina_tty_ki(fd: songkhya) -> songkhya {
+  ferot rat_termina_is_tty(fd);
+}
+কাজ রাট_টার্মিনা_টিটিওয়াই_কি(fd: songkhya) -> songkhya {
+  ferot rat_termina_is_tty(fd);
+}
+kaj rat_termina_scroll_elaka_upore_te(start: songkhya, end: songkhya, amount: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_scroll_region_up_to(start, end, amount, out);
+}
+কাজ রাট_টার্মিনা_স্ক্রল_এলাকা_উপরে_তে(start: songkhya, end: songkhya, amount: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_scroll_region_up_to(start, end, amount, out);
+}
+kaj rat_termina_scroll_elaka_niche_te(start: songkhya, end: songkhya, amount: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_scroll_region_down_to(start, end, amount, out);
+}
+কাজ রাট_টার্মিনা_স্ক্রল_এলাকা_নিচে_তে(start: songkhya, end: songkhya, amount: songkhya, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_scroll_region_down_to(start, end, amount, out);
+}
+kaj rat_termina_scroll_elaka_upore(b: &TerminaBackend, start: songkhya, end: songkhya, amount: songkhya) -> songkhya {
+  ferot rat_termina_scroll_region_up(b, start, end, amount);
+}
+কাজ রাট_টার্মিনা_স্ক্রল_এলাকা_উপরে(b: &TerminaBackend, start: songkhya, end: songkhya, amount: songkhya) -> songkhya {
+  ferot rat_termina_scroll_region_up(b, start, end, amount);
+}
+kaj rat_termina_scroll_elaka_niche(b: &TerminaBackend, start: songkhya, end: songkhya, amount: songkhya) -> songkhya {
+  ferot rat_termina_scroll_region_down(b, start, end, amount);
+}
+কাজ রাট_টার্মিনা_স্ক্রল_এলাকা_নিচে(b: &TerminaBackend, start: songkhya, end: songkhya, amount: songkhya) -> songkhya {
+  ferot rat_termina_scroll_region_down(b, start, end, amount);
+}
+kaj rat_termina_bikolpo_porda_dhuko_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enter_alternate_screen_to(out);
+}
+কাজ রাট_টার্মিনা_বিকল্প_পর্দা_ঢোকো_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enter_alternate_screen_to(out);
+}
+kaj rat_termina_bikolpo_porda_chharo_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_leave_alternate_screen_to(out);
+}
+কাজ রাট_টার্মিনা_বিকল্প_পর্দা_ছাড়ো_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_leave_alternate_screen_to(out);
+}
+kaj rat_termina_mouse_dhora_chalu_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_mouse_capture_to(out);
+}
+কাজ রাট_টার্মিনা_মাউস_ধরা_চালু_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_mouse_capture_to(out);
+}
+kaj rat_termina_mouse_dhora_bondho_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_mouse_capture_to(out);
+}
+কাজ রাট_টার্মিনা_মাউস_ধরা_বন্ধ_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_mouse_capture_to(out);
+}
+kaj rat_termina_paste_chalu_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_bracketed_paste_to(out);
+}
+কাজ রাট_টার্মিনা_পেস্ট_চালু_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_bracketed_paste_to(out);
+}
+kaj rat_termina_paste_bondho_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_bracketed_paste_to(out);
+}
+কাজ রাট_টার্মিনা_পেস্ট_বন্ধ_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_bracketed_paste_to(out);
+}
+kaj rat_termina_focus_chalu_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_focus_tracking_to(out);
+}
+কাজ রাট_টার্মিনা_ফোকাস_চালু_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_enable_focus_tracking_to(out);
+}
+kaj rat_termina_focus_bondho_te(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_focus_tracking_to(out);
+}
+কাজ রাট_টার্মিনা_ফোকাস_বন্ধ_তে(out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_disable_focus_tracking_to(out);
+}
+kaj rat_termina_kacha_mode_chalu_fd(fd: songkhya) -> songkhya {
+  ferot rat_termina_raw_mode_enable_fd(fd);
+}
+কাজ রাট_টার্মিনা_কাঁচা_মোড_চালু_এফডি(fd: songkhya) -> songkhya {
+  ferot rat_termina_raw_mode_enable_fd(fd);
+}
+kaj rat_termina_kacha_mode_bondho() -> songkhya {
+  ferot rat_termina_raw_mode_disable();
+}
+কাজ রাট_টার্মিনা_কাঁচা_মোড_বন্ধ() -> songkhya {
+  ferot rat_termina_raw_mode_disable();
+}
+kaj rat_termina_kacha_mode_thamao() -> songkhya {
+  ferot rat_termina_raw_mode_suspend();
+}
+কাজ রাট_টার্মিনা_কাঁচা_মোড_থামাও() -> songkhya {
+  ferot rat_termina_raw_mode_suspend();
+}
+kaj rat_termina_kacha_mode_abar_chalu(fd: songkhya) -> songkhya {
+  ferot rat_termina_raw_mode_activate(fd);
+}
+কাজ রাট_টার্মিনা_কাঁচা_মোড_আবার_চালু(fd: songkhya) -> songkhya {
+  ferot rat_termina_raw_mode_activate(fd);
+}
+kaj rat_termina_rong_ansi_theke(index: songkhya) -> songkhya {
+  ferot rat_termina_color_from_ansi(index);
+}
+কাজ রাট_টার্মিনা_রং_আনসি_থেকে(index: songkhya) -> songkhya {
+  ferot rat_termina_color_from_ansi(index);
+}
+kaj rat_termina_rong_ansi_te(color: songkhya) -> songkhya {
+  ferot rat_termina_color_to_ansi(color);
+}
+কাজ রাট_টার্মিনা_রং_আনসি_তে(color: songkhya) -> songkhya {
+  ferot rat_termina_color_to_ansi(color);
+}
+kaj rat_termina_style_samner_rong(color: songkhya) -> Style {
+  ferot rat_termina_style_fg(color);
+}
+কাজ রাট_টার্মিনা_স্টাইল_সামনের_রং(color: songkhya) -> Style {
+  ferot rat_termina_style_fg(color);
+}
+kaj rat_termina_style_pichoner_rong(color: songkhya) -> Style {
+  ferot rat_termina_style_bg(color);
+}
+কাজ রাট_টার্মিনা_স্টাইল_পিছনের_রং(color: songkhya) -> Style {
+  ferot rat_termina_style_bg(color);
+}
+kaj rat_termina_style_te(style: &Style, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_style_to(style, out);
+}
+কাজ রাট_টার্মিনা_স্টাইল_তে(style: &Style, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_termina_style_to(style, out);
+}
+kaj rat_termina_modifier_tibrota_theke(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_intensity(n);
+}
+কাজ রাট_টার্মিনা_মডিফায়ার_তীব্রতা_থেকে(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_intensity(n);
+}
+kaj rat_termina_modifier_niche_dag_theke(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_underline(n);
+}
+কাজ রাট_টার্মিনা_মডিফায়ার_নিচে_দাগ_থেকে(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_underline(n);
+}
+kaj rat_termina_modifier_jholok_theke(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_blink(n);
+}
+কাজ রাট_টার্মিনা_মডিফায়ার_ঝলক_থেকে(n: songkhya) -> songkhya {
+  ferot rat_termina_modifier_from_blink(n);
+}
+kaj rat_terminal_notun_termina() -> Terminal {
+  ferot rat_terminal_new_termina();
+}
+কাজ রাট_টার্মিনাল_নতুন_টার্মিনা() -> Terminal {
+  ferot rat_terminal_new_termina();
+}
+kaj rat_terminal_notun_termina_viewport(kind: songkhya, x: songkhya, y: songkhya, w: songkhya, h: songkhya, cursor_row: songkhya) -> Terminal {
+  ferot rat_terminal_new_termina_viewport(kind, x, y, w, h, cursor_row);
+}
+কাজ রাট_টার্মিনাল_নতুন_টার্মিনা_ভিউপোর্ট(kind: songkhya, x: songkhya, y: songkhya, w: songkhya, h: songkhya, cursor_row: songkhya) -> Terminal {
+  ferot rat_terminal_new_termina_viewport(kind, x, y, w, h, cursor_row);
+}
+kaj rat_terminal_nije_akar_termina(term: &bodlano Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_autoresize_termina(term, b);
+}
+কাজ রাট_টার্মিনাল_নিজে_আকার_টার্মিনা(term: &bodlano Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_autoresize_termina(term, b);
+}
+kaj rat_terminal_porishkar_termina_dike(term: &Terminal, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_clear_termina_to(term, out);
+}
+কাজ রাট_টার্মিনাল_পরিষ্কার_টার্মিনা_দিকে(term: &Terminal, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_clear_termina_to(term, out);
+}
+kaj rat_terminal_porishkar_termina(term: &Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_clear_termina(term, b);
+}
+কাজ রাট_টার্মিনাল_পরিষ্কার_টার্মিনা(term: &Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_clear_termina(term, b);
+}
+kaj rat_terminal_anko_termina(term: &bodlano Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_draw_termina(term, b);
+}
+কাজ রাট_টার্মিনাল_আঁকো_টার্মিনা(term: &bodlano Terminal, b: &TerminaBackend) -> songkhya {
+  ferot rat_terminal_draw_termina(term, b);
+}
+kaj rat_terminal_anko_termina_dike(term: &bodlano Terminal, b: &TerminaBackend, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_draw_termina_to(term, b, out);
+}
+কাজ রাট_টার্মিনাল_আঁকো_টার্মিনা_দিকে(term: &bodlano Terminal, b: &TerminaBackend, out: &bodlano nijlekha) -> songkhya {
+  ferot rat_terminal_draw_termina_to(term, b, out);
+}
+kaj rat_termina_ghotona_parser_notun() -> TerminaEventParser {
+  ferot rat_termina_event_parser_new();
+}
+কাজ রাট_টার্মিনা_ঘটনা_পার্সার_নতুন() -> TerminaEventParser {
+  ferot rat_termina_event_parser_new();
+}
+kaj rat_termina_ghotona_parser_khao(p: &bodlano TerminaEventParser, bytes: &lekha) -> songkhya {
+  ferot rat_termina_event_parser_feed(p, bytes);
+}
+কাজ রাট_টার্মিনা_ঘটনা_পার্সার_খাও(p: &bodlano TerminaEventParser, bytes: &lekha) -> songkhya {
+  ferot rat_termina_event_parser_feed(p, bytes);
+}
+kaj rat_termina_ghotona_parser_poroborti(p: &bodlano TerminaEventParser) -> Event {
+  ferot rat_termina_event_parser_next(p);
+}
+কাজ রাট_টার্মিনা_ঘটনা_পার্সার_পরবর্তী(p: &bodlano TerminaEventParser) -> Event {
+  ferot rat_termina_event_parser_next(p);
+}
+kaj rat_termina_ghotona_parser_baki(p: &TerminaEventParser) -> songkhya {
+  ferot rat_termina_event_parser_pending(p);
+}
+কাজ রাট_টার্মিনা_ঘটনা_পার্সার_বাকি(p: &TerminaEventParser) -> songkhya {
+  ferot rat_termina_event_parser_pending(p);
+}
+kaj rat_termina_ghotona_parser_esc_chharo(p: &bodlano TerminaEventParser) -> Event {
+  ferot rat_termina_event_parser_flush_esc(p);
+}
+কাজ রাট_টার্মিনা_ঘটনা_পার্সার_এস্ক_ছাড়ো(p: &bodlano TerminaEventParser) -> Event {
+  ferot rat_termina_event_parser_flush_esc(p);
+}

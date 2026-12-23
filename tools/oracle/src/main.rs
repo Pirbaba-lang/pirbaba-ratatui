@@ -1876,6 +1876,15 @@ fn main() {
     bytes_termion_underline();
     bytes_termion_clear_cursor();
     bytes_termion_viewport_fixed();
+    bytes_termina_plain();
+    bytes_termina_fg();
+    bytes_termina_colors();
+    bytes_termina_mods();
+    bytes_termina_gap();
+    bytes_termina_wide();
+    bytes_termina_underline();
+    bytes_termina_clear_cursor();
+    bytes_termina_viewport_fixed();
     layout_matrix();
 }
 // Byte scenes for tools/oracle/src/main.rs (real
@@ -2374,6 +2383,355 @@ fn bytes_termion_viewport_fixed() {
         std::mem::forget(terminal);
     }
     print_bytescene("bytes-termion-viewport-fixed", &out);
+}
+
+
+// Step 14 termina byte scenes: real ratatui-termina
+// 0.1.0 TerminaBackend over a MockTerminal, same
+// buffers as the Pirbaba side. The termina backend
+// ignores NO_COLOR (only termina's Stylized type
+// honours it, never the CSI/SGR backend path), so
+// both NO_COLOR modes must emit identical bytes;
+// nothing is forced here.
+//
+// MockTerminal follows the upstream ratatui-termina
+// test mock (Write + termina::Terminal: raw/cooked
+// no-op, fixed dimensions, event_reader
+// unimplemented, poll/read over queued events,
+// set_panic_hook no-op), adapted to termina 0.3.3's
+// trait. Output is shared through Rc<RefCell<..>>
+// because TerminaBackend exposes no accessor for the
+// wrapped terminal without its unstable
+// backend-writer feature, and the viewport scene
+// forgets its Terminal; the shared handle lets the
+// scenes read the bytes back either way.
+struct MockTerminal {
+    output: std::rc::Rc<std::cell::RefCell<Vec<u8>>>,
+    size: termina::WindowSize,
+    events: Vec<termina::Event>,
+}
+
+impl MockTerminal {
+    fn new() -> Self {
+        Self {
+            output: std::rc::Rc::new(std::cell::RefCell::new(Vec::new())),
+            size: termina::WindowSize {
+                cols: 80,
+                rows: 24,
+                pixel_width: Some(800),
+                pixel_height: Some(480),
+            },
+            events: Vec::new(),
+        }
+    }
+
+    fn output_handle(&self) -> std::rc::Rc<std::cell::RefCell<Vec<u8>>> {
+        std::rc::Rc::clone(&self.output)
+    }
+
+    #[allow(dead_code)]
+    fn with_event(mut self, event: termina::Event) -> Self {
+        self.events.push(event);
+        self
+    }
+}
+
+impl std::io::Write for MockTerminal {
+    fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
+        self.output.borrow_mut().extend_from_slice(buf);
+        Ok(buf.len())
+    }
+
+    fn flush(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+}
+
+impl termina::Terminal for MockTerminal {
+    fn enter_raw_mode(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    fn enter_cooked_mode(&mut self) -> std::io::Result<()> {
+        Ok(())
+    }
+
+    fn get_dimensions(&self) -> std::io::Result<termina::WindowSize> {
+        Ok(self.size)
+    }
+
+    fn event_reader(&self) -> termina::EventReader {
+        unimplemented!("oracle scenes do not use event_reader")
+    }
+
+    fn poll<F: Fn(&termina::Event) -> bool>(
+        &self,
+        filter: F,
+        _timeout: Option<std::time::Duration>,
+    ) -> std::io::Result<bool> {
+        Ok(self.events.iter().any(filter))
+    }
+
+    fn read<F: Fn(&termina::Event) -> bool>(
+        &self,
+        filter: F,
+    ) -> std::io::Result<termina::Event> {
+        self.events
+            .iter()
+            .find(|event| filter(event))
+            .cloned()
+            .ok_or_else(|| {
+                std::io::Error::new(std::io::ErrorKind::WouldBlock, "no matching event")
+            })
+    }
+
+    fn set_panic_hook(
+        &mut self,
+        _f: impl Fn(&mut termina::PlatformHandle) + Send + Sync + 'static,
+    ) {
+    }
+}
+
+fn draw_bytes_termina(cur: &Buffer) -> Vec<u8> {
+    let prev = Buffer::empty(cur.area);
+    let updates = prev.diff(cur);
+    let mock = MockTerminal::new();
+    let out = mock.output_handle();
+    {
+        let mut backend = ratatui_termina::TerminaBackend::new(mock);
+        backend.draw(updates.into_iter()).unwrap();
+    }
+    out.borrow().clone()
+}
+
+fn bytes_termina_plain() {
+    let area = Rect::new(0, 0, 10, 2);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "hello", Style::new());
+    buf.set_string(0, 1, "world", Style::new());
+    print_bytescene("bytes-termina-plain", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_fg() {
+    let area = Rect::new(0, 0, 12, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "red", Style::new().fg(Color::Red));
+    buf.set_string(
+        3,
+        0,
+        "green",
+        Style::new().fg(Color::Green).bg(Color::Blue),
+    );
+    buf.set_string(8, 0, "!", Style::new());
+    print_bytescene("bytes-termina-fg", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_colors() {
+    let area = Rect::new(0, 0, 8, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().fg(Color::Gray));
+    buf.set_string(1, 0, "b", Style::new().bg(Color::DarkGray));
+    buf.set_string(2, 0, "c", Style::new().fg(Color::White));
+    buf.set_string(3, 0, "d", Style::new().fg(Color::LightRed));
+    buf.set_string(4, 0, "e", Style::new().fg(Color::Indexed(200)));
+    buf.set_string(5, 0, "f", Style::new().bg(Color::Rgb(10, 20, 30)));
+    buf.set_string(6, 0, "g", Style::new().fg(Color::Reset));
+    buf.set_string(7, 0, "h", Style::new());
+    print_bytescene("bytes-termina-colors", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_mods() {
+    let area = Rect::new(0, 0, 16, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new().add_modifier(Modifier::BOLD));
+    buf.set_string(1, 0, "b", Style::new());
+    buf.set_string(
+        2,
+        0,
+        "c",
+        Style::new().add_modifier(Modifier::REVERSED | Modifier::ITALIC),
+    );
+    buf.set_string(3, 0, "d", Style::new().add_modifier(Modifier::DIM));
+    buf.set_string(
+        4,
+        0,
+        "e",
+        Style::new().add_modifier(Modifier::BOLD | Modifier::DIM),
+    );
+    buf.set_string(5, 0, "f", Style::new());
+    buf.set_string(6, 0, "g", Style::new().add_modifier(Modifier::HIDDEN));
+    buf.set_string(
+        7,
+        0,
+        "h",
+        Style::new().add_modifier(Modifier::UNDERLINED),
+    );
+    buf.set_string(
+        8,
+        0,
+        "i",
+        Style::new().add_modifier(Modifier::CROSSED_OUT),
+    );
+    buf.set_string(
+        9,
+        0,
+        "j",
+        Style::new().add_modifier(Modifier::SLOW_BLINK),
+    );
+    buf.set_string(
+        10,
+        0,
+        "k",
+        Style::new().add_modifier(Modifier::RAPID_BLINK),
+    );
+    buf.set_string(11, 0, "l", Style::new());
+    print_bytescene("bytes-termina-mods", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_gap() {
+    let area = Rect::new(0, 0, 12, 3);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a", Style::new());
+    buf.set_string(5, 0, "b", Style::new());
+    buf.set_string(2, 2, "c", Style::new());
+    buf.set_string(11, 2, "d", Style::new());
+    print_bytescene("bytes-termina-gap", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_wide() {
+    let area = Rect::new(0, 0, 10, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(0, 0, "a\u{4e16}\u{754c}b", Style::new());
+    print_bytescene("bytes-termina-wide", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_underline() {
+    // termina emits underline colour grouped with fg
+    // and modifiers in one SgrAttributes sequence; the
+    // extra x/y cells (termina scene only) force the
+    // default parameter chunk budget (10) to split:
+    // RGB fg (cost 5) + RGB bg (5) fill chunk one, RGB
+    // underline colour (6) + underlined start chunk
+    // two, then plain y resets fg/bg/underline colour
+    // and the modifier in one grouped sequence.
+    let area = Rect::new(0, 0, 14, 1);
+    let mut buf = Buffer::empty(area);
+    buf.set_string(
+        0,
+        0,
+        "red",
+        Style::new()
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Red),
+    );
+    buf.set_string(
+        3,
+        0,
+        "rgb",
+        Style::new()
+            .fg(Color::Green)
+            .underline_color(Color::Rgb(10, 20, 30)),
+    );
+    buf.set_string(6, 0, "plain", Style::new());
+    buf.set_string(
+        11,
+        0,
+        "x",
+        Style::new()
+            .fg(Color::Rgb(80, 100, 120))
+            .bg(Color::Rgb(80, 100, 120))
+            .add_modifier(Modifier::UNDERLINED)
+            .underline_color(Color::Rgb(80, 100, 120)),
+    );
+    buf.set_string(12, 0, "y", Style::new());
+    print_bytescene("bytes-termina-underline", &draw_bytes_termina(&buf));
+}
+
+fn bytes_termina_clear_cursor() {
+    use ratatui::backend::ClearType;
+    use std::io::Write as _;
+    use termina::escape::csi::{Csi, DecPrivateMode, DecPrivateModeCode, Mode};
+    // Alternate-screen / mouse capture are not backend
+    // methods upstream: the caller writes the DEC
+    // private modes explicitly. The mode set mirrors
+    // the Pirbaba termina wrappers (1000/1002/1006,
+    // disable in exact reverse), encoded through
+    // termina's own Csi::Mode Display.
+    fn dec_mode(code: DecPrivateModeCode, set: bool) -> Csi {
+        let mode = DecPrivateMode::Code(code);
+        if set {
+            Csi::Mode(Mode::SetDecPrivateMode(mode))
+        } else {
+            Csi::Mode(Mode::ResetDecPrivateMode(mode))
+        }
+    }
+    let mock = MockTerminal::new();
+    let out = mock.output_handle();
+    {
+        let mut backend = ratatui_termina::TerminaBackend::new(mock);
+        backend.clear().unwrap();
+        backend.clear_region(ClearType::AfterCursor).unwrap();
+        backend.clear_region(ClearType::BeforeCursor).unwrap();
+        backend.clear_region(ClearType::CurrentLine).unwrap();
+        backend.clear_region(ClearType::UntilNewLine).unwrap();
+        backend.append_lines(2).unwrap();
+        backend.set_cursor_position(Position::new(3, 4)).unwrap();
+        backend.hide_cursor().unwrap();
+        backend.show_cursor().unwrap();
+        backend.scroll_region_up(1..3, 2).unwrap();
+        backend.scroll_region_down(0..2, 1).unwrap();
+        write!(
+            backend,
+            "{}{}",
+            dec_mode(DecPrivateModeCode::ClearAndEnableAlternateScreen, true),
+            dec_mode(DecPrivateModeCode::ClearAndEnableAlternateScreen, false)
+        )
+        .unwrap();
+        write!(
+            backend,
+            "{}{}{}",
+            dec_mode(DecPrivateModeCode::MouseTracking, true),
+            dec_mode(DecPrivateModeCode::ButtonEventMouse, true),
+            dec_mode(DecPrivateModeCode::SGRMouse, true)
+        )
+        .unwrap();
+        write!(
+            backend,
+            "{}{}{}",
+            dec_mode(DecPrivateModeCode::SGRMouse, false),
+            dec_mode(DecPrivateModeCode::ButtonEventMouse, false),
+            dec_mode(DecPrivateModeCode::MouseTracking, false)
+        )
+        .unwrap();
+        backend.flush().unwrap();
+    }
+    print_bytescene("bytes-termina-clear-cursor", &out.borrow()[..]);
+}
+
+fn bytes_termina_viewport_fixed() {
+    let mock = MockTerminal::new();
+    let out = mock.output_handle();
+    {
+        let backend = ratatui_termina::TerminaBackend::new(mock);
+        let mut terminal = Terminal::with_options(
+            backend,
+            TerminalOptions {
+                viewport: Viewport::Fixed(Rect::new(2, 1, 10, 2)),
+            },
+        )
+        .unwrap();
+        terminal
+            .draw(|frame| {
+                let area = frame.area();
+                frame
+                    .buffer_mut()
+                    .set_string(area.x, area.y, "hi", Style::new().fg(Color::Red));
+                frame.set_cursor_position(Position::new(4, 2));
+            })
+            .unwrap();
+        std::mem::forget(terminal);
+    }
+    print_bytescene("bytes-termina-viewport-fixed", &out.borrow()[..]);
 }
 
 // ---- Step 7: layout Flex matrix differential ----

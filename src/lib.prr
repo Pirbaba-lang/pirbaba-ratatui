@@ -11,11 +11,13 @@
 // Independent reimplementation for Pirbaba dogfooding; no
 // Rust source copied, not affiliated with the ratatui
 // project. Upstream reference: ratatui 0.30.2 @87dd4e3
-// (MIT). Status: package 0.13.0 (Step 13 termion
-// backend: ratatui-termion 0.1.2 / termion 4.x draw,
-// clear, cursor, size, scroll regions, alternate
-// screen / mouse / raw wrappers and the termion
-// input parser in src/ratatui/termion.prr);
+// (MIT). Status: package 0.14.0 (Step 14 termina
+// backend: ratatui-termina 0.1.0 / termina 0.3.3
+// grouped-SGR draw, clear, cursor, size, scroll
+// regions, alternate screen / mouse / bracketed
+// paste / focus / raw modes and the termina input
+// parser in src/ratatui/termina.prr, after the
+// Step 13 termion backend in src/ratatui/termion.prr);
 // behaviour follows upstream for the covered surface,
 // with the documented divergences below and in
 // docs/PARITY.md.
@@ -101,6 +103,7 @@ byabohar ratatui::chart;
 byabohar ratatui::backend;
 byabohar ratatui::events;
 byabohar ratatui::termion;
+byabohar ratatui::termina;
 byabohar ratatui::fill_logo;
 byabohar ratatui::calendar;
 byabohar ratatui::serde;

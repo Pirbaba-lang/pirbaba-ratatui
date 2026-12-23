@@ -370,5 +370,26 @@ kaj mul() -> songkhya {
   dhoro tion_p: songkhya = chhapao("termion draw bytes: ");
   dhoro tion_q: songkhya = print_num(nijlekha_doirgho(&tion_out));
   dhoro tion_r: songkhya = chhapao_line("");
+
+  // Step 14: termina backend draw captured to bytes.
+  // Same red "hi" on 4x1: goto ESC[1;1H (6) + grouped
+  // fg ESC[31m (5, palette collapse) + "hi" (2) +
+  // trailer ESC[m (3) = 16 bytes. NO_COLOR is ignored
+  // by the termina backend, so no override is needed.
+  dhoro bodlano tna_backend: TerminaBackend = rat_termina_new();
+  dhoro bodlano tna_buf: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano tna_prev: Buffer = rat_buffer_empty(4, 1);
+  dhoro bodlano tna_red: Style = rat_style_new();
+  dhoro tna_s: songkhya =
+    tna_red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro tna_x: songkhya =
+    tna_buf.set_string(0, 0, "hi", &tna_red);
+  dhoro bodlano tna_out: nijlekha = nijlekha_notun();
+  dhoro tna_o: songkhya = nijlekha_shuru(&bodlano tna_out);
+  dhoro tna_n: songkhya = rat_termina_draw_to(
+    &tna_backend, &tna_prev, &tna_buf, &bodlano tna_out);
+  dhoro tna_p: songkhya = chhapao("termina draw bytes: ");
+  dhoro tna_q: songkhya = print_num(nijlekha_doirgho(&tna_out));
+  dhoro tna_r: songkhya = chhapao_line("");
   ferot 0;
 }
