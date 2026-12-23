@@ -194,6 +194,290 @@ kaj scene_paragraph_scroll() -> songkhya {
   dhoro r: songkhya = para.render(&bodlano buf, &area);
   ferot print_scene("paragraph-scroll", &buf);
 }
+// List scenes (Step 2). Coordinator: insert these fns
+// before mul in tools/scenes/main.prr and add the four
+// calls in mul, in this order, matching the oracle.
+// print_scene already exists there.
+kaj scene_list_plain() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Fruits");
+  dhoro bodlano list: List = rat_list_new();
+  dhoro p1: songkhya = list.push_text("Apple");
+  dhoro p2: songkhya = list.push_text("Banana");
+  dhoro p3: songkhya = list.push_text("Cherry");
+  dhoro p4: songkhya = list.push_text("Date");
+  dhoro b3: songkhya = list.block(&block);
+  dhoro r: songkhya = list.render(&bodlano buf, &area);
+  ferot print_scene("list-plain", &buf);
+}
+kaj scene_list_selected() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro p1: songkhya = list.push_text("Apple");
+  dhoro p2: songkhya = list.push_text("Banana");
+  dhoro p3: songkhya = list.push_text("Cherry");
+  dhoro p4: songkhya = list.push_text("Date");
+  dhoro p5: songkhya = list.push_text("Elderberry");
+  dhoro s1: songkhya = list.highlight_symbol(">> ");
+  dhoro bodlano hl: Style = rat_style_new();
+  dhoro s2: songkhya = hl.fg(rat_color_named(RAT_COLOR_YELLOW));
+  dhoro s3: songkhya = hl.add_modifier(RAT_MOD_BOLD);
+  dhoro s4: songkhya = list.highlight_style(&hl);
+  dhoro bodlano state: ListState = rat_list_state_new();
+  dhoro s5: songkhya = state.select(2);
+  dhoro r: songkhya = list.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("list-selected", &buf);
+}
+kaj scene_list_scrolled() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 5);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro p0: songkhya = list.push_text("Item 0");
+  dhoro p1: songkhya = list.push_text("Item 1");
+  dhoro p2: songkhya = list.push_text("Item 2");
+  dhoro p3: songkhya = list.push_text("Item 3");
+  dhoro p4: songkhya = list.push_text("Item 4");
+  dhoro p5: songkhya = list.push_text("Item 5");
+  dhoro p6: songkhya = list.push_text("Item 6");
+  dhoro p7: songkhya = list.push_text("Item 7");
+  dhoro p8: songkhya = list.push_text("Item 8");
+  dhoro p9: songkhya = list.push_text("Item 9");
+  dhoro s1: songkhya = list.highlight_symbol(">> ");
+  dhoro bodlano state: ListState = rat_list_state_new();
+  dhoro s2: songkhya = state.select(8);
+  dhoro r: songkhya = list.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("list-scrolled", &buf);
+}
+kaj scene_list_bottom_to_top() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano list: List = rat_list_new();
+  dhoro p1: songkhya = list.push_text("Apple");
+  dhoro p2: songkhya = list.push_text("Banana");
+  dhoro p3: songkhya = list.push_text("Cherry");
+  dhoro d1: songkhya = list.direction(RAT_LIST_BOTTOM_TO_TOP);
+  dhoro r: songkhya = list.render(&bodlano buf, &area);
+  ferot print_scene("list-bottom-to-top", &buf);
+}
+// Table scenes for tools/scenes/main.prr. print_scene is
+// the existing shared helper; the oracle fragment renders
+// the identical content with real ratatui 0.30.2. Width
+// sets are unambiguous for both solvers: Length+Fill, and
+// Percentage 50/50 with column_spacing 0.
+kaj scene_table_header_rows() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 6);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("People");
+  dhoro bodlano head: Row = rat_row_new();
+  dhoro h1: songkhya = head.push_text("Name");
+  dhoro h2: songkhya = head.push_text("Age");
+  dhoro bodlano row1: Row = rat_row_new();
+  dhoro r1: songkhya = row1.push_text("Alice");
+  dhoro r2: songkhya = row1.push_text("30");
+  dhoro bodlano row2: Row = rat_row_new();
+  dhoro r3: songkhya = row2.push_text("Bob");
+  dhoro r4: songkhya = row2.push_text("25");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro t1: songkhya = table.block(&block);
+  dhoro t2: songkhya = table.header(&head);
+  dhoro t3: songkhya = table.push_row(&row1);
+  dhoro t4: songkhya = table.push_row(&row2);
+  dhoro t5: songkhya = table.add_width_length(10);
+  dhoro t6: songkhya = table.add_width_fill(1);
+  dhoro r: songkhya = table.render(&bodlano buf, &area);
+  ferot print_scene("table-header-rows", &buf);
+}
+kaj scene_table_selected() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 5);
+  dhoro bodlano head: Row = rat_row_new();
+  dhoro h1: songkhya = head.push_text("Name");
+  dhoro h2: songkhya = head.push_text("City");
+  dhoro bodlano row1: Row = rat_row_new();
+  dhoro r1: songkhya = row1.push_text("Alice");
+  dhoro r2: songkhya = row1.push_text("Dhaka");
+  dhoro bodlano row2: Row = rat_row_new();
+  dhoro r3: songkhya = row2.push_text("Bob");
+  dhoro r4: songkhya = row2.push_text("Khulna");
+  dhoro bodlano row3: Row = rat_row_new();
+  dhoro r5: songkhya = row3.push_text("Cid");
+  dhoro r6: songkhya = row3.push_text("Sylhet");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro t1: songkhya = table.header(&head);
+  dhoro t2: songkhya = table.push_row(&row1);
+  dhoro t3: songkhya = table.push_row(&row2);
+  dhoro t4: songkhya = table.push_row(&row3);
+  dhoro t5: songkhya = table.add_width_length(8);
+  dhoro t6: songkhya = table.add_width_fill(1);
+  dhoro t7: songkhya = table.highlight_symbol(">> ");
+  dhoro bodlano rev: Style = rat_style_new();
+  dhoro s1: songkhya = rev.add_modifier(RAT_MOD_REVERSED);
+  dhoro t8: songkhya = table.highlight_style(&rev);
+  dhoro bodlano state: TableState = rat_table_state_new();
+  dhoro s2: songkhya = state.select(1);
+  dhoro r: songkhya = table.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("table-selected", &buf);
+}
+kaj scene_table_footer() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano head: Row = rat_row_new();
+  dhoro h1: songkhya = head.push_text("Item");
+  dhoro h2: songkhya = head.push_text("Qty");
+  dhoro bodlano row1: Row = rat_row_new();
+  dhoro r1: songkhya = row1.push_text("Apples");
+  dhoro r2: songkhya = row1.push_text("4");
+  dhoro bodlano row2: Row = rat_row_new();
+  dhoro r3: songkhya = row2.push_text("Pears");
+  dhoro r4: songkhya = row2.push_text("7");
+  dhoro bodlano foot: Row = rat_row_new();
+  dhoro f1: songkhya = foot.push_text("Total");
+  dhoro f2: songkhya = foot.push_text("11");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro t1: songkhya = table.header(&head);
+  dhoro t2: songkhya = table.footer(&foot);
+  dhoro t3: songkhya = table.push_row(&row1);
+  dhoro t4: songkhya = table.push_row(&row2);
+  dhoro t5: songkhya = table.add_width_percentage(50);
+  dhoro t6: songkhya = table.add_width_percentage(50);
+  dhoro t7: songkhya = table.column_spacing(0);
+  dhoro r: songkhya = table.render(&bodlano buf, &area);
+  ferot print_scene("table-footer", &buf);
+}
+kaj scene_table_scrolled() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(16, 4);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 16, 4);
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro bodlano row0: Row = rat_row_new();
+  dhoro a0: songkhya = row0.push_text("row0");
+  dhoro bodlano row1: Row = rat_row_new();
+  dhoro a1: songkhya = row1.push_text("row1");
+  dhoro bodlano row2: Row = rat_row_new();
+  dhoro a2: songkhya = row2.push_text("row2");
+  dhoro bodlano row3: Row = rat_row_new();
+  dhoro a3: songkhya = row3.push_text("row3");
+  dhoro bodlano row4: Row = rat_row_new();
+  dhoro a4: songkhya = row4.push_text("row4");
+  dhoro bodlano row5: Row = rat_row_new();
+  dhoro a5: songkhya = row5.push_text("row5");
+  dhoro bodlano row6: Row = rat_row_new();
+  dhoro a6: songkhya = row6.push_text("row6");
+  dhoro bodlano row7: Row = rat_row_new();
+  dhoro a7: songkhya = row7.push_text("row7");
+  dhoro t0: songkhya = table.push_row(&row0);
+  dhoro t1: songkhya = table.push_row(&row1);
+  dhoro t2: songkhya = table.push_row(&row2);
+  dhoro t3: songkhya = table.push_row(&row3);
+  dhoro t4: songkhya = table.push_row(&row4);
+  dhoro t5: songkhya = table.push_row(&row5);
+  dhoro t6: songkhya = table.push_row(&row6);
+  dhoro t7: songkhya = table.push_row(&row7);
+  dhoro t8: songkhya = table.add_width_fill(1);
+  dhoro t9: songkhya = table.highlight_symbol("> ");
+  dhoro bodlano state: TableState = rat_table_state_new();
+  dhoro s1: songkhya = state.select(6);
+  dhoro r: songkhya = table.render_stateful(&bodlano buf, &area, &state);
+  ferot print_scene("table-scrolled", &buf);
+}
+// Tabs scenes for tools/scenes/main.prr. The
+// coordinator adds two calls in mul() (order must match
+// tools/oracle main()):
+//   dhoro r13: songkhya = scene_tabs_selected();
+//   dhoro r14: songkhya = scene_tabs_divider();
+// print_scene prints snapshot rows only, so the
+// selected tab highlight is not visible here; the
+// cases cover the modifier cells. These scenes pin the
+// layout: block inner row, default divider/padding,
+// custom divider/padding, no divider after the last
+// title.
+kaj scene_tabs_selected() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(30, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 30, 3);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Tabs");
+  dhoro bodlano tabs: Tabs = rat_tabs_new();
+  dhoro p1: songkhya = tabs.push_title("Tab1");
+  dhoro p2: songkhya = tabs.push_title("Tab2");
+  dhoro p3: songkhya = tabs.push_title("Tab3");
+  dhoro p4: songkhya = tabs.push_title("Tab4");
+  dhoro s1: songkhya = tabs.select(1);
+  dhoro b3: songkhya = tabs.block(&block);
+  dhoro r: songkhya = tabs.render(&bodlano buf, &area);
+  ferot print_scene("tabs-selected", &buf);
+}
+kaj scene_tabs_divider() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(24, 1);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 24, 1);
+  dhoro bodlano tabs: Tabs = rat_tabs_new();
+  dhoro p1: songkhya = tabs.push_title("One");
+  dhoro p2: songkhya = tabs.push_title("Two");
+  dhoro p3: songkhya = tabs.push_title("Three");
+  dhoro s1: songkhya = tabs.select(2);
+  dhoro d1: songkhya = tabs.divider("--");
+  dhoro d2: songkhya = tabs.padding("[", "]");
+  dhoro r: songkhya = tabs.render(&bodlano buf, &area);
+  ferot print_scene("tabs-divider", &buf);
+}
+// Scrollbar scenes for tools/scenes/main.prr. Register
+// in mul() after scene_paragraph_scroll():
+//   dhoro r13: songkhya = scene_scrollbar_vertical();
+//   dhoro r14: songkhya = scene_scrollbar_horizontal();
+//   dhoro r15: songkhya = scene_scrollbar_vertical_end();
+// Each scene: bordered block first, then the scrollbar
+// rendered over the same area, so the bar overwrites
+// the block edge it sits on (upstream's own example
+// insets by a vertical margin instead; same-area is the
+// Step 2 scene definition and both sides match).
+kaj scene_scrollbar_vertical() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Scroll");
+  dhoro r0: songkhya = block.render(&bodlano buf, &area);
+  dhoro bodlano bar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  dhoro bodlano state: ScrollbarState = rat_scrollbar_state_new(20);
+  dhoro s1: songkhya = state.viewport_content_length(6);
+  dhoro s2: songkhya = state.position(7);
+  dhoro r: songkhya = bar.render(&bodlano buf, &area, &state);
+  ferot print_scene("scrollbar-vertical", &buf);
+}
+kaj scene_scrollbar_horizontal() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 6);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 6);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Scroll");
+  dhoro r0: songkhya = block.render(&bodlano buf, &area);
+  dhoro bodlano bar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  dhoro bodlano state: ScrollbarState = rat_scrollbar_state_new(30);
+  dhoro s1: songkhya = state.viewport_content_length(10);
+  dhoro s2: songkhya = state.position(12);
+  dhoro r: songkhya = bar.render(&bodlano buf, &area, &state);
+  ferot print_scene("scrollbar-horizontal", &buf);
+}
+kaj scene_scrollbar_vertical_end() -> songkhya {
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 8);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 8);
+  dhoro bodlano block: Block = rat_block_new();
+  dhoro b1: songkhya = block.borders(RAT_BORDER_ALL);
+  dhoro b2: songkhya = block.title("Scroll");
+  dhoro r0: songkhya = block.render(&bodlano buf, &area);
+  dhoro bodlano bar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  dhoro bodlano state: ScrollbarState = rat_scrollbar_state_new(20);
+  dhoro s1: songkhya = state.viewport_content_length(6);
+  dhoro s2: songkhya = state.position(14);
+  dhoro r: songkhya = bar.render(&bodlano buf, &area, &state);
+  ferot print_scene("scrollbar-vertical-end", &buf);
+}
+
 kaj mul() -> songkhya {
   dhoro r01: songkhya = scene_plain_title();
   dhoro r02: songkhya = scene_rounded_centered();
@@ -207,5 +491,18 @@ kaj mul() -> songkhya {
   dhoro r10: songkhya = scene_wide_cjk();
   dhoro r11: songkhya = scene_clear_area();
   dhoro r12: songkhya = scene_paragraph_scroll();
+  dhoro r13: songkhya = scene_list_plain();
+  dhoro r14: songkhya = scene_list_selected();
+  dhoro r15: songkhya = scene_list_scrolled();
+  dhoro r16: songkhya = scene_list_bottom_to_top();
+  dhoro r17: songkhya = scene_table_header_rows();
+  dhoro r18: songkhya = scene_table_selected();
+  dhoro r19: songkhya = scene_table_footer();
+  dhoro r20: songkhya = scene_table_scrolled();
+  dhoro r21: songkhya = scene_tabs_selected();
+  dhoro r22: songkhya = scene_tabs_divider();
+  dhoro r23: songkhya = scene_scrollbar_vertical();
+  dhoro r24: songkhya = scene_scrollbar_horizontal();
+  dhoro r25: songkhya = scene_scrollbar_vertical_end();
   ferot 0;
 }

@@ -1,6 +1,6 @@
 [package]
 name = "ratatui"
-version = "0.1.0"
-description = "ratatui (terminal UI) clone in Pirbaba; core layout/style/text/buffer, Block/Paragraph/Clear, Terminal"
+version = "0.2.0"
+description = "ratatui (terminal UI) clone in Pirbaba; core layout/style/text/buffer, Block/Paragraph/Clear/List/Table/Tabs/Scrollbar, Terminal"
 license = "MIT"
 entry = "src/lib.prr"

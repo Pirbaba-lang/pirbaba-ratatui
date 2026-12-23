@@ -6,14 +6,15 @@ real projects written in Pirbaba, with every compiler
 problem logged with a minimal repro (see
 docs/PIRBABA_PROBLEMS.md).
 
-Step 1 is core only, against ratatui **0.30.2** on
-released Pirbaba **0.13.1**: layout, style, text,
-buffer, symbols, the Block/Paragraph/Clear widgets,
+Against ratatui **0.30.2** on released Pirbaba
+**0.13.1**: layout, style, text, buffer, symbols, the
+Block/Paragraph/Clear/List/Table/Tabs/Scrollbar
+widgets (with ListState/TableState/ScrollbarState),
 Terminal/Frame over a test backend, and an ANSI diff
-emitter. Everything else (List, Table, Tabs, Chart,
-Canvas, Scrollbar, Sparkline, BarChart, Gauge,
-calendar, macros, crossterm and events) is missing and
-listed honestly in [docs/PARITY.md](docs/PARITY.md).
+emitter. Everything else (Chart, Canvas, Sparkline,
+BarChart, Gauge, calendar, macros, crossterm and
+events) is missing and listed honestly in
+[docs/PARITY.md](docs/PARITY.md).
 
 ## Usage
 
@@ -50,21 +51,25 @@ kaj mul() -> songkhya {
 The full API is in [docs/API.md](docs/API.md). Types
 keep their upstream English names (Rect, Layout,
 Style, Span, Line, Text, Buffer, Cell, Block,
-Paragraph, Terminal, Frame); constructors and entry
-points are `rat_*` free functions with Banglish (and,
-where the identifier is legal, Bangla) aliases.
+Paragraph, List, ListItem, ListState, Table, Row,
+TableState, Tabs, Scrollbar, ScrollbarState, Terminal,
+Frame; the table cell is TableCell because Cell is the
+buffer cell and Pirbaba has no type aliases);
+constructors and entry points are `rat_*` free
+functions with Banglish and Bangla aliases.
 
 ## Examples and tests
 
 - `examples/demo` — dashboard scene (layout split,
-  bordered blocks, styled paragraph) through
-  Terminal/Frame, printed as a snapshot.
+  bordered blocks, Tabs, List, Table, styled
+  paragraph, Scrollbar) through Terminal/Frame,
+  printed as a snapshot.
 - `examples/consumer` — small downstream consumer
   proof; prints one deterministic line.
 - `tests/cases` — counted in-binary assertions;
   prints `PASS n/n` and exits nonzero on any failure.
 - `tools/scenes` + `tools/oracle` — differential
-  harness: 12 fixed scenes rendered by this package
+  harness: 25 fixed scenes rendered by this package
   and by real ratatui 0.30.2, compared byte for byte.
 
 ```sh
@@ -78,22 +83,23 @@ ORACLE=tools/oracle/target/release/ratatui-oracle \
 Proof is GitHub Actions CI only (`.github/workflows/ci.yml`):
 one job builds demo/consumer/cases/scenes and runs the
 counted cases, the other builds the real-ratatui oracle
-and diffs the 12 scenes.
+and diffs the 25 scenes.
 
 ## Status
 
-0.1.0, Step 1 core. Proven in CI run 51140939753
-(commit 2a2a271, Pirbaba 0.13.1, both jobs green):
-in-binary cases PASS 235/235, run_tests 13/13,
-differential scenes exact 12/12 vs real ratatui
-0.30.2. Free-function aliases: 37 English / 37
-Banglish / 37 Bangla (type names English-only, CL1;
-method names English-only). Parity vs 0.30.2:
-16 have / 11 partial / 18 missing (docs/PARITY.md).
-Compiler problems RT1-RT3 in docs/PIRBABA_PROBLEMS.md.
-The layout solver is a documented
-deterministic approximation, not upstream's cassowary
-solver; it matches on unambiguous constraint sets (the
+0.2.0, Step 2 widgets breadth. Counts by construction:
+in-binary cases 413 (235 Step 1 + 51 List + 52 Table +
+31 Tabs + 44 Scrollbar), run_tests 17 checks,
+differential scenes 25 (12 Step 1 + 13 new). CI verdict
+for this release is recorded here once the run lands.
+Free-function aliases: 55 English / 55 Banglish / 55
+Bangla (type names English-only, CL1; method names
+English-only). Parity vs 0.30.2: 17 have / 15 partial /
+13 missing (docs/PARITY.md). Compiler problems RT1-RT3
+in docs/PIRBABA_PROBLEMS.md; Step 2 found no new ones.
+The layout solver is a documented deterministic
+approximation, not upstream's cassowary solver; it
+matches on unambiguous constraint sets (the
 differential scenes use only those) and diverges
 elsewhere — see docs/PARITY.md before relying on
 exotic constraint mixes. Not 1.0, no API freeze.

@@ -144,6 +144,16 @@ is verified).
   free-fn aliases (37 English / 37 Banglish / 37
   Bangla).
 
+## Step 2 note
+
+Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)
+found no new Pirbaba problems. RT1's hoisted-impl
+workaround was followed for the ten new widget types
+and held; RT2's width subset and RT3's missing
+raw-mode/key std remain as recorded above. Inherited
+CL1 (no type aliases) forced the table cell type to be
+named TableCell instead of upstream Cell.
+
 ## Fixed
 
 No problems recorded yet.

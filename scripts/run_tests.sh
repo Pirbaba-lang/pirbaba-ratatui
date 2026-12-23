@@ -42,9 +42,13 @@ check "demo border"     0 "┌" - examples/demo/demo
 check "demo menu"       0 "Menu" - examples/demo/demo
 check "demo status"     0 "all systems nominal" - examples/demo/demo
 check "demo flush"      0 "flush changed cells: " - examples/demo/demo
-check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2" - examples/consumer/consumer
+check "demo tabs"       0 "Settings" - examples/demo/demo
+check "demo table"      0 "Services" - examples/demo/demo
+check "demo table row"  0 "worker" - examples/demo/demo
+check "demo scrollbar"  0 "▲" - examples/demo/demo
+check "consumer line"   0 "consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1" - examples/consumer/consumer
 check "scenes header"   0 "SCENE plain-title 20x5" - tools/scenes/ratatui-scenes
-check "scenes last"     0 "SCENE paragraph-scroll 16x5" - tools/scenes/ratatui-scenes
+check "scenes last"     0 "SCENE scrollbar-vertical-end 20x8" - tools/scenes/ratatui-scenes
 
 echo "run_tests: $pass passed, $fail failed"
 [ "$fail" = 0 ]

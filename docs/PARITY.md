@@ -1,14 +1,15 @@
 # Parity vs ratatui 0.30.2
 
-Honest matrix for Step 1 (core only), measured against
-upstream ratatui 0.30.2. "Have" means implemented and
-covered by the counted cases (tests/cases) and/or the
-12 differential scenes (tools/scenes vs tools/oracle,
-real ratatui 0.30.2, byte-for-byte in CI). "Partial"
-means present but narrower than upstream. "Missing"
-means not implemented; later steps may add it.
+Honest matrix for Step 2 (core + List/Table/Tabs/
+Scrollbar), measured against upstream ratatui 0.30.2.
+"Have" means implemented and covered by the counted
+cases (tests/cases) and/or the 25 differential scenes
+(tools/scenes vs tools/oracle, real ratatui 0.30.2,
+byte-for-byte in CI). "Partial" means present but
+narrower than upstream. "Missing" means not
+implemented; later steps may add it.
 
-Counts: **16 have, 11 partial, 18 missing** (45 rows).
+Counts: **17 have, 15 partial, 13 missing** (45 rows).
 
 | Area | Status | Notes |
 | --- | --- | --- |
@@ -36,15 +37,15 @@ Counts: **16 have, 11 partial, 18 missing** (45 rows).
 | Block extras | partial | no bottom/multiple titles, no shadow, no custom border set, no border merging |
 | Paragraph extras | partial | no horizontal scroll; wrap edge cases simplified vs upstream WordWrapper |
 | Terminal / backends | partial | test backend + ANSI emitter only; no viewport, cursor, or autoresize |
-| Symbols sets | partial | border subset only; no full line/block/shade/scrollbar symbol sets |
+| Symbols sets | partial | border + scrollbar sets; no full line/block/shade sets |
 | Color parsing / palette | partial | no FromStr color parsing, no palette-crate conversions |
-| Frame extras | partial | no cursor positioning, no stateful-widget rendering |
-| List | missing | later step |
-| Table | missing | later step |
-| Tabs | missing | later step |
+| Frame extras | partial | render_list/table/tabs/scrollbar (+stateful); no cursor positioning |
+| List | have | ListItem/ListState, highlight symbol/style/spacing, direction, scroll_padding, stateful scrolling; symbol is plain text, not a styled Line |
+| Table | partial | TableCell/Row/TableState, header/footer, widths, spacing, highlight row/column/cell; no flex/scroll_padding, solver divergence on undistributed space |
+| Tabs | partial | titles (styled via Line), selection, divider/padding, block; divider/padding unstyled, no bulk titles()/width() |
 | Chart | missing | later step |
 | Canvas | missing | later step |
-| Scrollbar | missing | later step |
+| Scrollbar | partial | ScrollbarState, 4 orientations, 4 symbol sets, exact thumb math; state values clamp at 1e9, no orientation_and_symbol |
 | Sparkline | missing | later step |
 | BarChart | missing | later step |
 | Gauge / LineGauge | missing | later step |
@@ -54,7 +55,7 @@ Counts: **16 have, 11 partial, 18 missing** (45 rows).
 | termion / termwiz / termina backends | missing | later step |
 | Fill widget | missing | later step |
 | RatatuiLogo / RatatuiMascot | missing | later step |
-| StatefulWidget + widget states | missing | ListState, TableState, ScrollbarState, etc. |
+| StatefulWidget + widget states | partial | ListState/TableState/ScrollbarState with explicit render_stateful; no generic trait |
 | Flex layout modes | missing | upstream Flex (Start/Center/End/SpaceBetween/...) not implemented |
 | serde support | missing | no serialization of style/color/buffer types |
 
@@ -72,8 +73,10 @@ upstream on unambiguous sets — Length+Fill,
 Percentage splits that sum to 100, exact ratios — and
 the differential scenes only use those. Exotic mixes
 will differ from upstream; that is a known, accepted
-divergence for Step 1, not a bug to chase scene by
-scene.
+divergence, not a bug to chase scene by scene. The
+same solver drives Table column widths, where extra
+space goes to the Fill/last column instead of staying
+undistributed as upstream Flex::Start leaves it.
 
 ## Snapshot format
 

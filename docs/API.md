@@ -1,6 +1,7 @@
 # API reference
 
-pirbaba-ratatui 0.1.0, mirroring ratatui 0.30.2 core.
+pirbaba-ratatui 0.2.0, mirroring ratatui 0.30.2 core
+and the List/Table/Tabs/Scrollbar widgets.
 Import with `byabohar ratatui;` (plus `alloc`, `io`,
 `string` as usual). Types are handle structs with
 upstream English names; constructors and entry points
@@ -41,6 +42,23 @@ reusing).
 - Border types: `RAT_BORDER_TYPE_PLAIN`,
   `RAT_BORDER_TYPE_ROUNDED`, `RAT_BORDER_TYPE_DOUBLE`,
   `RAT_BORDER_TYPE_THICK`
+- List direction: `RAT_LIST_TOP_TO_BOTTOM` (0),
+  `RAT_LIST_BOTTOM_TO_TOP` (1)
+- Highlight spacing (List and Table):
+  `RAT_HIGHLIGHT_SPACING_ALWAYS` (0),
+  `RAT_HIGHLIGHT_SPACING_WHEN_SELECTED` (1, default),
+  `RAT_HIGHLIGHT_SPACING_NEVER` (2)
+- Selection mode: `RAT_SELECTION_CLAMP` (0, default),
+  `RAT_SELECTION_WRAP` (1)
+- Scrollbar orientation: `RAT_SCROLLBAR_VERTICAL_RIGHT`
+  (0), `RAT_SCROLLBAR_VERTICAL_LEFT` (1),
+  `RAT_SCROLLBAR_HORIZONTAL_BOTTOM` (2),
+  `RAT_SCROLLBAR_HORIZONTAL_TOP` (3)
+- Scrollbar symbol sets:
+  `RAT_SCROLLBAR_SET_DOUBLE_VERTICAL` (0),
+  `RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL` (1),
+  `RAT_SCROLLBAR_SET_VERTICAL` (2),
+  `RAT_SCROLLBAR_SET_HORIZONTAL` (3)
 - Border symbol positions: `RAT_SYM_TOP_LEFT`,
   `RAT_SYM_TOP_RIGHT`, `RAT_SYM_BOTTOM_LEFT`,
   `RAT_SYM_BOTTOM_RIGHT`, `RAT_SYM_HORIZONTAL`,
@@ -205,6 +223,12 @@ Clear:
   `render_block(&Block, &Rect)`,
   `render_paragraph(&Paragraph, &Rect)`,
   `render_clear(&Rect)`,
+  `render_list(&List, &Rect)`,
+  `render_list_stateful(&List, &Rect, &ListState)`,
+  `render_table(&Table, &Rect)`,
+  `render_table_stateful(&Table, &Rect, &TableState)`,
+  `render_tabs(&Tabs, &Rect)`,
+  `render_scrollbar(&Scrollbar, &Rect, &ScrollbarState)`,
   `set_string(x, y, &lekha, &Style) -> next x`
 - `rat_ansi_diff(&Buffer prev, &Buffer cur, &bodlano nijlekha) -> changed cells`:
   emits `ESC[{y+1};{x+1}H` cursor moves plus SGR
@@ -213,3 +237,130 @@ Clear:
   bg 40-47/100-107, RGB `38;2;r;g;b` / `48;2;r;g;b`,
   indexed `38;5;n` / `48;5;n`) and the cell symbol.
   Grouping of sequences is an implementation detail.
+
+## List
+
+State is passed explicitly (upstream StatefulWidget):
+`render` uses a fresh default state, `render_stateful`
+mutates the state's offset/selection clamp in place.
+
+- `rat_list_item_new(&lekha) -> ListItem` (multi-line),
+  `rat_list_item_from_text(&Text) -> ListItem`; methods
+  `style(&Style)`, `height()`, `width()`
+- `rat_list_new() -> List`; methods
+  `push_item(&ListItem) -> count`,
+  `push_text(&lekha) -> count`, `item_count()`,
+  `block(&Block)`, `style(&Style)`,
+  `highlight_style(&Style)`, `highlight_symbol(&lekha)`,
+  `repeat_highlight_symbol(bul)`,
+  `highlight_spacing(kind)`, `direction(kind)`,
+  `scroll_padding(n)`, `render(&bodlano Buffer, &Rect)`,
+  `render_stateful(&bodlano Buffer, &Rect, &ListState)`
+- `rat_list_state_new() -> ListState`; methods
+  `selected()` (-1 = none), `select(i)` (-1 clears),
+  `offset()`, `set_offset(n)`, `select_next()`,
+  `select_previous()`, `select_first()`,
+  `select_last()`, `set_selection_mode(kind)`,
+  `selection_mode()`. Navigation uses the item count
+  stored by the last render.
+- `rat_list_render(&List, &bodlano Buffer, &Rect)`,
+  `rat_list_render_stateful(&List, &bodlano Buffer,
+  &Rect, &ListState)`
+- The highlight symbol is plain text (upstream accepts
+  a styled Line); styles keep only the effective
+  modifier mask (sub_modifier is not retained).
+
+## Table
+
+The table cell type is `TableCell` (upstream `Cell`;
+the buffer `Cell` already exists and Pirbaba has no
+type aliases, CL1).
+
+- `rat_table_cell_new(&lekha) -> TableCell`,
+  `rat_table_cell_from_text(&Text) -> TableCell`;
+  methods `style(&Style)`, `column_span(n)`, `width()`,
+  `height()`
+- `rat_row_new() -> Row`; methods
+  `push_cell(&TableCell) -> count`,
+  `push_text(&lekha) -> count`, `cell_count()`,
+  `set_height(n)`, `height()`, `top_margin(n)`,
+  `bottom_margin(n)`, `style(&Style)`
+- `rat_table_new() -> Table`; methods
+  `push_row(&Row) -> count`, `row_count()`,
+  `header(&Row)`, `footer(&Row)`,
+  `add_width_length(n)`, `add_width_percentage(n)`,
+  `add_width_ratio(num, den)`, `add_width_min(n)`,
+  `add_width_max(n)`, `add_width_fill(n)` (each returns
+  the width count; no widths = equal columns),
+  `column_spacing(n)` (default 1), `block(&Block)`,
+  `style(&Style)`, `highlight_style(&Style)` (row
+  highlight; upstream's current name is
+  row_highlight_style), `column_highlight_style(&Style)`,
+  `cell_highlight_style(&Style)`,
+  `highlight_symbol(&lekha)`, `highlight_spacing(kind)`,
+  `render(&bodlano Buffer, &Rect)`,
+  `render_stateful(&bodlano Buffer, &Rect, &TableState)`
+- `rat_table_state_new() -> TableState`; methods
+  `selected()`, `select(i)`, `selected_column()`,
+  `select_column(i)`, `selected_cell_row()`,
+  `selected_cell_column()`, `select_cell(row, col)`,
+  `offset()`, `set_offset(n)`, `select_next()`,
+  `select_previous()`, `select_first()`,
+  `select_last()`, `select_next_column()`,
+  `select_previous_column()`, `select_first_column()`,
+  `select_last_column()` (-1 = none; navigation uses
+  row/column counts stored by the last render)
+- `rat_table_render(...)`, `rat_table_render_stateful(...)`
+- Column widths go through the deterministic Layout
+  solver: extra space goes to Fill/last column where
+  upstream Flex::Start leaves it undistributed. No
+  `flex()` or `scroll_padding()` yet.
+
+## Tabs
+
+- `rat_tabs_new() -> Tabs`; methods
+  `push_title(&lekha) -> count`,
+  `push_line(&Line) -> count` (styled titles),
+  `title_count()`, `select(i)` (-1 = none, an extension;
+  upstream takes an index or None), `selected()`,
+  `block(&Block)`, `style(&Style)`,
+  `highlight_style(&Style)` (default reversed),
+  `divider(&lekha)` (default the vertical line glyph),
+  `padding(left, right)`, `padding_left(&lekha)`,
+  `padding_right(&lekha)` (default one space each),
+  `render(&bodlano Buffer, &Rect)`
+- `rat_tabs_render(&Tabs, &bodlano Buffer, &Rect)`
+- The first pushed title selects index 0 if nothing is
+  selected. Divider and padding are plain text
+  (upstream accepts styled Span/Line). Highlight covers
+  the title cells only, as upstream.
+
+## Scrollbar
+
+- `rat_scrollbar_new(orientation) -> Scrollbar`
+  (double-line symbol set for the orientation);
+  methods `orientation(kind)` (resets symbols),
+  `symbols(set_kind)`, `thumb_symbol(&lekha)`,
+  `track_symbol(&lekha)`, `begin_symbol(&lekha)`,
+  `end_symbol(&lekha)`, `no_track()`, `no_begin()`,
+  `no_end()`, `thumb_style(&Style)`,
+  `track_style(&Style)`, `begin_style(&Style)`,
+  `end_style(&Style)`, `style(&Style)`,
+  `render(&bodlano Buffer, &Rect, &ScrollbarState)`
+  (draws on the area edge named by the orientation;
+  returns 1 drawn, 0 when nothing renders)
+- `rat_scrollbar_state_new(content_length)
+  -> ScrollbarState`; methods `position(n)`,
+  `get_position()`, `content_length(n)`,
+  `get_content_length()`, `viewport_content_length(n)`,
+  `get_viewport_content_length()`, `next()`, `prev()`,
+  `first()`, `last()` (return the new position),
+  `is_at_start() -> bul`, `is_at_end() -> bul`,
+  `scroll_forward()`, `scroll_backward()`
+- `rat_scrollbar_render(&Scrollbar, &bodlano Buffer,
+  &Rect, &ScrollbarState)`
+- Thumb start/length follow upstream's part_lengths
+  arithmetic exactly, including both placement
+  branches and clamps. State values clamp to
+  0..1000000000 (upstream usize extremes are not
+  reproduced). Viewport 0 means the render area extent.

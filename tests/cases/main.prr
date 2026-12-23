@@ -780,6 +780,1365 @@ kaj clear_ansi_terminal_cases(out: &bodlano nijlekha) -> songkhya {
   ferot p * 1000 + t;
 }
 
+// List cases (Step 2). Coordinator: call list_cases
+// from mul like the other sections; it returns
+// pass * 1000 + total. Subsections use the same packing.
+kaj list_item_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano single: ListItem = rat_list_item_new("Item 0");
+  t = t + 1; p = p + eq_num("list item height", single.height(), 1);
+  dhoro bodlano multi: ListItem = rat_list_item_new("a\nbb\nccc");
+  t = t + 1; p = p + eq_num("list item multi height", multi.height(), 3);
+  t = t + 1; p = p + eq_num("list item multi width", multi.width(), 3);
+  dhoro bodlano empty_item: ListItem = rat_list_item_new("");
+  t = t + 1; p = p + eq_num("list item empty height", empty_item.height(), 1);
+  // from_text copies: growing the text afterwards does
+  // not change the item
+  dhoro bodlano text: Text = rat_text_from("one\ntwo");
+  dhoro bodlano from_text: ListItem = rat_list_item_from_text(&text);
+  dhoro bodlano extra: Line = rat_line_from("three");
+  z = text.push_line(&extra);
+  t = t + 1; p = p + eq_num("list item from text copy", from_text.height(), 2);
+  dhoro bodlano list: List = rat_list_new();
+  t = t + 1; p = p + eq_num("list default count", list.item_count(), 0);
+  z = list.push_text("Item 0");
+  t = t + 1; p = p + eq_num("list push item count", list.push_item(&single), 2);
+  ferot p * 1000 + t;
+}
+
+kaj list_render_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // Plain stateless render: no selection, no spacing.
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 5);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 10, 5);
+  dhoro bodlano list: List = rat_list_new();
+  z = list.push_text("Item 0");
+  z = list.push_text("Item 1");
+  z = list.push_text("Item 2");
+  z = list.render(&bodlano buf, &area);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("list plain", out,
+    "Item 0    \nItem 1    \nItem 2    \n          \n          ");
+  // Empty list renders blank.
+  dhoro bodlano empty_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area10x2: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano empty_list: List = rat_list_new();
+  z = empty_list.render(&bodlano empty_buf, &area10x2);
+  z = snap(&empty_buf, out);
+  t = t + 1; p = p + eq_text("list empty", out, "          \n          ");
+  // Tiny area clips to one cell.
+  dhoro bodlano tiny_buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area1x1: Rect = rat_rect_new(0, 0, 1, 1);
+  z = list.render(&bodlano tiny_buf, &area1x1);
+  z = snap(&tiny_buf, out);
+  t = t + 1; p = p + eq_text("list tiny area", out, "I");
+  // Zero-width area renders nothing and reports 0.
+  dhoro bodlano zero_area: Rect = rat_rect_new(0, 0, 0, 2);
+  t = t + 1; p = p + eq_num("list zero area render",
+    list.render(&bodlano empty_buf, &zero_area), 0);
+  // Block with title: items render in the inner area.
+  dhoro bodlano block_buf: Buffer = rat_buffer_empty(10, 7);
+  dhoro bodlano area10x7: Rect = rat_rect_new(0, 0, 10, 7);
+  dhoro bodlano block: Block = rat_block_new();
+  z = block.borders(RAT_BORDER_ALL);
+  z = block.title("List");
+  dhoro bodlano block_list: List = rat_list_new();
+  z = block_list.push_text("Item 0");
+  z = block_list.push_text("Item 1");
+  z = block_list.push_text("Item 2");
+  z = block_list.block(&block);
+  z = rat_list_render(&block_list, &bodlano block_buf, &area10x7);
+  z = snap(&block_buf, out);
+  t = t + 1; p = p + eq_text("list in block", out,
+    "┌List────┐\n│Item 0  │\n│Item 1  │\n│Item 2  │\n│        │\n│        │\n└────────┘");
+  // Selected item: highlight symbol and style on its row.
+  dhoro bodlano sel_buf: Buffer = rat_buffer_empty(10, 5);
+  dhoro bodlano sel_list: List = rat_list_new();
+  z = sel_list.push_text("Item 0");
+  z = sel_list.push_text("Item 1");
+  z = sel_list.push_text("Item 2");
+  z = sel_list.highlight_symbol(">>");
+  dhoro bodlano hl: Style = rat_style_new();
+  z = hl.fg(rat_color_named(RAT_COLOR_YELLOW));
+  z = hl.add_modifier(RAT_MOD_BOLD);
+  z = sel_list.highlight_style(&hl);
+  dhoro bodlano sel_state: ListState = rat_list_state_new();
+  z = sel_state.select(1);
+  z = rat_list_render_stateful(&sel_list, &bodlano sel_buf, &area, &sel_state);
+  z = snap(&sel_buf, out);
+  t = t + 1; p = p + eq_text("list selected", out,
+    "  Item 0  \n>>Item 1  \n  Item 2  \n          \n          ");
+  t = t + 1; p = p + eq_num("list highlight fg",
+    sel_buf.cell_fg(0, 1), RAT_COLOR_YELLOW);
+  t = t + 1; p = p + eq_num("list highlight modifier",
+    sel_buf.cell_modifier(2, 1), RAT_MOD_BOLD);
+  // Highlight spacing Always: column reserved unselected.
+  dhoro bodlano always_buf: Buffer = rat_buffer_empty(10, 5);
+  dhoro bodlano always_list: List = rat_list_new();
+  z = always_list.push_text("Item 0");
+  z = always_list.push_text("Item 1");
+  z = always_list.highlight_symbol(">>");
+  z = always_list.highlight_spacing(RAT_HIGHLIGHT_SPACING_ALWAYS);
+  z = always_list.render(&bodlano always_buf, &area);
+  z = snap(&always_buf, out);
+  t = t + 1; p = p + eq_text("list spacing always", out,
+    "  Item 0  \n  Item 1  \n          \n          \n          ");
+  // Highlight spacing Never: no symbol, style still applies.
+  dhoro bodlano never_buf: Buffer = rat_buffer_empty(10, 5);
+  dhoro bodlano never_list: List = rat_list_new();
+  z = never_list.push_text("Item 0");
+  z = never_list.push_text("Item 1");
+  z = never_list.highlight_symbol(">>");
+  z = never_list.highlight_spacing(RAT_HIGHLIGHT_SPACING_NEVER);
+  z = never_list.highlight_style(&hl);
+  dhoro bodlano never_state: ListState = rat_list_state_new();
+  z = never_state.select(1);
+  z = never_list.render_stateful(&bodlano never_buf, &area, &never_state);
+  z = snap(&never_buf, out);
+  t = t + 1; p = p + eq_text("list spacing never", out,
+    "Item 0    \nItem 1    \n          \n          \n          ");
+  t = t + 1; p = p + eq_num("list spacing never style",
+    never_buf.cell_fg(0, 1), RAT_COLOR_YELLOW);
+  // BottomToTop sticks to the bottom edge, reversed order.
+  dhoro bodlano btt_buf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano area10x4: Rect = rat_rect_new(0, 0, 10, 4);
+  dhoro bodlano btt_list: List = rat_list_new();
+  z = btt_list.push_text("Item 0");
+  z = btt_list.push_text("Item 1");
+  z = btt_list.push_text("Item 2");
+  z = btt_list.direction(RAT_LIST_BOTTOM_TO_TOP);
+  z = btt_list.render(&bodlano btt_buf, &area10x4);
+  z = snap(&btt_buf, out);
+  t = t + 1; p = p + eq_text("list bottom to top", out,
+    "          \nItem 2    \nItem 1    \nItem 0    ");
+  // Multi-line item occupies its line count.
+  dhoro bodlano multi_buf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano multi_list: List = rat_list_new();
+  z = multi_list.push_text("Item 0\nLine 2");
+  z = multi_list.push_text("Item 1");
+  z = multi_list.render(&bodlano multi_buf, &area10x4);
+  z = snap(&multi_buf, out);
+  t = t + 1; p = p + eq_text("list multi line", out,
+    "Item 0    \nLine 2    \nItem 1    \n          ");
+  // Repeat highlight symbol on every line of the
+  // selected multi-line item, then first line only.
+  dhoro bodlano rep_buf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano rep_list: List = rat_list_new();
+  z = rep_list.push_text("Item 0\nLine 2");
+  z = rep_list.push_text("Item 1");
+  z = rep_list.highlight_symbol(">>");
+  z = rep_list.repeat_highlight_symbol(sotto);
+  dhoro bodlano rep_state: ListState = rat_list_state_new();
+  z = rep_state.select(0);
+  z = rep_list.render_stateful(&bodlano rep_buf, &area10x4, &rep_state);
+  z = snap(&rep_buf, out);
+  t = t + 1; p = p + eq_text("list repeat symbol", out,
+    ">>Item 0  \n>>Line 2  \n  Item 1  \n          ");
+  dhoro bodlano norep_buf: Buffer = rat_buffer_empty(10, 4);
+  z = rep_list.repeat_highlight_symbol(mittha);
+  z = rep_list.render_stateful(&bodlano norep_buf, &area10x4, &rep_state);
+  z = snap(&norep_buf, out);
+  t = t + 1; p = p + eq_text("list symbol first line only", out,
+    ">>Item 0  \n  Line 2  \n  Item 1  \n          ");
+  // Long lines truncate at the right edge.
+  dhoro bodlano trunc_buf: Buffer = rat_buffer_empty(15, 3);
+  dhoro bodlano area15x3: Rect = rat_rect_new(0, 0, 15, 3);
+  dhoro bodlano trunc_list: List = rat_list_new();
+  z = trunc_list.push_text("Item 0 with a very long line that will be truncated");
+  z = trunc_list.push_text("Item 1");
+  z = trunc_list.push_text("Item 2");
+  z = trunc_list.highlight_symbol(">>");
+  dhoro bodlano trunc_state: ListState = rat_list_state_new();
+  z = trunc_state.select(0);
+  z = trunc_list.render_stateful(&bodlano trunc_buf, &area15x3, &trunc_state);
+  z = snap(&trunc_buf, out);
+  t = t + 1; p = p + eq_text("list truncate", out,
+    ">>Item 0 with a\n  Item 1       \n  Item 2       ");
+  // Line alignment inside items.
+  dhoro bodlano align_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area10x3: Rect = rat_rect_new(0, 0, 10, 3);
+  dhoro bodlano align_list: List = rat_list_new();
+  z = align_list.push_text("Left");
+  dhoro bodlano center_line: Line = rat_line_from("Center");
+  z = center_line.set_alignment(RAT_ALIGN_CENTER);
+  dhoro bodlano center_text: Text = rat_text_new();
+  z = center_text.push_line(&center_line);
+  dhoro bodlano center_item: ListItem = rat_list_item_from_text(&center_text);
+  z = align_list.push_item(&center_item);
+  dhoro bodlano right_line: Line = rat_line_from("Right");
+  z = right_line.set_alignment(RAT_ALIGN_RIGHT);
+  dhoro bodlano right_text: Text = rat_text_new();
+  z = right_text.push_line(&right_line);
+  dhoro bodlano right_item: ListItem = rat_list_item_from_text(&right_text);
+  z = align_list.push_item(&right_item);
+  z = align_list.render(&bodlano align_buf, &area10x3);
+  z = snap(&align_buf, out);
+  t = t + 1; p = p + eq_text("list alignment", out,
+    "Left      \n  Center  \n     Right");
+  // Base list style covers the whole area, empty rows too.
+  dhoro bodlano style_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano style_list: List = rat_list_new();
+  z = style_list.push_text("Item 0");
+  z = style_list.style(&red);
+  z = style_list.render(&bodlano style_buf, &area10x3);
+  t = t + 1; p = p + eq_num("list style empty row",
+    style_buf.cell_fg(9, 2), RAT_COLOR_RED);
+  // Item style covers its whole row.
+  dhoro bodlano item_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano italic: Style = rat_style_new();
+  z = italic.add_modifier(RAT_MOD_ITALIC);
+  dhoro bodlano styled_item: ListItem = rat_list_item_new("Item 0");
+  z = styled_item.style(&italic);
+  dhoro bodlano item_list: List = rat_list_new();
+  z = item_list.push_item(&styled_item);
+  z = item_list.push_text("Item 1");
+  z = item_list.render(&bodlano item_buf, &area10x2);
+  t = t + 1; p = p + eq_num("list item style row",
+    item_buf.cell_modifier(9, 0), RAT_MOD_ITALIC);
+  // Item fg wins over list fg.
+  dhoro bodlano win_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano green_item: ListItem = rat_list_item_new("Item 0");
+  z = green_item.style(&green);
+  dhoro bodlano win_list: List = rat_list_new();
+  z = win_list.push_item(&green_item);
+  z = win_list.style(&red);
+  z = win_list.render(&bodlano win_buf, &area10x2);
+  t = t + 1; p = p + eq_num("list item fg wins",
+    win_buf.cell_fg(0, 0), RAT_COLOR_GREEN);
+  // Span style inside an item.
+  dhoro bodlano span_buf: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano blue: Style = rat_style_new();
+  z = blue.fg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano span: Span = rat_span_styled("Hi", &blue);
+  dhoro bodlano span_line: Line = rat_line_new();
+  z = span_line.push_span(&span);
+  dhoro bodlano span_text: Text = rat_text_new();
+  z = span_text.push_line(&span_line);
+  dhoro bodlano span_item: ListItem = rat_list_item_from_text(&span_text);
+  dhoro bodlano span_list: List = rat_list_new();
+  z = span_list.push_item(&span_item);
+  z = span_list.render(&bodlano span_buf, &area10x2);
+  t = t + 1; p = p + eq_num("list span fg",
+    span_buf.cell_fg(0, 0), RAT_COLOR_BLUE);
+  // Highlight symbol wider than the inner area is
+  // truncated, never drawn over the border.
+  dhoro bodlano wide_buf: Buffer = rat_buffer_empty(5, 4);
+  dhoro bodlano area5x4: Rect = rat_rect_new(0, 0, 5, 4);
+  dhoro bodlano wide_block: Block = rat_block_new();
+  z = wide_block.borders(RAT_BORDER_ALL);
+  dhoro bodlano wide_list: List = rat_list_new();
+  z = wide_list.push_text("Item 0");
+  z = wide_list.push_text("Item 1");
+  z = wide_list.highlight_symbol(">>>>");
+  z = wide_list.block(&wide_block);
+  dhoro bodlano wide_state: ListState = rat_list_state_new();
+  z = wide_state.select(0);
+  z = wide_list.render_stateful(&bodlano wide_buf, &area5x4, &wide_state);
+  z = snap(&wide_buf, out);
+  t = t + 1; p = p + eq_text("list symbol wider than list", out,
+    "┌───┐\n│>>>│\n│   │\n└───┘");
+  // Highlight symbol clamped to a 1-wide area.
+  dhoro bodlano clamp_buf: Buffer = rat_buffer_empty(3, 1);
+  dhoro bodlano clamp_list: List = rat_list_new();
+  z = clamp_list.push_text("Item 0");
+  z = clamp_list.highlight_symbol(">>");
+  dhoro bodlano clamp_state: ListState = rat_list_state_new();
+  z = clamp_state.select(0);
+  z = clamp_list.render_stateful(&bodlano clamp_buf, &area1x1, &clamp_state);
+  z = snap(&clamp_buf, out);
+  t = t + 1; p = p + eq_text("list symbol clamped to area", out, ">  ");
+  ferot p * 1000 + t;
+}
+
+kaj list_scroll_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 10, 3);
+  // Offset renders shifted, no selection keeps offset.
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano list: List = rat_list_new();
+  z = list.push_text("Item 0");
+  z = list.push_text("Item 1");
+  z = list.push_text("Item 2");
+  z = list.push_text("Item 3");
+  z = list.push_text("Item 4");
+  z = list.push_text("Item 5");
+  z = list.push_text("Item 6");
+  z = list.highlight_symbol(">>");
+  dhoro bodlano state: ListState = rat_list_state_new();
+  z = state.set_offset(3);
+  z = list.render_stateful(&bodlano buf, &area, &state);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("list offset shifted", out,
+    "Item 3    \nItem 4    \nItem 5    ");
+  // Selected below the viewport pulls the offset down.
+  dhoro bodlano below_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano below_state: ListState = rat_list_state_new();
+  z = below_state.set_offset(3);
+  z = below_state.select(6);
+  z = list.render_stateful(&bodlano below_buf, &area, &below_state);
+  z = snap(&below_buf, out);
+  t = t + 1; p = p + eq_text("list selected below view", out,
+    "  Item 4  \n  Item 5  \n>>Item 6  ");
+  t = t + 1; p = p + eq_num("list offset after below", below_state.offset(), 4);
+  // Selected above the viewport pulls the offset up.
+  dhoro bodlano above_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano above_state: ListState = rat_list_state_new();
+  z = above_state.set_offset(3);
+  z = above_state.select(1);
+  z = list.render_stateful(&bodlano above_buf, &area, &above_state);
+  z = snap(&above_buf, out);
+  t = t + 1; p = p + eq_text("list selected above view", out,
+    ">>Item 1  \n  Item 2  \n  Item 3  ");
+  // Offset beyond the end clamps to the last item.
+  dhoro bodlano past_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano past_state: ListState = rat_list_state_new();
+  z = past_state.set_offset(99);
+  z = list.render_stateful(&bodlano past_buf, &area, &past_state);
+  t = t + 1; p = p + eq_num("list offset beyond end", past_state.offset(), 6);
+  // Selection beyond the count clamps on render.
+  dhoro bodlano clamp_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano clamp_state: ListState = rat_list_state_new();
+  z = clamp_state.select(99);
+  z = list.render_stateful(&bodlano clamp_buf, &area, &clamp_state);
+  t = t + 1; p = p + eq_num("list selected clamps", clamp_state.selected(), 6);
+  // Scroll padding keeps one item of context above.
+  dhoro bodlano pad_buf: Buffer = rat_buffer_empty(10, 4);
+  dhoro bodlano area10x4: Rect = rat_rect_new(0, 0, 10, 4);
+  dhoro bodlano pad_list: List = rat_list_new();
+  z = pad_list.push_text("Item 0");
+  z = pad_list.push_text("Item 1");
+  z = pad_list.push_text("Item 2");
+  z = pad_list.push_text("Item 3");
+  z = pad_list.push_text("Item 4");
+  z = pad_list.push_text("Item 5");
+  z = pad_list.highlight_symbol(">> ");
+  z = pad_list.scroll_padding(1);
+  dhoro bodlano pad_state: ListState = rat_list_state_new();
+  z = pad_state.set_offset(2);
+  z = pad_state.select(2);
+  z = pad_list.render_stateful(&bodlano pad_buf, &area10x4, &pad_state);
+  z = snap(&pad_buf, out);
+  t = t + 1; p = p + eq_text("list scroll padding", out,
+    "   Item 1 \n>> Item 2 \n   Item 3 \n   Item 4 ");
+  // Padding shrinks when a neighbour is multi-line.
+  dhoro bodlano mix_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano mix_list: List = rat_list_new();
+  z = mix_list.push_text("Item 0");
+  z = mix_list.push_text("Item 1");
+  z = mix_list.push_text("Item 2");
+  z = mix_list.push_text("Item 3");
+  z = mix_list.push_text("Item 4\nTest\nTest");
+  z = mix_list.push_text("Item 5");
+  z = mix_list.highlight_symbol(">> ");
+  z = mix_list.scroll_padding(1);
+  dhoro bodlano mix_state: ListState = rat_list_state_new();
+  z = mix_state.select(3);
+  z = mix_list.render_stateful(&bodlano mix_buf, &area, &mix_state);
+  z = snap(&mix_buf, out);
+  t = t + 1; p = p + eq_text("list padding multi line neighbour", out,
+    "   Item 1 \n   Item 2 \n>> Item 3 ");
+  // Scrolling evicts a multi-line item whole.
+  dhoro bodlano multi_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano area6x3: Rect = rat_rect_new(0, 0, 6, 3);
+  dhoro bodlano multi_list: List = rat_list_new();
+  z = multi_list.push_text("A1\nA2");
+  z = multi_list.push_text("B");
+  z = multi_list.push_text("C");
+  z = multi_list.push_text("D");
+  z = multi_list.highlight_symbol(">>");
+  dhoro bodlano multi_state: ListState = rat_list_state_new();
+  z = multi_state.select(3);
+  z = multi_list.render_stateful(&bodlano multi_buf, &area6x3, &multi_state);
+  z = snap(&multi_buf, out);
+  t = t + 1; p = p + eq_text("list scroll multi line", out,
+    "  B   \n  C   \n>>D   ");
+  // BottomToTop with the selection scrolled into view.
+  dhoro bodlano btt_buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano btt_list: List = rat_list_new();
+  z = btt_list.push_text("Item 0");
+  z = btt_list.push_text("Item 1");
+  z = btt_list.push_text("Item 2");
+  z = btt_list.push_text("Item 3");
+  z = btt_list.push_text("Item 4");
+  z = btt_list.push_text("Item 5");
+  z = btt_list.push_text("Item 6");
+  z = btt_list.highlight_symbol(">>");
+  z = btt_list.direction(RAT_LIST_BOTTOM_TO_TOP);
+  dhoro bodlano btt_state: ListState = rat_list_state_new();
+  z = btt_state.select(6);
+  z = btt_list.render_stateful(&bodlano btt_buf, &area, &btt_state);
+  z = snap(&btt_buf, out);
+  t = t + 1; p = p + eq_text("list bottom to top scrolled", out,
+    ">>Item 6  \n  Item 5  \n  Item 4  ");
+  // An item taller than the area is not shown at all.
+  dhoro bodlano tall_buf: Buffer = rat_buffer_empty(6, 3);
+  dhoro bodlano tall_list: List = rat_list_new();
+  z = tall_list.push_text("a\nb\nc\nd");
+  z = tall_list.push_text("next");
+  z = tall_list.render(&bodlano tall_buf, &area6x3);
+  z = snap(&tall_buf, out);
+  t = t + 1; p = p + eq_text("list item taller than area", out,
+    "      \n      \n      ");
+  ferot p * 1000 + t;
+}
+
+kaj list_state_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  dhoro bodlano state: ListState = rat_list_state_new();
+  t = t + 1; p = p + eq_num("list state default selected",
+    state.selected(), 0 - 1);
+  // Clearing the selection resets the offset.
+  z = state.set_offset(5);
+  z = state.select(2);
+  z = state.select(0 - 1);
+  t = t + 1; p = p + eq_num("list state clear resets offset", state.offset(), 0);
+  // Next from no selection selects the first item.
+  dhoro bodlano next_state: ListState = rat_list_state_new();
+  t = t + 1; p = p + eq_num("list select next from none",
+    next_state.select_next(), 0);
+  // Previous from no selection before any render is the
+  // last-item sentinel; the first render clamps it.
+  dhoro bodlano prev_state: ListState = rat_list_state_new();
+  t = t + 1; p = p + eq_num("list select previous sentinel",
+    prev_state.select_previous(), 1000000000);
+  dhoro bodlano list: List = rat_list_new();
+  z = list.push_text("Item 0");
+  z = list.push_text("Item 1");
+  z = list.push_text("Item 2");
+  dhoro bodlano buf: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 10, 3);
+  z = list.render_stateful(&bodlano buf, &area, &prev_state);
+  t = t + 1; p = p + eq_num("list sentinel clamps on render",
+    prev_state.selected(), 2);
+  // Navigation bounds come from the last render's count.
+  dhoro bodlano nav_state: ListState = rat_list_state_new();
+  z = list.render_stateful(&bodlano buf, &area, &nav_state);
+  t = t + 1; p = p + eq_num("list select last after render",
+    nav_state.select_last(), 2);
+  t = t + 1; p = p + eq_num("list select next clamps",
+    nav_state.select_next(), 2);
+  z = nav_state.set_selection_mode(RAT_SELECTION_WRAP);
+  t = t + 1; p = p + eq_num("list select next wraps",
+    nav_state.select_next(), 0);
+  t = t + 1; p = p + eq_num("list select previous wraps",
+    nav_state.select_previous(), 2);
+  // Rendering an empty list clears the selection.
+  dhoro bodlano empty_list: List = rat_list_new();
+  dhoro bodlano empty_state: ListState = rat_list_state_new();
+  z = empty_state.select(0);
+  z = empty_list.render_stateful(&bodlano buf, &area, &empty_state);
+  t = t + 1; p = p + eq_num("list empty render clears selection",
+    empty_state.selected(), 0 - 1);
+  ferot p * 1000 + t;
+}
+
+kaj list_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano pass: songkhya = 0;
+  dhoro bodlano total: songkhya = 0;
+  dhoro bodlano r: songkhya = 0;
+  r = list_item_cases(out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = list_render_cases(out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = list_scroll_cases(out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = list_state_cases(out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  ferot pass * 1000 + total;
+}
+// Table section for tests/cases/main.prr. Uses the shared
+// helpers eq_num/eq_text/has_text/snap/cell_sym/bul_num;
+// returns pass * 1000 + total.
+kaj table_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // Cell / Row / Table / state defaults and counts.
+  dhoro bodlano cell1: TableCell = rat_table_cell_new("ab\ncde");
+  t = t + 1; p = p + eq_num("table cell width", cell1.width(), 3);
+  t = t + 1; p = p + eq_num("table cell height", cell1.height(), 2);
+  dhoro bodlano row1: Row = rat_row_new();
+  t = t + 1; p = p + eq_num("table row height default", row1.height(), 1);
+  z = row1.push_text("aa");
+  t = t + 1; p = p + eq_num("table row push count", row1.push_text("bb"), 2);
+  dhoro bodlano table1: Table = rat_table_new();
+  z = table1.push_row(&row1);
+  dhoro bodlano row1b: Row = rat_row_new();
+  z = row1b.push_text("cc");
+  z = row1b.push_text("dd");
+  t = t + 1; p = p + eq_num("table push row count", table1.push_row(&row1b), 2);
+  z = table1.add_width_length(6);
+  t = t + 1; p = p + eq_num("table add width count", table1.add_width_fill(1), 2);
+  dhoro bodlano state1: TableState = rat_table_state_new();
+  t = t + 1; p = p + eq_num("table state selected none", state1.selected(), 0 - 1);
+  // Header, body row, footer placement.
+  dhoro bodlano buf2: Buffer = rat_buffer_empty(15, 3);
+  dhoro bodlano area2: Rect = rat_rect_new(0, 0, 15, 3);
+  dhoro bodlano head2: Row = rat_row_new();
+  z = head2.push_text("Head1"); z = head2.push_text("Head2");
+  dhoro bodlano body2: Row = rat_row_new();
+  z = body2.push_text("Cell1"); z = body2.push_text("Cell2");
+  dhoro bodlano foot2: Row = rat_row_new();
+  z = foot2.push_text("Foot1"); z = foot2.push_text("Foot2");
+  dhoro bodlano table2: Table = rat_table_new();
+  z = table2.header(&head2); z = table2.footer(&foot2);
+  z = table2.push_row(&body2);
+  z = table2.add_width_length(5); z = table2.add_width_length(5);
+  z = table2.render(&bodlano buf2, &area2);
+  z = snap(&buf2, out);
+  t = t + 1; p = p + eq_text("table header footer", out,
+    "Head1 Head2    \nCell1 Cell2    \nFoot1 Foot2    ");
+  // Length + Fill widths.
+  dhoro bodlano buf3: Buffer = rat_buffer_empty(20, 2);
+  dhoro bodlano area3: Rect = rat_rect_new(0, 0, 20, 2);
+  dhoro bodlano row3: Row = rat_row_new();
+  z = row3.push_text("aa"); z = row3.push_text("bb");
+  dhoro bodlano table3: Table = rat_table_new();
+  z = table3.push_row(&row3);
+  z = table3.add_width_length(6); z = table3.add_width_fill(1);
+  z = table3.render(&bodlano buf3, &area3);
+  z = snap(&buf3, out);
+  t = t + 1; p = p + eq_text("table length fill widths", out,
+    "aa     bb           \n                    ");
+  // Percentage widths, no column spacing.
+  dhoro bodlano buf4: Buffer = rat_buffer_empty(20, 1);
+  dhoro bodlano area4: Rect = rat_rect_new(0, 0, 20, 1);
+  dhoro bodlano row4: Row = rat_row_new();
+  z = row4.push_text("a"); z = row4.push_text("b");
+  dhoro bodlano table4: Table = rat_table_new();
+  z = table4.push_row(&row4);
+  z = table4.add_width_percentage(25); z = table4.add_width_percentage(75);
+  z = table4.column_spacing(0);
+  z = table4.render(&bodlano buf4, &area4);
+  z = snap(&buf4, out);
+  t = t + 1; p = p + eq_text("table percentage widths", out,
+    "a    b              ");
+  // Column spacing arithmetic, exact-sum lengths.
+  dhoro bodlano buf5: Buffer = rat_buffer_empty(8, 1);
+  dhoro bodlano area5: Rect = rat_rect_new(0, 0, 8, 1);
+  dhoro bodlano row5: Row = rat_row_new();
+  z = row5.push_text("aa"); z = row5.push_text("bb");
+  dhoro bodlano table5: Table = rat_table_new();
+  z = table5.push_row(&row5);
+  z = table5.add_width_length(3); z = table5.add_width_length(3);
+  z = table5.column_spacing(2);
+  z = table5.render(&bodlano buf5, &area5);
+  z = snap(&buf5, out);
+  t = t + 1; p = p + eq_text("table column spacing", out, "aa   bb ");
+  // No widths: equal columns.
+  dhoro bodlano buf6: Buffer = rat_buffer_empty(21, 1);
+  dhoro bodlano area6: Rect = rat_rect_new(0, 0, 21, 1);
+  dhoro bodlano row6: Row = rat_row_new();
+  z = row6.push_text("aa"); z = row6.push_text("bb");
+  dhoro bodlano table6: Table = rat_table_new();
+  z = table6.push_row(&row6);
+  z = table6.render(&bodlano buf6, &area6);
+  z = snap(&buf6, out);
+  t = t + 1; p = p + eq_text("table equal widths", out,
+    "aa         bb        ");
+  // Row height and top/bottom margins.
+  dhoro bodlano buf7: Buffer = rat_buffer_empty(10, 6);
+  dhoro bodlano area7: Rect = rat_rect_new(0, 0, 10, 6);
+  dhoro bodlano row7: Row = rat_row_new();
+  z = row7.push_text("a\nb");
+  z = row7.set_height(2); z = row7.top_margin(1); z = row7.bottom_margin(1);
+  dhoro bodlano row7b: Row = rat_row_new();
+  z = row7b.push_text("c");
+  dhoro bodlano table7: Table = rat_table_new();
+  z = table7.push_row(&row7); z = table7.push_row(&row7b);
+  z = table7.add_width_length(10);
+  z = table7.render(&bodlano buf7, &area7);
+  z = snap(&buf7, out);
+  t = t + 1; p = p + eq_text("table row height margins", out,
+    "          \na         \nb         \n          \nc         \n          ");
+  // Selected row: highlight symbol and row highlight style.
+  dhoro bodlano buf8: Buffer = rat_buffer_empty(12, 3);
+  dhoro bodlano area8: Rect = rat_rect_new(0, 0, 12, 3);
+  dhoro bodlano table8: Table = rat_table_new();
+  dhoro bodlano row8a: Row = rat_row_new(); z = row8a.push_text("a");
+  dhoro bodlano row8b: Row = rat_row_new(); z = row8b.push_text("b");
+  dhoro bodlano row8c: Row = rat_row_new(); z = row8c.push_text("c");
+  z = table8.push_row(&row8a); z = table8.push_row(&row8b);
+  z = table8.push_row(&row8c);
+  z = table8.add_width_fill(1);
+  z = table8.highlight_symbol("> ");
+  dhoro bodlano rev8: Style = rat_style_new();
+  z = rev8.add_modifier(RAT_MOD_REVERSED);
+  z = table8.highlight_style(&rev8);
+  dhoro bodlano state8: TableState = rat_table_state_new();
+  z = state8.select(1);
+  z = table8.render_stateful(&bodlano buf8, &area8, &state8);
+  z = cell_sym(&buf8, 0, 1, out);
+  t = t + 1; p = p + eq_text("table highlight symbol", out, ">");
+  t = t + 1; p = p + eq_num("table row highlight modifier",
+    buf8.cell_modifier(5, 1), RAT_MOD_REVERSED);
+  // Highlight spacing Always reserves the symbol column
+  // with no selection; Never never draws it.
+  dhoro bodlano buf9: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area9: Rect = rat_rect_new(0, 0, 10, 1);
+  dhoro bodlano row9: Row = rat_row_new(); z = row9.push_text("a");
+  dhoro bodlano table9: Table = rat_table_new();
+  z = table9.push_row(&row9); z = table9.add_width_fill(1);
+  z = table9.highlight_symbol("> ");
+  z = table9.highlight_spacing(RAT_HIGHLIGHT_SPACING_ALWAYS);
+  z = table9.render(&bodlano buf9, &area9);
+  z = snap(&buf9, out);
+  t = t + 1; p = p + eq_text("table spacing always", out, "  a       ");
+  dhoro bodlano buf10: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano table10: Table = rat_table_new();
+  z = table10.push_row(&row9); z = table10.add_width_fill(1);
+  z = table10.highlight_symbol("> ");
+  z = table10.highlight_spacing(RAT_HIGHLIGHT_SPACING_NEVER);
+  dhoro bodlano state10: TableState = rat_table_state_new();
+  z = state10.select(0);
+  z = table10.render_stateful(&bodlano buf10, &area9, &state10);
+  z = snap(&buf10, out);
+  t = t + 1; p = p + eq_text("table spacing never", out, "a         ");
+  // Multi-line highlight symbol.
+  dhoro bodlano buf11: Buffer = rat_buffer_empty(10, 2);
+  dhoro bodlano area11: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano row11: Row = rat_row_new();
+  z = row11.push_text("a\nb"); z = row11.set_height(2);
+  dhoro bodlano table11: Table = rat_table_new();
+  z = table11.push_row(&row11); z = table11.add_width_fill(1);
+  z = table11.highlight_symbol(">\n+");
+  dhoro bodlano state11: TableState = rat_table_state_new();
+  z = state11.select(0);
+  z = table11.render_stateful(&bodlano buf11, &area11, &state11);
+  z = snap(&buf11, out);
+  t = t + 1; p = p + eq_text("table multiline symbol", out,
+    ">a        \n+b        ");
+  // Scrolling: selected below the visible window.
+  dhoro bodlano buf12: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano area12: Rect = rat_rect_new(0, 0, 10, 3);
+  dhoro bodlano table12: Table = rat_table_new();
+  dhoro bodlano r120: Row = rat_row_new(); z = r120.push_text("r0");
+  dhoro bodlano r121: Row = rat_row_new(); z = r121.push_text("r1");
+  dhoro bodlano r122: Row = rat_row_new(); z = r122.push_text("r2");
+  dhoro bodlano r123: Row = rat_row_new(); z = r123.push_text("r3");
+  dhoro bodlano r124: Row = rat_row_new(); z = r124.push_text("r4");
+  dhoro bodlano r125: Row = rat_row_new(); z = r125.push_text("r5");
+  z = table12.push_row(&r120); z = table12.push_row(&r121);
+  z = table12.push_row(&r122); z = table12.push_row(&r123);
+  z = table12.push_row(&r124); z = table12.push_row(&r125);
+  z = table12.add_width_fill(1);
+  dhoro bodlano state12: TableState = rat_table_state_new();
+  z = state12.select(4);
+  z = table12.render_stateful(&bodlano buf12, &area12, &state12);
+  t = t + 1; p = p + eq_num("table scrolled offset", state12.offset(), 2);
+  z = snap(&buf12, out);
+  t = t + 1; p = p + eq_text("table scrolled rows", out,
+    "r2        \nr3        \nr4        ");
+  // Scrolling: offset preset past the selected row.
+  dhoro bodlano buf13: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano state13: TableState = rat_table_state_new();
+  z = state13.select(1); z = state13.set_offset(4);
+  z = table12.render_stateful(&bodlano buf13, &area12, &state13);
+  t = t + 1; p = p + eq_num("table scroll up offset", state13.offset(), 1);
+  // Selection beyond the end clamps to the last row.
+  dhoro bodlano buf14: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano state14: TableState = rat_table_state_new();
+  z = state14.select(99);
+  z = table8.render_stateful(&bodlano buf14, &area12, &state14);
+  t = t + 1; p = p + eq_num("table selected clamp", state14.selected(), 2);
+  // Empty rows clear the selection at render.
+  dhoro bodlano buf15: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano table15: Table = rat_table_new();
+  dhoro bodlano state15: TableState = rat_table_state_new();
+  z = state15.select(2); z = state15.set_offset(2);
+  z = table15.render_stateful(&bodlano buf15, &area12, &state15);
+  t = t + 1; p = p + eq_num("table empty clears selected",
+    state15.selected(), 0 - 1);
+  // Column highlight covers the body area, not the header.
+  dhoro bodlano buf16: Buffer = rat_buffer_empty(11, 3);
+  dhoro bodlano area16: Rect = rat_rect_new(0, 0, 11, 3);
+  dhoro bodlano head16: Row = rat_row_new();
+  z = head16.push_text("H1"); z = head16.push_text("H2");
+  dhoro bodlano row16a: Row = rat_row_new();
+  z = row16a.push_text("a"); z = row16a.push_text("b");
+  dhoro bodlano row16b: Row = rat_row_new();
+  z = row16b.push_text("c"); z = row16b.push_text("d");
+  dhoro bodlano table16: Table = rat_table_new();
+  z = table16.header(&head16);
+  z = table16.push_row(&row16a); z = table16.push_row(&row16b);
+  z = table16.add_width_length(5); z = table16.add_width_length(5);
+  dhoro bodlano bold16: Style = rat_style_new();
+  z = bold16.add_modifier(RAT_MOD_BOLD);
+  z = table16.column_highlight_style(&bold16);
+  dhoro bodlano state16: TableState = rat_table_state_new();
+  z = state16.select_column(1);
+  z = table16.render_stateful(&bodlano buf16, &area16, &state16);
+  t = t + 1; p = p + eq_num("table column highlight",
+    buf16.cell_modifier(6, 1), RAT_MOD_BOLD);
+  t = t + 1; p = p + eq_num("table column highlight header plain",
+    buf16.cell_modifier(6, 0), 0);
+  // Highlight precedence: cell over column over row.
+  dhoro bodlano buf17: Buffer = rat_buffer_empty(11, 2);
+  dhoro bodlano area17: Rect = rat_rect_new(0, 0, 11, 2);
+  dhoro bodlano table17: Table = rat_table_new();
+  z = table17.push_row(&row16a); z = table17.push_row(&row16b);
+  z = table17.add_width_length(5); z = table17.add_width_length(5);
+  dhoro bodlano red17: Style = rat_style_new();
+  z = red17.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green17: Style = rat_style_new();
+  z = green17.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano blue17: Style = rat_style_new();
+  z = blue17.fg(rat_color_named(RAT_COLOR_BLUE));
+  z = table17.highlight_style(&red17);
+  z = table17.column_highlight_style(&green17);
+  z = table17.cell_highlight_style(&blue17);
+  dhoro bodlano state17: TableState = rat_table_state_new();
+  z = state17.select_cell(0, 1);
+  z = table17.render_stateful(&bodlano buf17, &area17, &state17);
+  t = t + 1; p = p + eq_num("table cell highlight wins",
+    buf17.cell_fg(6, 0), rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("table row highlight fg",
+    buf17.cell_fg(0, 0), rat_color_named(RAT_COLOR_RED));
+  t = t + 1; p = p + eq_num("table column highlight fg",
+    buf17.cell_fg(6, 1), rat_color_named(RAT_COLOR_GREEN));
+  // Empty table and tiny area.
+  dhoro bodlano buf18: Buffer = rat_buffer_empty(8, 2);
+  dhoro bodlano area18: Rect = rat_rect_new(0, 0, 8, 2);
+  dhoro bodlano table18: Table = rat_table_new();
+  z = table18.render(&bodlano buf18, &area18);
+  z = snap(&buf18, out);
+  t = t + 1; p = p + eq_text("table empty render", out,
+    "        \n        ");
+  dhoro bodlano buf19: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano area19: Rect = rat_rect_new(0, 0, 1, 1);
+  dhoro bodlano row19: Row = rat_row_new(); z = row19.push_text("abc");
+  dhoro bodlano table19: Table = rat_table_new();
+  z = table19.push_row(&row19); z = table19.add_width_fill(1);
+  z = table19.render(&bodlano buf19, &area19);
+  z = snap(&buf19, out);
+  t = t + 1; p = p + eq_text("table tiny area", out, "a");
+  // State navigation.
+  dhoro bodlano state20: TableState = rat_table_state_new();
+  z = state20.select_next();
+  t = t + 1; p = p + eq_num("table select next from none",
+    state20.selected(), 0);
+  z = state20.select_next();
+  t = t + 1; p = p + eq_num("table select next", state20.selected(), 1);
+  z = state20.select_previous();
+  t = t + 1; p = p + eq_num("table select previous",
+    state20.selected(), 0);
+  dhoro bodlano buf20: Buffer = rat_buffer_empty(10, 3);
+  z = table8.render_stateful(&bodlano buf20, &area12, &state20);
+  z = state20.select_last();
+  t = t + 1; p = p + eq_num("table select last", state20.selected(), 2);
+  z = state20.select_first();
+  z = state20.select_next_column();
+  z = state20.select_next_column();
+  t = t + 1; p = p + eq_num("table select next column",
+    state20.selected_column(), 1);
+  z = state20.select_previous_column();
+  t = t + 1; p = p + eq_num("table select previous column",
+    state20.selected_column(), 0);
+  dhoro bodlano buf21: Buffer = rat_buffer_empty(11, 2);
+  z = table17.render_stateful(&bodlano buf21, &area17, &state20);
+  z = state20.select_last_column();
+  t = t + 1; p = p + eq_num("table select last column",
+    state20.selected_column(), 1);
+  // Clearing rules.
+  dhoro bodlano state22: TableState = rat_table_state_new();
+  z = state22.select(2); z = state22.set_offset(3); z = state22.select(0 - 1);
+  t = t + 1; p = p + eq_num("table select clear offset",
+    state22.offset(), 0);
+  z = state22.select_cell(1, 1);
+  t = t + 1; p = p + eq_num("table select cell row",
+    state22.selected_cell_row(), 1);
+  z = state22.select_cell(0 - 1, 0 - 1);
+  t = t + 1; p = p + eq_num("table select cell clear",
+    state22.selected(), 0 - 1);
+  z = state22.select_cell(1, 1); z = state22.select_column(0 - 1);
+  t = t + 1; p = p + eq_num("table clear column keeps row",
+    state22.selected(), 1);
+  // Style layering: cell over row over table.
+  dhoro bodlano buf23: Buffer = rat_buffer_empty(12, 2);
+  dhoro bodlano area23: Rect = rat_rect_new(0, 0, 12, 2);
+  dhoro bodlano cell23: TableCell = rat_table_cell_new("x");
+  dhoro bodlano blue23: Style = rat_style_new();
+  z = blue23.fg(rat_color_named(RAT_COLOR_BLUE));
+  z = cell23.style(&blue23);
+  dhoro bodlano row23: Row = rat_row_new();
+  z = row23.push_cell(&cell23); z = row23.push_text("y");
+  dhoro bodlano green23: Style = rat_style_new();
+  z = green23.fg(rat_color_named(RAT_COLOR_GREEN));
+  z = row23.style(&green23);
+  dhoro bodlano table23: Table = rat_table_new();
+  z = table23.push_row(&row23);
+  z = table23.add_width_length(5); z = table23.add_width_length(5);
+  dhoro bodlano red23: Style = rat_style_new();
+  z = red23.fg(rat_color_named(RAT_COLOR_RED));
+  z = table23.style(&red23);
+  z = table23.render(&bodlano buf23, &area23);
+  t = t + 1; p = p + eq_num("table cell style fg",
+    buf23.cell_fg(0, 0), rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("table cell style padding",
+    buf23.cell_fg(4, 0), rat_color_named(RAT_COLOR_BLUE));
+  t = t + 1; p = p + eq_num("table row style fg",
+    buf23.cell_fg(6, 0), rat_color_named(RAT_COLOR_GREEN));
+  t = t + 1; p = p + eq_num("table style fg",
+    buf23.cell_fg(0, 1), rat_color_named(RAT_COLOR_RED));
+  // Column span consumes columns plus their spacing.
+  dhoro bodlano buf24: Buffer = rat_buffer_empty(11, 1);
+  dhoro bodlano area24: Rect = rat_rect_new(0, 0, 11, 1);
+  dhoro bodlano cell24: TableCell = rat_table_cell_new("12345");
+  z = cell24.column_span(2);
+  dhoro bodlano row24: Row = rat_row_new();
+  z = row24.push_cell(&cell24); z = row24.push_text("z");
+  dhoro bodlano table24: Table = rat_table_new();
+  z = table24.push_row(&row24);
+  z = table24.add_width_length(3); z = table24.add_width_length(3);
+  z = table24.add_width_length(3);
+  z = table24.render(&bodlano buf24, &area24);
+  z = snap(&buf24, out);
+  t = t + 1; p = p + eq_text("table column span", out, "12345   z  ");
+  // Span 0 renders nothing and consumes no column.
+  dhoro bodlano buf25: Buffer = rat_buffer_empty(7, 1);
+  dhoro bodlano area25: Rect = rat_rect_new(0, 0, 7, 1);
+  dhoro bodlano cell25: TableCell = rat_table_cell_new("x");
+  z = cell25.column_span(0);
+  dhoro bodlano row25: Row = rat_row_new();
+  z = row25.push_cell(&cell25); z = row25.push_text("y");
+  dhoro bodlano table25: Table = rat_table_new();
+  z = table25.push_row(&row25);
+  z = table25.add_width_length(3); z = table25.add_width_length(3);
+  z = table25.render(&bodlano buf25, &area25);
+  z = snap(&buf25, out);
+  t = t + 1; p = p + eq_text("table column span zero", out, "y      ");
+  // Multi-line cell truncated to the column width.
+  dhoro bodlano buf26: Buffer = rat_buffer_empty(3, 2);
+  dhoro bodlano area26: Rect = rat_rect_new(0, 0, 3, 2);
+  dhoro bodlano row26: Row = rat_row_new();
+  z = row26.push_text("abcdef\ngh"); z = row26.set_height(2);
+  dhoro bodlano table26: Table = rat_table_new();
+  z = table26.push_row(&row26); z = table26.add_width_length(3);
+  z = table26.render(&bodlano buf26, &area26);
+  z = snap(&buf26, out);
+  t = t + 1; p = p + eq_text("table cell truncated", out, "abc\ngh ");
+  // Fewer widths than cells drops the extra cells.
+  dhoro bodlano buf27: Buffer = rat_buffer_empty(15, 1);
+  dhoro bodlano area27: Rect = rat_rect_new(0, 0, 15, 1);
+  dhoro bodlano row27: Row = rat_row_new();
+  z = row27.push_text("a"); z = row27.push_text("b");
+  z = row27.push_text("c");
+  dhoro bodlano table27: Table = rat_table_new();
+  z = table27.push_row(&row27); z = table27.add_width_length(5);
+  z = table27.render(&bodlano buf27, &area27);
+  z = snap(&buf27, out);
+  t = t + 1; p = p + eq_text("table fewer widths", out,
+    "a              ");
+  // Header bottom margin leaves a blank line.
+  dhoro bodlano buf28: Buffer = rat_buffer_empty(10, 3);
+  dhoro bodlano head28: Row = rat_row_new();
+  z = head28.push_text("H"); z = head28.bottom_margin(1);
+  dhoro bodlano row28: Row = rat_row_new(); z = row28.push_text("a");
+  dhoro bodlano table28: Table = rat_table_new();
+  z = table28.header(&head28); z = table28.push_row(&row28);
+  z = table28.add_width_fill(1);
+  z = table28.render(&bodlano buf28, &area12);
+  z = snap(&buf28, out);
+  t = t + 1; p = p + eq_text("table header margin", out,
+    "H         \n          \na         ");
+  // Ratio width beside Fill.
+  dhoro bodlano buf29: Buffer = rat_buffer_empty(12, 1);
+  dhoro bodlano area29: Rect = rat_rect_new(0, 0, 12, 1);
+  dhoro bodlano row29: Row = rat_row_new();
+  z = row29.push_text("a"); z = row29.push_text("b");
+  dhoro bodlano table29: Table = rat_table_new();
+  z = table29.push_row(&row29);
+  z = table29.add_width_ratio(1, 3); z = table29.add_width_fill(1);
+  z = table29.column_spacing(0);
+  z = table29.render(&bodlano buf29, &area29);
+  z = snap(&buf29, out);
+  t = t + 1; p = p + eq_text("table ratio width", out,
+    "a   b       ");
+  // Selected column beyond the column count clamps.
+  dhoro bodlano buf30: Buffer = rat_buffer_empty(11, 2);
+  dhoro bodlano state30: TableState = rat_table_state_new();
+  z = state30.select_column(9);
+  z = table17.render_stateful(&bodlano buf30, &area17, &state30);
+  t = t + 1; p = p + eq_num("table selected column clamp",
+    state30.selected_column(), 1);
+  ferot p * 1000 + t;
+}
+// Tabs cases for tests/cases/main.prr. The coordinator
+// adds one call in mul():
+//   r = tabs_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Returns pass * 1000 + total, counted by construction.
+// 31 cases. Snapshot literals keep trailing spaces;
+// widths are noted per case. The default divider is
+// the upstream vertical line glyph, not an ASCII pipe.
+kaj tabs_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // Empty tabs: no titles, no selection, blank render.
+  dhoro bodlano empty_tabs: Tabs = rat_tabs_new();
+  t = t + 1; p = p + eq_num("tabs empty count", empty_tabs.title_count(), 0);
+  t = t + 1; p = p + eq_num("tabs empty selected", empty_tabs.selected(), 0 - 1);
+  dhoro bodlano empty_buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano empty_area: Rect = rat_rect_new(0, 0, 10, 1);
+  z = empty_tabs.render(&bodlano empty_buf, &empty_area);
+  z = snap(&empty_buf, out);
+  t = t + 1; p = p + eq_text("tabs empty snapshot", out, "          ");
+  // Defaults: first push selects index 0, padding is one
+  // space each side, divider between titles only, the
+  // highlight (reversed) covers the title cells only.
+  dhoro bodlano tabs: Tabs = rat_tabs_new();
+  t = t + 1; p = p + eq_num("tabs push first count", tabs.push_title("Tab1"), 1);
+  z = tabs.push_title("Tab2");
+  t = t + 1; p = p + eq_num("tabs default selected", tabs.selected(), 0);
+  dhoro bodlano buf: Buffer = rat_buffer_empty(20, 1);
+  dhoro bodlano area: Rect = rat_rect_new(0, 0, 20, 1);
+  z = tabs.render(&bodlano buf, &area);
+  z = snap(&buf, out);
+  t = t + 1; p = p + eq_text("tabs default snapshot", out, " Tab1 │ Tab2        ");
+  t = t + 1; p = p + eq_num("tabs highlight title", buf.cell_modifier(1, 0), RAT_MOD_REVERSED);
+  t = t + 1; p = p + eq_num("tabs highlight not padding", buf.cell_modifier(0, 0), 0);
+  // select moves the highlight.
+  z = tabs.select(1);
+  t = t + 1; p = p + eq_num("tabs select value", tabs.selected(), 1);
+  dhoro bodlano sel_buf: Buffer = rat_buffer_empty(20, 1);
+  z = tabs.render(&bodlano sel_buf, &area);
+  t = t + 1; p = p + eq_num("tabs select highlight", sel_buf.cell_modifier(8, 0), RAT_MOD_REVERSED);
+  // select(-1) clears; other negatives clamp to -1.
+  z = tabs.select(0 - 1);
+  t = t + 1; p = p + eq_num("tabs deselect", tabs.selected(), 0 - 1);
+  z = tabs.select(0 - 5);
+  t = t + 1; p = p + eq_num("tabs select negative clamp", tabs.selected(), 0 - 1);
+  // Out-of-range selection is stored as given (upstream
+  // select(usize)) and highlights nothing.
+  z = tabs.select(99);
+  t = t + 1; p = p + eq_num("tabs select out of range stored", tabs.selected(), 99);
+  dhoro bodlano oor_buf: Buffer = rat_buffer_empty(20, 1);
+  z = tabs.render(&bodlano oor_buf, &area);
+  t = t + 1; p = p + eq_num("tabs select out of range no highlight", oor_buf.cell_modifier(1, 0), 0);
+  // Custom divider.
+  dhoro bodlano div_tabs: Tabs = rat_tabs_new();
+  z = div_tabs.push_title("A");
+  z = div_tabs.push_title("B");
+  z = div_tabs.divider("--");
+  dhoro bodlano div_buf: Buffer = rat_buffer_empty(10, 1);
+  dhoro bodlano area10: Rect = rat_rect_new(0, 0, 10, 1);
+  z = div_tabs.render(&bodlano div_buf, &area10);
+  z = snap(&div_buf, out);
+  t = t + 1; p = p + eq_text("tabs custom divider", out, " A -- B   ");
+  // Custom padding on both sides.
+  dhoro bodlano pad_tabs: Tabs = rat_tabs_new();
+  z = pad_tabs.push_title("A");
+  z = pad_tabs.push_title("B");
+  z = pad_tabs.padding("->", "<-");
+  dhoro bodlano pad_buf: Buffer = rat_buffer_empty(12, 1);
+  dhoro bodlano area12: Rect = rat_rect_new(0, 0, 12, 1);
+  z = pad_tabs.render(&bodlano pad_buf, &area12);
+  z = snap(&pad_buf, out);
+  t = t + 1; p = p + eq_text("tabs custom padding", out, "->A<-│->B<- ");
+  // No padding.
+  dhoro bodlano nopad_tabs: Tabs = rat_tabs_new();
+  z = nopad_tabs.push_title("A");
+  z = nopad_tabs.push_title("B");
+  z = nopad_tabs.padding("", "");
+  dhoro bodlano nopad_buf: Buffer = rat_buffer_empty(6, 1);
+  dhoro bodlano area6: Rect = rat_rect_new(0, 0, 6, 1);
+  z = nopad_tabs.render(&bodlano nopad_buf, &area6);
+  z = snap(&nopad_buf, out);
+  t = t + 1; p = p + eq_text("tabs no padding", out, "A│B   ");
+  // Left padding only; right padding stays one space.
+  dhoro bodlano lpad_tabs: Tabs = rat_tabs_new();
+  z = lpad_tabs.push_title("A");
+  z = lpad_tabs.push_title("B");
+  z = lpad_tabs.padding_left("---");
+  dhoro bodlano lpad_buf: Buffer = rat_buffer_empty(12, 1);
+  z = lpad_tabs.render(&bodlano lpad_buf, &area12);
+  z = snap(&lpad_buf, out);
+  t = t + 1; p = p + eq_text("tabs left padding", out, "---A │---B  ");
+  // Inside a bordered block with a title; tabs render on
+  // the inner top row, highlight inside the border.
+  dhoro bodlano block_tabs: Tabs = rat_tabs_new();
+  z = block_tabs.push_title("Tab1");
+  z = block_tabs.push_title("Tab2");
+  dhoro bodlano block: Block = rat_block_new();
+  z = block.borders(RAT_BORDER_ALL);
+  z = block.title("Tabs");
+  z = block_tabs.block(&block);
+  dhoro bodlano block_buf: Buffer = rat_buffer_empty(20, 3);
+  dhoro bodlano block_area: Rect = rat_rect_new(0, 0, 20, 3);
+  z = block_tabs.render(&bodlano block_buf, &block_area);
+  z = snap(&block_buf, out);
+  t = t + 1; p = p + eq_text("tabs in block snapshot", out, "┌Tabs──────────────┐\n│ Tab1 │ Tab2      │\n└──────────────────┘");
+  t = t + 1; p = p + eq_num("tabs in block highlight", block_buf.cell_modifier(2, 1), RAT_MOD_REVERSED);
+  // Overflow: the second title is truncated at the area
+  // edge, no right padding or divider after it.
+  dhoro bodlano over_buf: Buffer = rat_buffer_empty(10, 1);
+  z = tabs.select(0);
+  z = tabs.render(&bodlano over_buf, &area10);
+  z = snap(&over_buf, out);
+  t = t + 1; p = p + eq_text("tabs overflow truncated", out, " Tab1 │ Ta");
+  // Overflow inside the divider: it is clipped and the
+  // next title is not reached.
+  dhoro bodlano div_over_tabs: Tabs = rat_tabs_new();
+  z = div_over_tabs.push_title("Tab1");
+  z = div_over_tabs.push_title("Tab2");
+  z = div_over_tabs.divider("--");
+  dhoro bodlano div_over_buf: Buffer = rat_buffer_empty(7, 1);
+  dhoro bodlano area7: Rect = rat_rect_new(0, 0, 7, 1);
+  z = div_over_tabs.render(&bodlano div_over_buf, &area7);
+  z = snap(&div_over_buf, out);
+  t = t + 1; p = p + eq_text("tabs overflow divider clipped", out, " Tab1 -");
+  // A single tab has no divider, trailing padding kept.
+  dhoro bodlano single_tabs: Tabs = rat_tabs_new();
+  z = single_tabs.push_title("Only");
+  dhoro bodlano single_buf: Buffer = rat_buffer_empty(10, 1);
+  z = single_tabs.render(&bodlano single_buf, &area10);
+  z = snap(&single_buf, out);
+  t = t + 1; p = p + eq_text("tabs single no divider", out, " Only     ");
+  // Styled title spans keep their fg; the default
+  // highlight patches reversed over them without
+  // clearing the span fg.
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano styled_line: Line = rat_line_new();
+  dhoro bodlano span_a: Span = rat_span_styled("A", &red);
+  dhoro bodlano span_b: Span = rat_span_styled("B", &green);
+  z = styled_line.push_span(&span_a);
+  z = styled_line.push_span(&span_b);
+  dhoro bodlano styled_tabs: Tabs = rat_tabs_new();
+  z = styled_tabs.push_line(&styled_line);
+  z = styled_tabs.push_title("C");
+  dhoro bodlano styled_buf: Buffer = rat_buffer_empty(10, 1);
+  z = styled_tabs.render(&bodlano styled_buf, &area10);
+  t = t + 1; p = p + eq_num("tabs styled span fg first", styled_buf.cell_fg(1, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("tabs styled span fg second", styled_buf.cell_fg(2, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("tabs styled selected reversed", styled_buf.cell_modifier(1, 0), RAT_MOD_REVERSED);
+  // Base style covers the whole area; a custom highlight
+  // style replaces the default reversed and wins on the
+  // selected title cells.
+  dhoro bodlano style_tabs: Tabs = rat_tabs_new();
+  z = style_tabs.push_title("A");
+  z = style_tabs.push_title("B");
+  z = style_tabs.style(&red);
+  dhoro bodlano yellow_under: Style = rat_style_new();
+  z = yellow_under.fg(rat_color_named(RAT_COLOR_YELLOW));
+  z = yellow_under.add_modifier(RAT_MOD_UNDERLINED);
+  z = style_tabs.highlight_style(&yellow_under);
+  dhoro bodlano style_buf: Buffer = rat_buffer_empty(10, 1);
+  z = style_tabs.render(&bodlano style_buf, &area10);
+  t = t + 1; p = p + eq_num("tabs base style whole area", style_buf.cell_fg(9, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("tabs highlight style modifier", style_buf.cell_modifier(1, 0), RAT_MOD_UNDERLINED);
+  t = t + 1; p = p + eq_num("tabs highlight style fg", style_buf.cell_fg(1, 0), RAT_COLOR_YELLOW);
+  // Tiny width: only the left padding fits (upstream
+  // minimal-buffer behaviour), no panic, no highlight.
+  dhoro bodlano tiny_tabs: Tabs = rat_tabs_new();
+  z = tiny_tabs.push_title("Tab1");
+  z = tiny_tabs.push_title("Tab2");
+  z = tiny_tabs.select(1);
+  dhoro bodlano tiny_buf: Buffer = rat_buffer_empty(1, 1);
+  dhoro bodlano tiny_area: Rect = rat_rect_new(0, 0, 1, 1);
+  z = tiny_tabs.render(&bodlano tiny_buf, &tiny_area);
+  z = snap(&tiny_buf, out);
+  t = t + 1; p = p + eq_text("tabs tiny width", out, " ");
+  // An empty first title still takes its padding and the
+  // divider after it.
+  dhoro bodlano blank_tabs: Tabs = rat_tabs_new();
+  z = blank_tabs.push_title("");
+  z = blank_tabs.push_title("B");
+  dhoro bodlano blank_buf: Buffer = rat_buffer_empty(8, 1);
+  dhoro bodlano area8: Rect = rat_rect_new(0, 0, 8, 1);
+  z = blank_tabs.render(&bodlano blank_buf, &area8);
+  z = snap(&blank_buf, out);
+  t = t + 1; p = p + eq_text("tabs empty title", out, "  │ B   ");
+  ferot p * 1000 + t;
+}
+// Scrollbar cases for tests/cases/main.prr. Register in
+// mul() with:
+//   r = scrollbar_cases(&bodlano out);
+//   pass = pass + r / 1000; total = total + r % 1000;
+// Expected snapshots are derived from the upstream
+// part_lengths formula (see notes.md for derivations);
+// several are upstream's own render-test expectations.
+kaj scrollbar_cases(out: &bodlano nijlekha) -> songkhya {
+  dhoro bodlano p: songkhya = 0;
+  dhoro bodlano t: songkhya = 0;
+  dhoro bodlano z: songkhya = 0;
+  // ---- state defaults and setters ----
+  dhoro bodlano st: ScrollbarState = rat_scrollbar_state_new(10);
+  t = t + 1; p = p + eq_num("scrollbar state defaults", st.get_content_length() + st.get_position() + st.get_viewport_content_length(), 10);
+  z = st.position(4);
+  z = st.viewport_content_length(2);
+  z = st.content_length(20);
+  t = t + 1; p = p + eq_num("scrollbar state position setter", st.get_position(), 4);
+  t = t + 1; p = p + eq_num("scrollbar state viewport setter", st.get_viewport_content_length(), 2);
+  // ---- state helpers, viewport unset: end = content - 1 ----
+  dhoro bodlano st2: ScrollbarState = rat_scrollbar_state_new(10);
+  t = t + 1; p = p + eq_num("scrollbar last no viewport", st2.last(), 9);
+  t = t + 1; p = p + eq_num("scrollbar next at end", st2.next(), 9);
+  t = t + 1; p = p + eq_num("scrollbar prev", st2.prev(), 8);
+  z = st2.first();
+  t = t + 1; p = p + eq_num("scrollbar first is at start", bul_num(st2.is_at_start()), 1);
+  z = st2.position(9);
+  t = t + 1; p = p + eq_num("scrollbar is at end", bul_num(st2.is_at_end()), 1);
+  // ---- state helpers, viewport set: end = content - viewport ----
+  dhoro bodlano st3: ScrollbarState = rat_scrollbar_state_new(100);
+  z = st3.viewport_content_length(22);
+  z = st3.position(77);
+  t = t + 1; p = p + eq_num("scrollbar not at end with viewport", bul_num(st3.is_at_end()), 0);
+  t = t + 1; p = p + eq_num("scrollbar last with viewport", st3.last(), 78);
+  // next() from past the end pulls back to the end
+  dhoro bodlano st4: ScrollbarState = rat_scrollbar_state_new(10);
+  z = st4.position(50);
+  t = t + 1; p = p + eq_num("scrollbar next pulls back", st4.next(), 9);
+  // empty content is both at start and at end
+  dhoro bodlano st5: ScrollbarState = rat_scrollbar_state_new(0);
+  t = t + 1; p = p + eq_num("scrollbar empty start and end", bul_num(st5.is_at_start()) + bul_num(st5.is_at_end()), 2);
+  // content fits the viewport: end position is 0
+  dhoro bodlano st6: ScrollbarState = rat_scrollbar_state_new(10);
+  z = st6.viewport_content_length(22);
+  t = t + 1; p = p + eq_num("scrollbar last fits viewport", st6.last(), 0);
+  // scroll_forward then scroll_backward returns 1 then 0
+  dhoro bodlano st7: ScrollbarState = rat_scrollbar_state_new(10);
+  t = t + 1; p = p + eq_num("scrollbar scroll forward backward", st7.scroll_forward() + st7.scroll_backward(), 1);
+  // ---- vertical right, default double set ----
+  // extent 10, track 8, viewport defaults to extent 10,
+  // content 10: thumb 4, start 0 / 2 / 4 at pos 0 / 5 / 9
+  dhoro bodlano area5x10: Rect = rat_rect_new(0, 0, 5, 10);
+  dhoro bodlano vbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  dhoro bodlano vst: ScrollbarState = rat_scrollbar_state_new(10);
+  dhoro bodlano vbuf: Buffer = rat_buffer_empty(5, 10);
+  z = vbar.render(&bodlano vbuf, &area5x10, &vst);
+  z = snap(&vbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar vertical start", out, "    ▲\n    █\n    █\n    █\n    █\n    ║\n    ║\n    ║\n    ║\n    ▼");
+  z = vst.position(5);
+  dhoro bodlano vbuf2: Buffer = rat_buffer_empty(5, 10);
+  z = vbar.render(&bodlano vbuf2, &area5x10, &vst);
+  z = snap(&vbuf2, out);
+  t = t + 1; p = p + eq_text("scrollbar vertical mid", out, "    ▲\n    ║\n    ║\n    █\n    █\n    █\n    █\n    ║\n    ║\n    ▼");
+  z = vst.position(9);
+  dhoro bodlano vbuf3: Buffer = rat_buffer_empty(5, 10);
+  z = vbar.render(&bodlano vbuf3, &area5x10, &vst);
+  z = snap(&vbuf3, out);
+  t = t + 1; p = p + eq_text("scrollbar vertical end", out, "    ▲\n    ║\n    ║\n    ║\n    ║\n    █\n    █\n    █\n    █\n    ▼");
+  // ---- horizontal bottom / left / top edges ----
+  dhoro bodlano area10x2: Rect = rat_rect_new(0, 0, 10, 2);
+  dhoro bodlano hbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  dhoro bodlano hst: ScrollbarState = rat_scrollbar_state_new(10);
+  dhoro bodlano hbuf: Buffer = rat_buffer_empty(10, 2);
+  z = hbar.render(&bodlano hbuf, &area10x2, &hst);
+  z = snap(&hbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar horizontal bottom", out, "          \n◄████════►");
+  dhoro bodlano area3x5: Rect = rat_rect_new(0, 0, 3, 5);
+  dhoro bodlano lbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_LEFT);
+  dhoro bodlano lbuf: Buffer = rat_buffer_empty(3, 5);
+  z = lbar.render(&bodlano lbuf, &area3x5, &hst);
+  z = snap(&lbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar vertical left", out, "▲  \n█  \n║  \n║  \n▼  ");
+  dhoro bodlano area5x2: Rect = rat_rect_new(0, 0, 5, 2);
+  dhoro bodlano tbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_TOP);
+  dhoro bodlano tbuf: Buffer = rat_buffer_empty(5, 2);
+  z = tbar.render(&bodlano tbuf, &area5x2, &hst);
+  z = snap(&tbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar horizontal top", out, "◄█══►\n     ");
+  // ---- symbol sets and custom symbols ----
+  dhoro bodlano area1x5: Rect = rat_rect_new(0, 0, 1, 5);
+  dhoro bodlano sbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  z = sbar.symbols(RAT_SCROLLBAR_SET_VERTICAL);
+  dhoro bodlano sbuf: Buffer = rat_buffer_empty(1, 5);
+  z = sbar.render(&bodlano sbuf, &area1x5, &hst);
+  z = snap(&sbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar vertical set", out, "↑\n█\n│\n│\n↓");
+  // upstream render_scrollbar_with_symbols, position 2
+  dhoro bodlano area10x1: Rect = rat_rect_new(0, 0, 10, 1);
+  dhoro bodlano cbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_TOP);
+  z = cbar.begin_symbol("<");
+  z = cbar.end_symbol(">");
+  z = cbar.track_symbol("-");
+  z = cbar.thumb_symbol("#");
+  dhoro bodlano cst: ScrollbarState = rat_scrollbar_state_new(10);
+  z = cst.position(2);
+  dhoro bodlano cbuf: Buffer = rat_buffer_empty(10, 1);
+  z = cbar.render(&bodlano cbuf, &area10x1, &cst);
+  z = snap(&cbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar custom symbols", out, "<-####--->");
+  // ---- removed parts ----
+  dhoro bodlano nbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  z = nbar.no_begin();
+  z = nbar.no_end();
+  dhoro bodlano nbuf: Buffer = rat_buffer_empty(10, 1);
+  z = nbar.render(&bodlano nbuf, &area10x1, &hst);
+  z = snap(&nbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar no arrows", out, "█████═════");
+  // no track leaves the existing cells untouched
+  dhoro bodlano kbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  z = kbar.no_begin();
+  z = kbar.no_end();
+  z = kbar.no_track();
+  dhoro bodlano plain: Style = rat_style_new();
+  dhoro bodlano kbuf: Buffer = rat_buffer_empty(10, 1);
+  z = kbuf.set_string(0, 0, "----------", &plain);
+  z = kbar.render(&bodlano kbuf, &area10x1, &hst);
+  z = snap(&kbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar no track untouched", out, "█████-----");
+  dhoro bodlano bbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  z = bbar.no_begin();
+  dhoro bodlano bbuf: Buffer = rat_buffer_empty(10, 1);
+  z = bbar.render(&bodlano bbuf, &area10x1, &hst);
+  z = snap(&bbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar no begin", out, "█████════►");
+  // ---- empty content renders nothing, arrows included ----
+  dhoro bodlano ebuf: Buffer = rat_buffer_empty(5, 1);
+  dhoro bodlano area5x1: Rect = rat_rect_new(0, 0, 5, 1);
+  z = hbar.render(&bodlano ebuf, &area5x1, &st5);
+  z = snap(&ebuf, out);
+  t = t + 1; p = p + eq_text("scrollbar empty content blank", out, "     ");
+  // ---- viewport far beyond content: thumb fills track ----
+  dhoro bodlano fbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  dhoro bodlano fst: ScrollbarState = rat_scrollbar_state_new(5);
+  z = fst.viewport_content_length(100);
+  dhoro bodlano area12x1: Rect = rat_rect_new(0, 0, 12, 1);
+  dhoro bodlano fbuf: Buffer = rat_buffer_empty(12, 1);
+  z = fbar.render(&bodlano fbuf, &area12x1, &fst);
+  z = snap(&fbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar thumb fills track", out, "◄██████████►");
+  // ---- position beyond the end clamps in the math ----
+  dhoro bodlano ost: ScrollbarState = rat_scrollbar_state_new(10);
+  z = ost.position(100);
+  dhoro bodlano obuf: Buffer = rat_buffer_empty(10, 1);
+  z = nbar.render(&bodlano obuf, &area10x1, &ost);
+  z = snap(&obuf, out);
+  t = t + 1; p = p + eq_text("scrollbar position beyond end", out, "═════█████");
+  // ---- tiny extents ----
+  // extent 1 or 2 with both arrows: track 0, all blank
+  dhoro bodlano area1x1: Rect = rat_rect_new(0, 0, 1, 1);
+  dhoro bodlano tinybuf: Buffer = rat_buffer_empty(1, 1);
+  z = vbar.render(&bodlano tinybuf, &area1x1, &hst);
+  z = snap(&tinybuf, out);
+  t = t + 1; p = p + eq_text("scrollbar tiny extent 1", out, " ");
+  // extent 3: one track cell, thumb clamped to it
+  dhoro bodlano area1x3: Rect = rat_rect_new(0, 0, 1, 3);
+  dhoro bodlano tiny3buf: Buffer = rat_buffer_empty(1, 3);
+  z = vbar.render(&bodlano tiny3buf, &area1x3, &hst);
+  z = snap(&tiny3buf, out);
+  t = t + 1; p = p + eq_text("scrollbar tiny extent 3", out, "▲\n█\n▼");
+  // extent 2 without arrows, content 2 at position 1
+  dhoro bodlano area1x2: Rect = rat_rect_new(0, 0, 1, 2);
+  dhoro bodlano vnoarrow: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  z = vnoarrow.no_begin();
+  z = vnoarrow.no_end();
+  dhoro bodlano st2c: ScrollbarState = rat_scrollbar_state_new(2);
+  z = st2c.position(1);
+  dhoro bodlano tiny2buf: Buffer = rat_buffer_empty(1, 2);
+  z = vnoarrow.render(&bodlano tiny2buf, &area1x2, &st2c);
+  z = snap(&tiny2buf, out);
+  t = t + 1; p = p + eq_text("scrollbar tiny no arrows", out, "║\n█");
+  // ---- thumb math at set viewports (upstream cases) ----
+  // content 100 viewport 2 on a 5-cell track, position 60
+  dhoro bodlano mbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_TOP);
+  z = mbar.no_begin();
+  z = mbar.no_end();
+  z = mbar.track_symbol("-");
+  z = mbar.thumb_symbol("#");
+  dhoro bodlano mst: ScrollbarState = rat_scrollbar_state_new(100);
+  z = mst.viewport_content_length(2);
+  z = mst.position(60);
+  dhoro bodlano mbuf: Buffer = rat_buffer_empty(5, 1);
+  z = mbar.render(&bodlano mbuf, &area5x1, &mst);
+  z = snap(&mbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar thumb small track", out, "--#--");
+  // content 10 viewport 2, position 8 = fully scrolled
+  dhoro bodlano mst2: ScrollbarState = rat_scrollbar_state_new(10);
+  z = mst2.viewport_content_length(2);
+  z = mst2.position(8);
+  dhoro bodlano mbuf2: Buffer = rat_buffer_empty(10, 1);
+  z = mbar.render(&bodlano mbuf2, &area10x1, &mst2);
+  z = snap(&mbuf2, out);
+  t = t + 1; p = p + eq_text("scrollbar thumb flush at end", out, "--------##");
+  // content 20 viewport 6 position 7, height 10 with
+  // arrows: track 8, thumb 2 starting at track cell 3
+  dhoro bodlano gst: ScrollbarState = rat_scrollbar_state_new(20);
+  z = gst.viewport_content_length(6);
+  z = gst.position(7);
+  dhoro bodlano area1x10: Rect = rat_rect_new(0, 0, 1, 10);
+  dhoro bodlano gbuf: Buffer = rat_buffer_empty(1, 10);
+  z = vbar.render(&bodlano gbuf, &area1x10, &gst);
+  z = snap(&gbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar thumb ratio", out, "▲\n║\n║\n║\n█\n█\n║\n║\n║\n▼");
+  // ---- per-part styles ----
+  dhoro bodlano ybar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  dhoro bodlano red: Style = rat_style_new();
+  z = red.fg(rat_color_named(RAT_COLOR_RED));
+  dhoro bodlano green: Style = rat_style_new();
+  z = green.fg(rat_color_named(RAT_COLOR_GREEN));
+  dhoro bodlano blue: Style = rat_style_new();
+  z = blue.fg(rat_color_named(RAT_COLOR_BLUE));
+  dhoro bodlano yellow: Style = rat_style_new();
+  z = yellow.fg(rat_color_named(RAT_COLOR_YELLOW));
+  z = ybar.thumb_style(&red);
+  z = ybar.track_style(&green);
+  z = ybar.begin_style(&blue);
+  z = ybar.end_style(&yellow);
+  dhoro bodlano ybuf: Buffer = rat_buffer_empty(10, 1);
+  z = ybar.render(&bodlano ybuf, &area10x1, &hst);
+  t = t + 1; p = p + eq_num("scrollbar begin style", ybuf.cell_fg(0, 0), RAT_COLOR_BLUE);
+  t = t + 1; p = p + eq_num("scrollbar thumb style", ybuf.cell_fg(1, 0), RAT_COLOR_RED);
+  t = t + 1; p = p + eq_num("scrollbar track style", ybuf.cell_fg(6, 0), RAT_COLOR_GREEN);
+  t = t + 1; p = p + eq_num("scrollbar end style", ybuf.cell_fg(9, 0), RAT_COLOR_YELLOW);
+  // general style() covers every part
+  dhoro bodlano abar2: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  z = abar2.style(&red);
+  dhoro bodlano abuf2: Buffer = rat_buffer_empty(10, 1);
+  z = abar2.render(&bodlano abuf2, &area10x1, &hst);
+  t = t + 1; p = p + eq_num("scrollbar general style", abuf2.cell_fg(0, 0) + abuf2.cell_fg(9, 0), RAT_COLOR_RED + RAT_COLOR_RED);
+  // ---- orientation() resets symbols, keeps removed parts ----
+  dhoro bodlano rbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  z = rbar.no_begin();
+  z = rbar.orientation(RAT_SCROLLBAR_HORIZONTAL_BOTTOM);
+  dhoro bodlano rbuf: Buffer = rat_buffer_empty(10, 1);
+  z = rbar.render(&bodlano rbuf, &area10x1, &hst);
+  z = snap(&rbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar orientation resets symbols", out, "█████════►");
+  // symbols() likewise respects a removed track
+  dhoro bodlano wbar: Scrollbar = rat_scrollbar_new(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  z = wbar.no_track();
+  z = wbar.symbols(RAT_SCROLLBAR_SET_VERTICAL);
+  dhoro bodlano wbuf: Buffer = rat_buffer_empty(1, 5);
+  z = wbar.render(&bodlano wbuf, &area1x5, &hst);
+  z = snap(&wbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar symbols keep no track", out, "↑\n█\n \n \n↓");
+  // ---- offset area: bar on the area edge, clipped ----
+  dhoro bodlano offarea: Rect = rat_rect_new(2, 1, 3, 3);
+  dhoro bodlano offbuf: Buffer = rat_buffer_empty(6, 4);
+  z = vbar.render(&bodlano offbuf, &offarea, &hst);
+  z = snap(&offbuf, out);
+  t = t + 1; p = p + eq_text("scrollbar offset area", out, "      \n    ▲ \n    █ \n    ▼ ");
+  // ---- aliases render through both spellings ----
+  dhoro bodlano albar: Scrollbar = rat_scrollbar_notun(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  dhoro bodlano alst: ScrollbarState = rat_scrollbar_obostha_notun(10);
+  dhoro bodlano albuf: Buffer = rat_buffer_empty(1, 5);
+  dhoro al1: songkhya = rat_scrollbar_anko(&albar, &bodlano albuf, &area1x5, &alst);
+  dhoro bodlano bnbar: Scrollbar = রাট_স্ক্রলবার_নতুন(RAT_SCROLLBAR_VERTICAL_RIGHT);
+  dhoro al2: songkhya = রাট_স্ক্রলবার_লেখা_করো(&bnbar, &bodlano albuf, &area1x5, &alst);
+  t = t + 1; p = p + eq_num("scrollbar aliases", al1 + al2, 2);
+  // ---- constant values ----
+  t = t + 1; p = p + eq_num("scrollbar constants", RAT_SCROLLBAR_VERTICAL_RIGHT + RAT_SCROLLBAR_VERTICAL_LEFT + RAT_SCROLLBAR_HORIZONTAL_BOTTOM + RAT_SCROLLBAR_HORIZONTAL_TOP + RAT_SCROLLBAR_SET_DOUBLE_VERTICAL + RAT_SCROLLBAR_SET_DOUBLE_HORIZONTAL + RAT_SCROLLBAR_SET_VERTICAL + RAT_SCROLLBAR_SET_HORIZONTAL, 12);
+  ferot p * 1000 + t;
+}
+
 kaj mul() -> songkhya {
   dhoro bodlano out: nijlekha = nijlekha_notun();
   dhoro a: songkhya = nijlekha_shuru(&bodlano out);
@@ -801,6 +2160,14 @@ kaj mul() -> songkhya {
   r = paragraph_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   r = clear_ansi_terminal_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = list_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = table_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = tabs_cases(&bodlano out);
+  pass = pass + r / 1000; total = total + r % 1000;
+  r = scrollbar_cases(&bodlano out);
   pass = pass + r / 1000; total = total + r % 1000;
   dhoro q1: songkhya = chhapao("PASS ");
   dhoro q2: songkhya = print_num(pass);

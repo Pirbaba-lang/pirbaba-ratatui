@@ -1,5 +1,38 @@
 # Changelog
 
+## 0.2.0
+
+Step 2: widgets breadth, on released Pirbaba 0.13.1.
+
+- List/ListItem/ListState: styled multi-line items,
+  block, highlight style/symbol/spacing
+  (Always/WhenSelected/Never), repeat highlight symbol,
+  TopToBottom/BottomToTop, scroll_padding, stateful
+  scrolling with upstream bounds arithmetic,
+  SelectionMode clamp/wrap navigation.
+- Table/TableCell/Row/TableState: header/footer,
+  constraint column widths, column spacing, row
+  height/margins, column_span, highlight
+  symbol/spacing, row/column/cell highlight styles,
+  selected row/column/cell, offset scrolling.
+- Tabs: styled titles, selection, divider, padding,
+  block, highlight on title cells.
+- Scrollbar/ScrollbarState: four orientations, four
+  symbol sets, custom/removed parts, per-part styles,
+  exact upstream thumb math, state navigation helpers.
+- Frame gains render_list/render_table/render_tabs/
+  render_scrollbar (+ stateful variants). Demo dashboard
+  shows the new widgets; consumer proof extended.
+- Cases grow 235 -> 413; differential scenes 12 -> 25
+  vs real ratatui 0.30.2. Free-function aliases
+  37 -> 55 per language (English/Banglish/Bangla).
+- No new Pirbaba problems found in Step 2; RT1-RT3
+  remain open with their workarounds.
+
+Not yet: Chart, Canvas, Sparkline, BarChart, Gauge,
+calendar, macros, and crossterm/event backends (the
+interactive backend waits on RT3). See docs/PARITY.md.
+
 ## 0.1.0
 
 First release (Step 1): core only, proven in GitHub
@@ -31,7 +64,6 @@ Actions CI against Pirbaba 0.13.1.
   demo (examples/demo), and a consumer proof
   (examples/consumer).
 
-Not yet: List, Table, Tabs, Chart, Canvas, Scrollbar,
-Sparkline, BarChart, Gauge, calendar, macros, and
-crossterm/event backends. See docs/PARITY.md for the
-honest have/partial/missing matrix.
+Not yet at 0.1.0: List, Table, Tabs, Chart, Canvas,
+Scrollbar, Sparkline, BarChart, Gauge, calendar,
+macros, and crossterm/event backends.

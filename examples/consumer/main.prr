@@ -4,9 +4,9 @@ byabohar string;
 byabohar ratatui;
 // Consumer proof: a small downstream program using the
 // ratatui package as a path dependency (layout split,
-// block render, styled span width). Prints one
-// deterministic line:
-// consumer: area=60 split=10,10 span=11 title=2
+// block render, styled span width, Tabs/List/Table
+// counts). Prints one deterministic line:
+// consumer: area=60 split=10,10 span=11 title=2 tabs=3 list=2 table=1
 kaj print_num(n: songkhya) -> songkhya {
   jodi n == 0 { ferot chhapao("0"); }
   dhoro bodlano rev: songkhya = 0;
@@ -44,6 +44,18 @@ kaj mul() -> songkhya {
   dhoro s2: songkhya = style.add_modifier(RAT_MOD_BOLD);
   dhoro bodlano span: Span = rat_span_styled("consumer ok", &style);
 
+  dhoro bodlano tabs: Tabs = rat_tabs_new();
+  dhoro u1: songkhya = tabs.push_title("One");
+  dhoro u2: songkhya = tabs.push_title("Two");
+  dhoro u3: songkhya = tabs.push_title("Three");
+  dhoro bodlano list: List = rat_list_new();
+  dhoro u4: songkhya = list.push_text("first");
+  dhoro u5: songkhya = list.push_text("second");
+  dhoro bodlano table: Table = rat_table_new();
+  dhoro bodlano row: Row = rat_row_new();
+  dhoro u6: songkhya = row.push_text("cell");
+  dhoro u7: songkhya = table.push_row(&row);
+
   dhoro q1: songkhya = chhapao("consumer: area=");
   dhoro q2: songkhya = print_num(area.area());
   dhoro q3: songkhya = chhapao(" split=");
@@ -54,6 +66,12 @@ kaj mul() -> songkhya {
   dhoro q8: songkhya = print_num(span.width());
   dhoro q9: songkhya = chhapao(" title=");
   dhoro qa: songkhya = print_num(rat_str_width("Hi"));
-  dhoro qb: songkhya = chhapao_line("");
+  dhoro qb: songkhya = chhapao(" tabs=");
+  dhoro qc: songkhya = print_num(tabs.title_count());
+  dhoro qd: songkhya = chhapao(" list=");
+  dhoro qe: songkhya = print_num(list.item_count());
+  dhoro qf: songkhya = chhapao(" table=");
+  dhoro qg: songkhya = print_num(table.row_count());
+  dhoro qh: songkhya = chhapao_line("");
   ferot 0;
 }
