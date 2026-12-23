@@ -6949,10 +6949,10 @@ kaj rtw_block_render(st: songkhya, buf: &bodlano Buffer, area: &Rect) -> songkhy
   }
   jodi rtw_has(borders, RAT_BORDER_LEFT) {
     jodi rtw_has(borders, RAT_BORDER_BOTTOM) {
-      dhoro c3: songkhya = rtw_border_cell(st, left, bottom, RAT_SYM_BOTTOM_LEFT, &border_style);
+      dhoro c3: songkhya = rtw_border_cell(st, buf, left, bottom, RAT_SYM_BOTTOM_LEFT, &border_style);
     }
     jodi rtw_has(borders, RAT_BORDER_TOP) {
-      dhoro c4: songkhya = rtw_border_cell(st, left, top, RAT_SYM_TOP_LEFT, &border_style);
+      dhoro c4: songkhya = rtw_border_cell(st, buf, left, top, RAT_SYM_TOP_LEFT, &border_style);
     }
   }
   dhoro t: songkhya = rtw_block_title(st, buf, &clipped);
