@@ -86,7 +86,10 @@ bastobayon TermionBackend {
   }
   kaj size(&ami) -> Size {
     dhoro b: TermionBackend = TermionBackend { st: ami.st };
-    ferot rat_termion_size(&b);
+    // Bind before returning: returning the call
+    // directly trips a drop-check error (RT14).
+    dhoro s: Size = rat_termion_size(&b);
+    ferot s;
   }
   kaj set_no_color(&ami, flag: songkhya) -> songkhya {
     ferot rtw_wset(ami.st, 1, flag);

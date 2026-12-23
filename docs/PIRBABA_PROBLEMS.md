@@ -486,6 +486,57 @@ no repetition, token patterns or variadic
   trilingual, so macro-heavy upstream surfaces copy
   1:1.
 
+### RT14: returning a droppable handle built from a
+borrow of a local copy trips drop-check
+
+- Version: Pirbaba 0.13.1 (released).
+- Severity: low-medium (positioned diagnostic, no
+  miscompilation; the rejected shape is the natural
+  method-delegates-to-free-fn form, and the error
+  does not suggest the bind-first workaround).
+- Status: workaround (bind the result to a local,
+  then return the local).
+- Evidence: CI run 51290074412, both jobs red, on
+  commit f524de0 (Step 13 first push). Compile error
+  at `vendor/ratatui/src/ratatui/termion.prr:89:30`
+  on `ferot rat_termion_size(&b);` inside
+  `bastobayon TermionBackend { kaj size(&ami) -> Size }`,
+  where `b` is a local handle copy
+  (`TermionBackend { st: ami.st }`) and
+  `rat_termion_size(&TermionBackend) -> Size` stores
+  no borrow (Size is a word-buffer handle). Message:
+  "drop-check error: borrow stored in a droppable
+  value may outlive its referent". The sibling
+  methods draw/clear with the identical shape but a
+  songkhya return compile fine; only the droppable
+  return type trips it.
+- Expected: the return value carries no borrow, so
+  the direct return compiles; or the diagnostic
+  names the bind-first workaround. Actual: rejected,
+  while `dhoro s: Size = rat_termion_size(&b);
+  ferot s;` compiles.
+- Minimal repro (the shape that failed):
+
+  ```pirbaba
+  kathamo TermionBackend { st: songkhya }
+  // rat_termion_size(&TermionBackend) -> Size
+  bastobayon TermionBackend {
+    kaj size(&ami) -> Size {
+      dhoro b: TermionBackend =
+        TermionBackend { st: ami.st };
+      ferot rat_termion_size(&b); // drop-check error
+    }
+  }
+  ```
+
+- Workaround in tree: bind-then-return in
+  TermionBackend::size (src/ratatui/termion.prr),
+  comment citing RT14.
+- Ask: drop-check should not treat a droppable
+  return value as storing the argument borrow when
+  the callee signature carries no lifetime tie; or
+  suggest the bind-first form in the diagnostic.
+
 ## Step 2 note
 
 Step 2 (List/Table/Tabs/Scrollbar, package 0.2.0)

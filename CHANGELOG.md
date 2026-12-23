@@ -46,8 +46,11 @@ pairs with), on released Pirbaba 0.13.1.
   not upstream's panic, one raw terminal per
   process, no TermRead iterators/read_line/
   read_passwd, save/restore cursor is post-0.1.2).
-- No new compiler problem: RT1-RT13 workarounds
-  held (module splices after events, so no new
+- One new compiler problem, RT14 (drop-check
+  rejects returning a droppable handle built from a
+  borrow of a local copy; bind-then-return
+  workaround, CI 51290074412 red on the direct
+  form). RT1-RT13 workarounds held (module splices after events, so no new
   ghoshona declarations; no new extern symbols, RT8
   surface unchanged; RT7 still blocks prebuilt).
   Not 1.0, no API freeze, no registry publish
