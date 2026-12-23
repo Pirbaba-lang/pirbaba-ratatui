@@ -155,10 +155,10 @@ fi
 grep -v '^LAYOUT ' "$SCENE_OUT/oracle.txt" > "$SCENE_OUT/oracle-scenes.txt" || true
 grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba.txt" > "$SCENE_OUT/pirbaba-scenes.txt" || true
 shown=0
-if ! cmp -s "$SCENE_OUT/oracle-nocolor.txt" "$SCENE_OUT/pirbaba-nocolor.txt"; then
+grep -v '^LAYOUT ' "$SCENE_OUT/oracle-nocolor.txt" > "$SCENE_OUT/oracle-nc-scenes.txt" || true
+grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba-nocolor.txt" > "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
+if ! cmp -s "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt"; then
     echo "---- diff NO_COLOR scenes/bytes (oracle vs pirbaba) ----"
-    grep -v '^LAYOUT ' "$SCENE_OUT/oracle-nocolor.txt" > "$SCENE_OUT/oracle-nc-scenes.txt" || true
-    grep -v '^LAYOUT ' "$SCENE_OUT/pirbaba-nocolor.txt" > "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
     diff -u "$SCENE_OUT/oracle-nc-scenes.txt" "$SCENE_OUT/pirbaba-nc-scenes.txt" || true
     shown=1
 fi

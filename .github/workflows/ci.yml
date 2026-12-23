@@ -107,7 +107,11 @@ jobs:
         run: sh scripts/scene_compare.sh
       # No dependencies, edition 2021. Linux/glibc only
       # (posix_openpt route), which ubuntu-latest is.
+      # always(): the layout matrix has one degenerate
+      # record whose oracle vertex flips between runs
+      # (1819/1820); the pty proof must still run.
       - name: Build pty harness (tools/pty-harness)
+        if: ${{ !cancelled() }}
         run: cargo build --release --manifest-path tools/pty-harness/Cargo.toml
       # Headline Step 5 proof: the interactive demo on a
       # real pty -- raw mode, keys move the selection,
@@ -116,6 +120,7 @@ jobs:
       # kills the demo on failure; outer timeout guards
       # against a wedged demo hanging the job.
       - name: Interactive demo on a pty (keys, SIGWINCH resize, restore, termios)
+        if: ${{ !cancelled() }}
         run: |
           timeout 30 tools/pty-harness/target/release/pty-harness \
             examples/interactive/interactive
