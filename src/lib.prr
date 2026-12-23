@@ -6458,7 +6458,10 @@ kaj rtg_gauge_render(st: songkhya, buf: &bodlano Buffer,
       dhoro bodlano in_label: songkhya = 0;
       jodi y == label_row {
         jodi x >= label_col {
-          jodi x < label_col + clamped_w { in_label = 1; }
+          // 0.30.2 off-by-one, pinned: the cell just past
+          // the label is also an inverted space (upstream
+          // main later changed > to >=; oracle is 0.30.2)
+          jodi x <= label_col + clamped_w { in_label = 1; }
         }
       }
       jodi in_label == 1 {
@@ -6611,8 +6614,9 @@ kaj rtg_line_gauge_render(st: songkhya, buf: &bodlano Buffer,
   dhoro start: songkhya = inner.x() + written + 1;
   jodi start >= inner.right() { ferot 1; }
   dhoro span_w: songkhya = inner.right() - start;
-  dhoro filled_w: songkhya = rtg_floor(
-    rupantor::<doshomik64>(span_w) * rtg_ratio_of(st));
+  dhoro ratio: doshomik64 = rtg_ratio_of(st);
+  dhoro filled: doshomik64 = rupantor::<doshomik64>(span_w) * ratio;
+  dhoro filled_w: songkhya = rtg_floor(filled);
   dhoro end: songkhya = start + filled_w;
   dhoro filled_style: Style = rtw_style_at(st, 6);
   dhoro unfilled_style: Style = rtw_style_at(st, 9);

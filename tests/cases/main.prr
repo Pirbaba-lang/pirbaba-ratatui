@@ -2198,7 +2198,7 @@ kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano buf100: Buffer = rat_buffer_empty(10, 1);
   z = g100.render(&bodlano buf100, &area10);
   z = snap(&buf100, out);
-  t = t + 1; p = p + eq_text("gauge full snapshot", out, "███100%███");
+  t = t + 1; p = p + eq_text("gauge full snapshot", out, "███100% ██");
   // ratio 0.125: round(1.25) = 1 filled; default label
   // round(12.5) = 13 (halves away), col (10-3)/2 = 3
   dhoro bodlano g125: Gauge = rat_gauge_new();
@@ -2511,7 +2511,7 @@ kaj gauge_cases(out: &bodlano nijlekha) -> songkhya {
   dhoro bodlano bufalias: Buffer = rat_buffer_empty(10, 1);
   z = rat_gauge_anko(&galias, &bodlano bufalias, &area10);
   z = snap(&bufalias, out);
-  t = t + 1; p = p + eq_text("gauge alias snapshot", out, "███100%███");
+  t = t + 1; p = p + eq_text("gauge alias snapshot", out, "███100% ██");
   // ---- LineGauge defaults and fill ----
   // line-set constants are 0..9 in declaration order
   t = t + 1; p = p + eq_num("line set constants", RAT_LINE_SET_NORMAL + RAT_LINE_SET_ROUNDED + RAT_LINE_SET_DOUBLE + RAT_LINE_SET_THICK + RAT_LINE_SET_LIGHT_DOUBLE_DASHED + RAT_LINE_SET_HEAVY_DOUBLE_DASHED + RAT_LINE_SET_LIGHT_TRIPLE_DASHED + RAT_LINE_SET_HEAVY_TRIPLE_DASHED + RAT_LINE_SET_LIGHT_QUADRUPLE_DASHED + RAT_LINE_SET_HEAVY_QUADRUPLE_DASHED, 45);
@@ -3138,7 +3138,9 @@ kaj sparkline_cases(out: &bodlano nijlekha) -> songkhya {
   t = t + 1; p = p + eq_text("sparkline per-bar snapshot", out, "█▄*x");
   t = t + 1; p = p + eq_num("sparkline per-bar fg", bars_buf.cell_fg(0, 0), RAT_COLOR_RED);
   t = t + 1; p = p + eq_num("sparkline plain bar fg", bars_buf.cell_fg(1, 0), RAT_COLOR_BLUE);
-  t = t + 1; p = p + eq_num("sparkline absent bar fg", bars_buf.cell_fg(2, 0), RAT_COLOR_GREEN);
+  // upstream render_absent_column ignores the per-bar
+  // style: widget style patched under absent_value_style
+  t = t + 1; p = p + eq_num("sparkline absent bar fg", bars_buf.cell_fg(2, 0), RAT_COLOR_BLUE);
   // ---- single-width markers ----
   // HalfBlock sub_rows 2 (upstream it_renders_half_block)
   dhoro bodlano half: Sparkline = rat_sparkline_new();
