@@ -50,7 +50,7 @@
 // ratatui LightRed is crossterm Red, etc.), Reset is
 // 39/49, RGB is 38;2;r;g;b, indexed is 38;5;i.
 
-kathamo CrosstermBackend { gopon st: songkhya }
+kathamo CrosstermBackend { st: songkhya }
 
 bastobayon CrosstermBackend {
   kaj draw(&ami, prev: &Buffer, cur: &Buffer) -> songkhya {

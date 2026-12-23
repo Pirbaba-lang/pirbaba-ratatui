@@ -175,9 +175,9 @@ sthir RAT_MOUSE_NONE: songkhya = 3;
 sthir RAT_MOUSE_BACK: songkhya = 4;
 sthir RAT_MOUSE_FORWARD: songkhya = 5;
 
-kathamo Event { gopon st: songkhya }
-kathamo EventParser { gopon st: songkhya }
-kathamo EventReader { gopon st: songkhya }
+kathamo Event { st: songkhya }
+kathamo EventParser { st: songkhya }
+kathamo EventReader { st: songkhya }
 
 bastobayon Event {
   kaj kind(&ami) -> songkhya { ferot rtw_w(ami.st, 0); }

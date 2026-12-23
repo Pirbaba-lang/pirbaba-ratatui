@@ -2,13 +2,13 @@
 // Spliced by src/lib.prr in original source order
 // (CL52 per-module cap); not a standalone import.
 
-kathamo Block { gopon st: songkhya }
-kathamo Paragraph { gopon st: songkhya }
-kathamo Terminal { gopon st: songkhya }
-kathamo Frame { gopon st: songkhya }
-kathamo ListItem { gopon st: songkhya }
-kathamo List { gopon st: songkhya }
-kathamo ListState { gopon st: songkhya }
+kathamo Block { st: songkhya }
+kathamo Paragraph { st: songkhya }
+kathamo Terminal { st: songkhya }
+kathamo Frame { st: songkhya }
+kathamo ListItem { st: songkhya }
+kathamo List { st: songkhya }
+kathamo ListState { st: songkhya }
 
 // Layouts (words):
 // ListItem (8): 0 text handle 1..3 style fg/bg/modifier
@@ -25,13 +25,13 @@ kathamo ListState { gopon st: songkhya }
 //   sentinel stands for upstream usize::MAX before the
 //   first render) 2 item_count (-1 unknown, stored by
 //   the last render) 3 selection_mode
-kathamo TableCell { gopon st: songkhya }
-kathamo Row { gopon st: songkhya }
-kathamo Table { gopon st: songkhya }
-kathamo TableState { gopon st: songkhya }
-kathamo Tabs { gopon st: songkhya }
-kathamo Scrollbar { gopon st: songkhya }
-kathamo ScrollbarState { gopon st: songkhya }
+kathamo TableCell { st: songkhya }
+kathamo Row { st: songkhya }
+kathamo Table { st: songkhya }
+kathamo TableState { st: songkhya }
+kathamo Tabs { st: songkhya }
+kathamo Scrollbar { st: songkhya }
+kathamo ScrollbarState { st: songkhya }
 
 // Gauge / LineGauge / Sparkline / BarChart handle types
 // and their bastobayon blocks, hoisted with the other
@@ -85,8 +85,8 @@ kathamo ScrollbarState { gopon st: songkhya }
 // and NaN becomes 0.0 (upstream asserts and panics on
 // out-of-range input; a clamped widget keeps rendering,
 // matching this library's other clamping setters).
-kathamo Gauge { gopon st: songkhya }
-kathamo LineGauge { gopon st: songkhya }
+kathamo Gauge { st: songkhya }
+kathamo LineGauge { st: songkhya }
 
 bastobayon Gauge {
   // upstream percent(u16); p clamps to 0..=100 here
@@ -219,8 +219,8 @@ bastobayon LineGauge {
 // bar_set / marker / marker_custom, which return 0 and
 // leave the widget unchanged on an unknown kind or an
 // invalid codepoint (the Scrollbar symbols precedent).
-kathamo Sparkline { gopon st: songkhya }
-kathamo SparklineBar { gopon st: songkhya }
+kathamo Sparkline { st: songkhya }
+kathamo SparklineBar { st: songkhya }
 
 bastobayon Sparkline {
   // upstream data(): append one present value. Values
@@ -440,9 +440,9 @@ bastobayon SparklineBar {
 //   21..23 label_style (fg/bg/modifier each)
 //   24..41 bar glyphs, nine ptr/len pairs by level
 //   42..47 reserved
-kathamo Bar { gopon st: songkhya }
-kathamo BarGroup { gopon st: songkhya }
-kathamo BarChart { gopon st: songkhya }
+kathamo Bar { st: songkhya }
+kathamo BarGroup { st: songkhya }
+kathamo BarChart { st: songkhya }
 
 bastobayon Bar {
   // upstream Bar::value setter; get_value is the getter
@@ -927,13 +927,13 @@ bastobayon Terminal {
 //   6 has_fill_to_y (FilledLine only; 0 = fill to the
 //   canvas y_bottom bound, see rat_filled_line_new)
 // Map (4): 0 resolution (RAT_MAP_*) 1 color
-kathamo Canvas { gopon st: songkhya }
-kathamo Points { gopon st: songkhya }
-kathamo CanvasLine { gopon st: songkhya }
-kathamo FilledLine { gopon st: songkhya }
-kathamo Rectangle { gopon st: songkhya }
-kathamo Circle { gopon st: songkhya }
-kathamo Map { gopon st: songkhya }
+kathamo Canvas { st: songkhya }
+kathamo Points { st: songkhya }
+kathamo CanvasLine { st: songkhya }
+kathamo FilledLine { st: songkhya }
+kathamo Rectangle { st: songkhya }
+kathamo Circle { st: songkhya }
+kathamo Map { st: songkhya }
 
 bastobayon Canvas {
   kaj block(&ami, blk: &Block) -> songkhya {
@@ -1167,9 +1167,9 @@ bastobayon Map {
 //   14..16 hidden legend height constraint kind/a/b
 //   (constraint record shape as in Layout: Length/Min/
 //   Max/Fill/Percentage use a, Ratio uses a/b)
-kathamo Axis { gopon st: songkhya }
-kathamo Dataset { gopon st: songkhya }
-kathamo Chart { gopon st: songkhya }
+kathamo Axis { st: songkhya }
+kathamo Dataset { st: songkhya }
+kathamo Chart { st: songkhya }
 
 bastobayon Axis {
   // upstream Axis::title; shown at the axis end (right
@@ -1358,7 +1358,7 @@ bastobayon Chart {
 }
 
 // ---- Step 6 widget types + impls (hoisted, RT1) ----
-kathamo Fill { gopon st: songkhya }
+kathamo Fill { st: songkhya }
 
 bastobayon Fill {
   // upstream symbol(s): replaces the stored symbol
@@ -1374,8 +1374,8 @@ bastobayon Fill {
   }
 }
 
-kathamo RatatuiLogo { gopon st: songkhya }
-kathamo RatatuiMascot { gopon st: songkhya }
+kathamo RatatuiLogo { st: songkhya }
+kathamo RatatuiMascot { st: songkhya }
 
 bastobayon RatatuiLogo {
   // upstream size(Size); unknown kinds clamp to tiny
@@ -1407,8 +1407,8 @@ bastobayon RatatuiMascot {
   }
 }
 
-kathamo Monthly { gopon st: songkhya }
-kathamo CalendarEventStore { gopon st: songkhya }
+kathamo Monthly { st: songkhya }
+kathamo CalendarEventStore { st: songkhya }
 
 bastobayon CalendarEventStore {
   // upstream add(date, style): last write wins

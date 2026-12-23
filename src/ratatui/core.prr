@@ -454,17 +454,26 @@ sthir rat_mascot_chokh_lal: songkhya = 1;
 স্থির রাট_ম্যাসকট_চোখ_লাল: সংখ্যা = ১;
 
 // ---- handle types ----
-kathamo Rect { gopon st: songkhya }
-kathamo Position { gopon st: songkhya }
-kathamo Size { gopon st: songkhya }
-kathamo Margin { gopon st: songkhya }
-kathamo Layout { gopon st: songkhya }
-kathamo Style { gopon st: songkhya }
-kathamo Span { gopon st: songkhya }
-kathamo Line { gopon st: songkhya }
-kathamo Text { gopon st: songkhya }
-kathamo Buffer { gopon st: songkhya }
-kathamo Cell { gopon st: songkhya }
+// CL52 split: `st` was `gopon` (file-private) in the
+// single-file library. Pirbaba field privacy is per
+// defining file with no pub(crate)/friend form (clap
+// CL53), so a multi-module library cannot keep it:
+// every module reads `.st` and builds handle literals.
+// Dropping `gopon` is an additive widening only --
+// existing consumer code and outputs are unchanged,
+// but `st` is now reachable (and forgeable) from
+// consumer code. Treat it as internal.
+kathamo Rect { st: songkhya }
+kathamo Position { st: songkhya }
+kathamo Size { st: songkhya }
+kathamo Margin { st: songkhya }
+kathamo Layout { st: songkhya }
+kathamo Style { st: songkhya }
+kathamo Span { st: songkhya }
+kathamo Line { st: songkhya }
+kathamo Text { st: songkhya }
+kathamo Buffer { st: songkhya }
+kathamo Cell { st: songkhya }
 
 // Buffer layouts (words):
 // Rect: 0 x 1 y 2 width 3 height

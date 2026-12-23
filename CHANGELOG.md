@@ -17,6 +17,10 @@ Pirbaba 0.13.1.
   module is under 300 KB. Consumer API unchanged:
   `byabohar ratatui;` brings in the same names in the
   same order (impls stay hoisted in widgets.prr, RT1).
+  Handle `st` fields lose `gopon`: field privacy is
+  per defining file with no pub(crate) form (clap
+  CL53), so modules could not build each other's
+  handles; additive widening, outputs unchanged.
 - Style-storage widening: widget-stored styles were
   fg/bg/effective-modifier triples and dropped
   sub_modifier and underline colour. The third word
