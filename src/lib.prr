@@ -13037,6 +13037,7 @@ bahir "C" {
   kaj sigaction(signum: c_int, act: songkhya, oldact: songkhya) -> c_int;
   kaj pipe2(fds: songkhya, flags: c_int) -> c_int;
   kaj raise(sig: c_int) -> c_int;
+  kaj sigprocmask(how: c_int, set: songkhya, oldset: songkhya) -> c_int;
 }
 
 // ---- rtb_ internal helpers ----
@@ -15344,6 +15345,7 @@ sthayi bodlano rte_winch_r: songkhya = 0 - 1;
 sthayi bodlano rte_winch_w: songkhya = 0 - 1;
 sthayi bodlano rte_winch_oldact: songkhya = 0;
 sthayi bodlano rte_winch_byte: songkhya = 0;
+sthayi bodlano rte_winch_flag: songkhya = 0;
 kaj rte_winch_r_get() -> songkhya {
   onirapod { ferot rte_winch_r; }
 }
@@ -15351,6 +15353,7 @@ kaj rte_winch_w_get() -> songkhya {
   onirapod { ferot rte_winch_w; }
 }
 onirapod kaj rte_winch_handler(sig: songkhya) -> songkhya {
+  onirapod { rte_winch_flag = 1; }
   dhoro bodlano w: songkhya = 0 - 1;
   dhoro bodlano byte_buf: songkhya = 0;
   onirapod { w = rte_winch_w; byte_buf = rte_winch_byte; }
@@ -15393,6 +15396,14 @@ kaj rat_winch_install() -> songkhya {
     dhoro c2: songkhya = rtb_close(wfd);
     onirapod { rte_winch_r = 0 - 1; rte_winch_w = 0 - 1; }
     ferot 0 - 1;
+  }
+  // unblock SIGWINCH (a blocked mask survives exec
+  // and would silently swallow resize signals):
+  // sigset_t 128 bytes, bit 27 (signal 28) in word 0
+  dhoro mask: songkhya = rtw_buf(16);
+  onirapod {
+    dhoro m0: songkhya = lekho8(mask, 3, 8);
+    dhoro mrc: songkhya = sigprocmask(rupantor::<songkhya32>(1), mask, 0);
   }
   ferot 0;
 }
@@ -15473,9 +15484,12 @@ kaj rte_reader_ring_pop(rst: songkhya) -> songkhya {
 }
 // drain winch pipe; 1 when at least one byte arrived
 kaj rte_winch_drain(rst: songkhya) -> songkhya {
-  dhoro rfd: songkhya = rte_winch_r_get();
-  jodi rfd < 0 { ferot 0; }
   dhoro bodlano seen: songkhya = 0;
+  onirapod {
+    jodi rte_winch_flag != 0 { seen = 1; rte_winch_flag = 0; }
+  }
+  dhoro rfd: songkhya = rte_winch_r_get();
+  jodi rfd < 0 { ferot seen; }
   dhoro bodlano done: songkhya = 0;
   jotokkhon done == 0 {
     dhoro n: songkhya = rte_read_fd2(rfd, rtw_w(rst, 5), 64);
