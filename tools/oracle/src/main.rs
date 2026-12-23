@@ -1560,13 +1560,15 @@ fn bytes_underline_widgets() {
                 .underline_color(Color::Rgb(10, 20, 30)),
         )
         .render(Rect::new(0, 3, 20, 1), &mut buf);
-    List::new(["one", "two"])
-        .style(
+    Widget::render(
+        List::new(["one", "two"]).style(
             Style::new()
                 .add_modifier(Modifier::UNDERLINED)
                 .underline_color(Color::Indexed(200)),
-        )
-        .render(Rect::new(0, 4, 20, 2), &mut buf);
+        ),
+        Rect::new(0, 4, 20, 2),
+        &mut buf,
+    );
     print_bytescene("bytes-underline-widgets", &draw_bytes(&buf));
 }
 
@@ -1581,15 +1583,20 @@ fn bytes_sub_modifier() {
     Paragraph::new("para")
         .style(sub)
         .render(Rect::new(0, 0, 20, 1), &mut buf);
-    List::new(["one", "two"])
-        .style(sub)
-        .render(Rect::new(0, 1, 20, 2), &mut buf);
-    Table::new(
-        [Row::new(["aa", "bb"])],
-        [Constraint::Length(5), Constraint::Length(5)],
-    )
-    .style(sub)
-    .render(Rect::new(0, 3, 20, 1), &mut buf);
+    Widget::render(
+        List::new(["one", "two"]).style(sub),
+        Rect::new(0, 1, 20, 2),
+        &mut buf,
+    );
+    Widget::render(
+        Table::new(
+            [Row::new(["aa", "bb"])],
+            [Constraint::Length(5), Constraint::Length(5)],
+        )
+        .style(sub),
+        Rect::new(0, 3, 20, 1),
+        &mut buf,
+    );
     print_bytescene("bytes-sub-modifier", &draw_bytes(&buf));
 }
 
