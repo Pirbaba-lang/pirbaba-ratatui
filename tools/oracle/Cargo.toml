@@ -26,6 +26,11 @@ path = "src/main.rs"
 # macro scenes must not silently lose their macros if
 # defaults ever move.
 ratatui = { version = "=0.30.2", features = ["serde", "underline-color", "macros"] }
+# row! expands to ::ratatui_widgets::table::Row, so the
+# widgets crate (0.3.2, the version ratatui 0.30.2
+# pairs with) must be a direct dependency for the
+# expansion to resolve (CI 51284550081 E0433).
+ratatui-widgets = "=0.3.2"
 crossterm = "=0.29.0"
 # calendar Monthly display_date type (ratatui-widgets 0.3.2 calendar feature)
 time = { version = "=0.3.47", default-features = false }
